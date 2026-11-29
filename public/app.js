@@ -55,11 +55,13 @@ function init(){
 }
 function route(){
   const hash=location.hash.slice(1);
+  if(typeof ExamWorkspace!=='undefined'&&!ExamWorkspace.allowNavigation(location.hash,true))return;
   if(typeof Hub!=='undefined'&&Hub.route(hash))return;
   if(hash.startsWith('paper/')){const id=hash.slice(6);if(allPapers().some(p=>p.id===id)){openPaper(id);return}}
   navigate(names[hash]?hash:'today',false);
 }
 function navigate(view,setHash=true){
+  if(setHash&&typeof ExamWorkspace!=='undefined'&&!ExamWorkspace.allowNavigation('#'+view))return;
   if(typeof Today!=='undefined')Today.leave();
   if(typeof KnowledgeGraph!=='undefined')KnowledgeGraph.leave();
   if(typeof References!=='undefined')References.leave();
@@ -102,6 +104,7 @@ function renderRecords(){
   $('#screen').innerHTML=`<div class="page-heading page-heading--split"><div><h1>旧版练习</h1><p>${escapeHTML(bank.storageNote)}</p></div><div class="page-actions"><button class="btn primary" data-action="export">导出记录</button><button class="btn secondary" data-action="import">导入备份</button></div></div>${!storageAvailable?'<div class="notice">当前浏览器未能正常读取或保存记录，请及时导出备份。</div>':''}<div class="record-panel">${attempts.length?`<div class="record-list">${attempts.map((r,i)=>{const p=allPapers().find(p=>p.id===r.paperId);return `<article class="record-row"><span class="record-index">${String(i+1).padStart(2,'0')}</span><div class="record-score">${r.score}<small>/100</small></div><div class="record-detail"><h3>${escapeHTML(p.title)}</h3><p>${new Date(r.date).toLocaleString('zh-CN',{hour12:false})} · 已答 ${r.answered}/${p.count} · 答对 ${r.correct} · 用时 ${formatDuration(r.elapsed)}</p></div><button class="btn secondary" data-open="${escapeHTML(p.id)}">返回试卷</button></article>`}).join('')}</div>`:`<div class="empty-state"><span class="empty-mark">◷</span><h2>还没有提交的练习</h2><p>完成一科模拟卷后提交计分，记录会显示在这里。</p><button class="btn primary" data-action="library">选择一科开始</button></div>`}</div>`;
 }
 function openPaper(id,question){
+  if(typeof ExamWorkspace!=='undefined'&&!ExamWorkspace.allowNavigation('#paper/'+id))return;
   if(typeof Hub!=='undefined')Hub.leave();
   if(currentPaper&&currentPaper.id!==id)pauseAll();
   const p=allPapers().find(p=>p.id===id);if(!p)return;
