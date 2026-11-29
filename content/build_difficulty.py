@@ -63,6 +63,7 @@ for p,tier in chinese:
     q=copy.deepcopy(q);q['sourceId']=p['id']+':'+str(q['id']);qs.append(q)
   add(p['id']+':'+key,'语文',key,tier,qs,'整组按阅读与干扰要求暂定；保留基础题，跨篇比较所需的两篇材料不拆开。',title=sec['title'],text='\n\n'.join(texts),source='真实作家节选；作者、译者及删节说明沿用原卷',materialId=p['id']+':'+key)
 data=dict(version='3.0',reviewDate='2026-10-29',tiers={s:[dict(id=i,label=l,description=d) for i,l,d in ts] for s,ts in tiers.items()},sections={s:[dict(id=i,label=l,unit=u) for i,l,u in ts] for s,ts in sections.items()},items=items,notice='档位是命题能力参照，不是官方考试等值或单一线性排名；当前题目均为编辑暂定。无充足证据的高档位保持空缺。',sampleNeeds=['题目及完整配套材料','答案、逐题解析及评分标准','考试名称、年份、题型与原始来源','你或教师建议的难度及理由','可选：限时、实际得分和各选项选择情况','允许使用或分享的范围；扫描件请附可复制文字'])
+data['items'].extend(json.loads((R/'content/exam-quality-stock.json').read_text(encoding='utf-8')))
 from school_tracks import apply_difficulty
 data = apply_difficulty(data)
 (P/'difficulty.json').write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8');print('Classified',len(items),'units; no fabricated competition or graduate stock.')

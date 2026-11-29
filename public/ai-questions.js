@@ -250,7 +250,7 @@ const AIStudio = {
       const response = await this.request('/api/ai-questions', {
         method: 'POST',
         body: { ...payload, requestId: this.state.requestId },
-        timeout: 110000,
+        timeout: 205000,
       });
       this.state.items = response.items || [];
       this.state.selected = new Set(this.state.items.map((item) => item.id));
@@ -355,6 +355,7 @@ const AIStudio = {
       const seen = new Set(matching.map(item=>item.id));
       items = [...matching,...bank.filter(item=>!seen.has(item.id))];
     }
+    items = this.uniqueItems(items);
     if (!items.length) {
       this.showError('当前没有可组卷的题目。请先生成并保存，或在“我的题库”中保存题目。');
       return;
@@ -366,6 +367,17 @@ const AIStudio = {
     } catch (error) {
       this.showError(error.message);
     }
+  },
+
+  uniqueItems(items) {
+    const seen=new Set(), norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/\s+/gu,'').replace(/(?<=[\p{L}])[。.!?！？，,;；]+$/u,'');
+    return items.filter(item=>{
+      const key=item.subject==='数学'?s=>String(s||'').normalize('NFKC').replace(/\s+/gu,''):norm;
+      const keys=[item.id,...(item.questions||[]).map(q=>JSON.stringify([norm(item.text),key(q.stem),(q.options||[]).map(key).sort()]))];
+      if(item.text&&['reading','cloze','gap-seven','cn-modern','cn-classical','cn-poem','zh-en','en-zh'].includes(item.section))keys.push('material:'+norm(item.text));
+      if(keys.some(k=>seen.has(k)))return false;
+      keys.forEach(k=>seen.add(k));return true;
+    });
   },
 
   writtenPacket(items, subject, minutes) {
@@ -561,7 +573,7 @@ const AIStudio = {
     }
     const counts = {};
     for (const record of this.state.bank) counts[record.item.subject] = (counts[record.item.subject] || 0) + 1;
-    box.innerHTML = `<div class="ai-bank-head"><p class="hub-form-note">共 ${this.state.bank.length} 组：${Object.entries(counts).map(([subject, n]) => `${this.escape(subject)} ${n}`).join(' · ')}。按当前所选科目和难度从个人题库组卷。</p>
+    box.innerHTML = `<div class="ai-bank-head"><p class="hub-form-note">共 ${this.state.bank.length} 组（当前科目、档位去重后 ${this.uniqueItems(this.state.bank.filter(({item})=>item.subject===(document.getElementById("ai-subject")?.value||"英语")&&(!this.state.bankTier||item.difficulty===this.state.bankTier)).map(({item})=>item)).length} 组可组卷）：${Object.entries(counts).map(([subject, n]) => `${this.escape(subject)} ${n}`).join(' · ')}。按当前所选科目和难度从个人题库组卷。</p>
       <div class="studio-actions"><label>题库难度<select id="ai-bank-difficulty"><option value="">全部难度</option>${["基础","进阶","挑战"].map(value=>`<option ${this.state.bankTier===value?"selected":""}>${value}</option>`).join("")}</select></label><button class="btn primary" type="button" data-ai-action="compose-bank">用我的题库组卷</button><button class="btn secondary" type="button" data-ai-action="compose-mixed">我的题库 + 本次 AI 新题混合组卷</button><button class="btn secondary" type="button" data-ai-action="reload-bank">刷新</button></div></div>
       <div class="ai-bank-list">${this.state.bank.filter(record=>!this.state.bankTier||record.item.difficulty===this.state.bankTier).map(record=>this.bankRow(record)).join('')||'<p>当前档位暂无题目。</p>'}</div>`;
   },

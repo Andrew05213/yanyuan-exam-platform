@@ -121,7 +121,9 @@ try{
  check((await call('/api/materials','A',{...material,fileIds:[],questions:[]})).status,201);
  const batch=await call('/api/materials','A',{...material,fileIds:[],questions:[material.questions[0],material.questions[0]]});check(batch.status,201);
  const batchList=await call('/api/materials?catalog=1','B');check(batchList.items.length,2);
- const both=box.DifficultyEngine.makePacket({...catalog,items:batchList.items},{...config,rows:[{section:'mc',tier:'cet4',count:2}]},hub);check(both.count,2);
+ assert.throws(()=>box.DifficultyEngine.makePacket({...catalog,items:batchList.items},{...config,rows:[{section:'mc',tier:'cet4',count:2}]},hub),/扣除重复/);
+ const distinctItems=batchList.items.map((item,i)=>({...item,questions:item.questions.map(q=>({...q,stem:q.stem+' '+i}))}));
+ const both=box.DifficultyEngine.makePacket({...catalog,items:distinctItems},{...config,rows:[{section:'mc',tier:'cet4',count:2}]},hub);check(both.count,2);
  check((await call('/api/materials','A',{...material,fileIds:[],section:'fill'})).status,400);
  check((await call('/api/materials','A',material,{'Origin':'https://other.test','Sec-Fetch-Site':'cross-site'})).status,403);
  console.log('Passed '+checks+' multi-user privacy, ownership, reference, publication, revision and community assembly checks.');

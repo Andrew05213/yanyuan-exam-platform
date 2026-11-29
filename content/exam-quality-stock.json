@@ -1,0 +1,617 @@
+[
+  {
+    "id": "p0-seed",
+    "subject": "英语",
+    "section": "gap-seven",
+    "tier": "cet6",
+    "classificationStatus": "编辑暂定",
+    "reason": "依据原创题目的语篇衔接、词汇语法或论证任务暂定；尚未群体实测。",
+    "questions": [
+      {
+        "id": 1,
+        "sourceId": "p0-seed:1",
+        "kind": "order",
+        "stem": "Choose five sentences (A–G) for gaps [1]–[5]. Enter the five letters in order. Two options are extra.",
+        "paragraphs": {
+          "A": "The organisers realised that they needed a wider supply.",
+          "B": "The notes helped beginners select suitable plants.",
+          "C": "The project became a way to share experience as well as seeds.",
+          "D": "Several teachers preferred blue pens.",
+          "E": "That was not enough information for new gardeners.",
+          "F": "These observations were useful only if shared.",
+          "G": "The library sold imported furniture."
+        },
+        "accepted": [
+          "AEBFC"
+        ],
+        "tag": "篇章衔接",
+        "analysis": "[1] A 承接少量库存并引出后文征集；[2] E 指标签不足；[3] B 指新增说明；[4] F 引出分享观察记录；[5] C 总结经验共享。D、G 无关。"
+      }
+    ],
+    "title": "A seed library",
+    "source": "和知 AI 原创训练材料（非官方真题）",
+    "text": "A school started a seed library, but its first shelves held only a few envelopes. [1] The organisers invited gardeners to bring seeds they had collected.\n\nAt first the labels listed only the plant names. [2] Some varieties needed more sunlight than others.\n\nThe organisers added growing instructions. [3] They also asked borrowers to record whether the plants survived.\n\n[4] In the autumn, gardeners brought those records to a meeting and compared results.\n\n[5] The following year's collection was therefore better suited to local conditions.",
+    "materialId": "p0-seed"
+  },
+  {
+    "id": "p0-museum",
+    "subject": "英语",
+    "section": "gap-seven",
+    "tier": "cet6",
+    "classificationStatus": "编辑暂定",
+    "reason": "依据原创题目的语篇衔接、词汇语法或论证任务暂定；尚未群体实测。",
+    "questions": [
+      {
+        "id": 1,
+        "sourceId": "p0-museum:1",
+        "kind": "order",
+        "stem": "Choose five sentences (A–G) for gaps [1]–[5]. Enter the five letters in order. Two options are extra.",
+        "paragraphs": {
+          "A": "The museum's roof had been painted red.",
+          "B": "The designers adjusted the positions of the labels.",
+          "C": "Their experience revealed a different barrier.",
+          "D": "The test included people with different mobility needs.",
+          "E": "The second visit revealed another limitation.",
+          "F": "The museum closed its café on Mondays.",
+          "G": "The process illustrated why accessibility requires continued testing."
+        },
+        "accepted": [
+          "DCBEG"
+        ],
+        "tag": "篇章衔接",
+        "analysis": "[1] D 介绍测试对象；[2] C 纠正原假设；[3] B 对应高度角度；[4] E 归纳听觉障碍；[5] G 引出持续测试。A、F 无关。"
+      }
+    ],
+    "title": "An accessible exhibition",
+    "source": "和知 AI 原创训练材料（非官方真题）",
+    "text": "A museum tested a new display with a group of visitors. [1] They noticed that the labels were difficult to read from a wheelchair.\n\nThe curator had assumed that large print would be sufficient. [2] The height and angle of the labels also mattered.\n\n[3] The museum asked the same visitors to return after the changes.\n\nThe visitors could now read the labels, but some had trouble hearing the recorded explanations. [4] The museum therefore supplied written transcripts.\n\n[5] A single improvement was not a substitute for repeated consultation.",
+    "materialId": "p0-museum"
+  },
+  {
+    "id": "p0-repair",
+    "subject": "英语",
+    "section": "gap-seven",
+    "tier": "cet6",
+    "classificationStatus": "编辑暂定",
+    "reason": "依据原创题目的语篇衔接、词汇语法或论证任务暂定；尚未群体实测。",
+    "questions": [
+      {
+        "id": 1,
+        "sourceId": "p0-repair:1",
+        "kind": "order",
+        "stem": "Choose five sentences (A–G) for gaps [1]–[5]. Enter the five letters in order. Two options are extra.",
+        "paragraphs": {
+          "A": "They first examined each item to identify the problem.",
+          "B": "These records revealed which skills were most needed.",
+          "C": "The workshop also had an educational purpose.",
+          "D": "The students were planning a football tournament.",
+          "E": "The initial event attracted unexpected demand.",
+          "F": "One visitor bought a new television elsewhere.",
+          "G": "The project gradually developed a broader goal."
+        },
+        "accepted": [
+          "EACBG"
+        ],
+        "tag": "篇章衔接",
+        "analysis": "[1] E 连接活动与来客；[2] A 说明先诊断；[3] C 引出教育目的；[4] B 回指记录；[5] G 总结目标扩展。D、F 无关。"
+      }
+    ],
+    "title": "Repair rather than replace",
+    "source": "和知 AI 原创训练材料（非官方真题）",
+    "text": "A student group offered to repair broken household objects. [1] Many visitors brought lamps with loose connections.\n\nThe volunteers did not start by replacing parts. [2] This helped them distinguish minor faults from objects that required professional repair.\n\n[3] People who watched a repair also learnt when an item should be retired rather than fixed.\n\nThe group recorded the types of objects brought in. [4] They used those records to plan future workshops.\n\n[5] The organisers measured success by knowledge shared, not simply the number of repaired objects.",
+    "materialId": "p0-repair"
+  },
+  {
+    "id": "p0-tense",
+    "subject": "英语",
+    "section": "correction",
+    "tier": "tem4",
+    "classificationStatus": "编辑暂定",
+    "reason": "依据原创题目的语篇衔接、词汇语法或论证任务暂定；尚未群体实测。",
+    "questions": [
+      {
+        "id": 1,
+        "sourceId": "p0-tense:1",
+        "kind": "fill",
+        "stem": "Replace the one incorrect word: By the time we arrived yesterday, the lecture has already begun.",
+        "accepted": [
+          "had"
+        ],
+        "analysis": "has→had；到达发生在过去，讲座开始更早，用过去完成时。",
+        "tag": "时态"
+      }
+    ],
+    "title": "时态",
+    "source": "和知 AI 原创训练材料（非官方真题）",
+    "text": "",
+    "materialId": "p0-tense"
+  },
+  {
+    "id": "p0-relative",
+    "subject": "英语",
+    "section": "correction",
+    "tier": "tem4",
+    "classificationStatus": "编辑暂定",
+    "reason": "依据原创题目的语篇衔接、词汇语法或论证任务暂定；尚未群体实测。",
+    "questions": [
+      {
+        "id": 1,
+        "sourceId": "p0-relative:1",
+        "kind": "fill",
+        "stem": "Replace the one incorrect word: The archive contains letters who reveal how the town changed.",
+        "accepted": [
+          "that",
+          "which"
+        ],
+        "analysis": "who→that/which；先行词 letters 指物。",
+        "tag": "定语从句"
+      }
+    ],
+    "title": "定语从句",
+    "source": "和知 AI 原创训练材料（非官方真题）",
+    "text": "",
+    "materialId": "p0-relative"
+  },
+  {
+    "id": "p0-agreement",
+    "subject": "英语",
+    "section": "correction",
+    "tier": "tem4",
+    "classificationStatus": "编辑暂定",
+    "reason": "依据原创题目的语篇衔接、词汇语法或论证任务暂定；尚未群体实测。",
+    "questions": [
+      {
+        "id": 1,
+        "sourceId": "p0-agreement:1",
+        "kind": "fill",
+        "stem": "Replace the one incorrect word: Each of the samples were labelled before the experiment.",
+        "accepted": [
+          "was"
+        ],
+        "analysis": "were→was；each 作主语中心，谓语单数。",
+        "tag": "主谓一致"
+      }
+    ],
+    "title": "主谓一致",
+    "source": "和知 AI 原创训练材料（非官方真题）",
+    "text": "",
+    "materialId": "p0-agreement"
+  },
+  {
+    "id": "p0-adverb",
+    "subject": "英语",
+    "section": "correction",
+    "tier": "tem4",
+    "classificationStatus": "编辑暂定",
+    "reason": "依据原创题目的语篇衔接、词汇语法或论证任务暂定；尚未群体实测。",
+    "questions": [
+      {
+        "id": 1,
+        "sourceId": "p0-adverb:1",
+        "kind": "fill",
+        "stem": "Replace the one incorrect word: The researcher explained the distinction careful enough for beginners to follow.",
+        "accepted": [
+          "carefully"
+        ],
+        "analysis": "careful→carefully；修饰 explained 用副词。",
+        "tag": "词性"
+      }
+    ],
+    "title": "词性",
+    "source": "和知 AI 原创训练材料（非官方真题）",
+    "text": "",
+    "materialId": "p0-adverb"
+  },
+  {
+    "id": "p0-conditional",
+    "subject": "英语",
+    "section": "correction",
+    "tier": "tem4",
+    "classificationStatus": "编辑暂定",
+    "reason": "依据原创题目的语篇衔接、词汇语法或论证任务暂定；尚未群体实测。",
+    "questions": [
+      {
+        "id": 1,
+        "sourceId": "p0-conditional:1",
+        "kind": "fill",
+        "stem": "Replace the one incorrect word: If I had known about the change, I will have taken an earlier train.",
+        "accepted": [
+          "would"
+        ],
+        "analysis": "will→would；过去反事实条件句主句用 would have done。",
+        "tag": "虚拟语气"
+      }
+    ],
+    "title": "虚拟语气",
+    "source": "和知 AI 原创训练材料（非官方真题）",
+    "text": "",
+    "materialId": "p0-conditional"
+  },
+  {
+    "id": "p0-comparative",
+    "subject": "英语",
+    "section": "correction",
+    "tier": "tem4",
+    "classificationStatus": "编辑暂定",
+    "reason": "依据原创题目的语篇衔接、词汇语法或论证任务暂定；尚未群体实测。",
+    "questions": [
+      {
+        "id": 1,
+        "sourceId": "p0-comparative:1",
+        "kind": "fill",
+        "stem": "Replace the one incorrect word: This method is more reliable then the previous one.",
+        "accepted": [
+          "than"
+        ],
+        "analysis": "then→than；比较结构用 than。",
+        "tag": "比较结构"
+      }
+    ],
+    "title": "比较结构",
+    "source": "和知 AI 原创训练材料（非官方真题）",
+    "text": "",
+    "materialId": "p0-comparative"
+  },
+  {
+    "id": "p0-public-data",
+    "subject": "英语",
+    "section": "writing",
+    "tier": "cet6",
+    "classificationStatus": "编辑暂定",
+    "reason": "依据原创题目的语篇衔接、词汇语法或论证任务暂定；尚未群体实测。",
+    "questions": [
+      {
+        "id": 1,
+        "sourceId": "p0-public-data:1",
+        "kind": "writing",
+        "stem": "Write about 200 words. Should local governments publish the evidence behind public decisions? State your position, develop two reasons, and address one objection.",
+        "reference": "",
+        "analysis": "明确公开的价值，区别透明与泄露个人资料；用具体例子说明合理边界。",
+        "tag": "论证与反驳"
+      }
+    ],
+    "title": "Public data",
+    "source": "和知 AI 原创训练材料（非官方真题）",
+    "text": "",
+    "materialId": "p0-public-data"
+  },
+  {
+    "id": "p0-translation",
+    "subject": "英语",
+    "section": "writing",
+    "tier": "cet6",
+    "classificationStatus": "编辑暂定",
+    "reason": "依据原创题目的语篇衔接、词汇语法或论证任务暂定；尚未群体实测。",
+    "questions": [
+      {
+        "id": 1,
+        "sourceId": "p0-translation:1",
+        "kind": "writing",
+        "stem": "Write about 200 words. Should a translator preserve unfamiliar cultural expressions or adapt them for readers? State your position, develop two reasons, and address one objection.",
+        "reference": "",
+        "analysis": "区分文学与实用文本，举具体翻译难点，回应可读性与文化保留之间的冲突。",
+        "tag": "论证与反驳"
+      }
+    ],
+    "title": "Translation",
+    "source": "和知 AI 原创训练材料（非官方真题）",
+    "text": "",
+    "materialId": "p0-translation"
+  },
+  {
+    "id": "p0-library",
+    "subject": "英语",
+    "section": "writing",
+    "tier": "cet6",
+    "classificationStatus": "编辑暂定",
+    "reason": "依据原创题目的语篇衔接、词汇语法或论证任务暂定；尚未群体实测。",
+    "questions": [
+      {
+        "id": 1,
+        "sourceId": "p0-library:1",
+        "kind": "writing",
+        "stem": "Write about 200 words. Should university libraries prioritise quiet individual study or spaces for collaboration? State your position, develop two reasons, and address one objection.",
+        "reference": "",
+        "analysis": "给出可操作的空间安排，解释不同任务的需求并回应资源限制。",
+        "tag": "论证与反驳"
+      }
+    ],
+    "title": "University libraries",
+    "source": "和知 AI 原创训练材料（非官方真题）",
+    "text": "",
+    "materialId": "p0-library"
+  },
+  {
+    "id": "p0-feedback-ai",
+    "subject": "英语",
+    "section": "writing",
+    "tier": "cet6",
+    "classificationStatus": "编辑暂定",
+    "reason": "依据原创题目的语篇衔接、词汇语法或论证任务暂定；尚未群体实测。",
+    "questions": [
+      {
+        "id": 1,
+        "sourceId": "p0-feedback-ai:1",
+        "kind": "writing",
+        "stem": "Write about 200 words. Should students be allowed to use AI feedback before submitting an essay? State your position, develop two reasons, and address one objection.",
+        "reference": "",
+        "analysis": "区分反馈与代写；明确学习责任，提出可执行的披露与修订规则。",
+        "tag": "论证与反驳"
+      }
+    ],
+    "title": "AI feedback",
+    "source": "和知 AI 原创训练材料（非官方真题）",
+    "text": "",
+    "materialId": "p0-feedback-ai"
+  },
+  {
+    "id": "p0-shade",
+    "subject": "英语",
+    "section": "reading",
+    "tier": "cet6",
+    "classificationStatus": "编辑暂定",
+    "reason": "依据原创题目的语篇衔接、词汇语法或论证任务暂定；尚未群体实测。",
+    "questions": [
+      {
+        "id": 1,
+        "sourceId": "p0-shade:1",
+        "kind": "mc",
+        "stem": "What is the passage mainly about?",
+        "options": [
+          "Why trees should be removed",
+          "Why an indicator should be connected to its purpose",
+          "How to identify bird species",
+          "Why all neighbourhoods need equal numbers of trees"
+        ],
+        "answer": "B",
+        "analysis": "末段指出指标有用但不充分，要联系改善的实际体验。",
+        "tag": "主旨"
+      },
+      {
+        "id": 2,
+        "sourceId": "p0-shade:2",
+        "kind": "mc",
+        "stem": "What did the volunteers measure?",
+        "options": [
+          "Time pedestrians remained in shade",
+          "The age of every tree",
+          "The number of insects",
+          "The distance between bus stops"
+        ],
+        "answer": "A",
+        "analysis": "第二段首句明确说明观察的是行人在阴影中的时间。",
+        "tag": "细节"
+      },
+      {
+        "id": 3,
+        "sourceId": "p0-shade:3",
+        "kind": "mc",
+        "stem": "Why did the planners keep tree counts?",
+        "options": [
+          "They had rejected observations",
+          "Counts proved every route was cool",
+          "Trees have additional benefits",
+          "The residents demanded equal counts"
+        ],
+        "answer": "C",
+        "analysis": "第三段列举昆虫与鸟类栖息地，说明树木还有其他价值。",
+        "tag": "因果"
+      },
+      {
+        "id": 4,
+        "sourceId": "p0-shade:4",
+        "kind": "mc",
+        "stem": "Why were temporary shelters introduced?",
+        "options": [
+          "To replace all trees permanently",
+          "To reduce the cost of shops",
+          "To prevent residents from walking",
+          "Young trees need time to grow"
+        ],
+        "answer": "D",
+        "analysis": "末段说明幼树多年后才形成充分阴影，因此设置临时遮蔽物。",
+        "tag": "推断"
+      },
+      {
+        "id": 5,
+        "sourceId": "p0-shade:5",
+        "kind": "mc",
+        "stem": "Which statement best reflects the author's view?",
+        "options": [
+          "Use multiple relevant forms of evidence",
+          "Never use numerical indicators",
+          "Ignore residents' routes",
+          "Judge policy only by spending"
+        ],
+        "answer": "A",
+        "analysis": "第三段结合计数、观察及居民路线；末段强调指标与目标一致。",
+        "tag": "观点"
+      }
+    ],
+    "title": "What a shaded street tells us",
+    "source": "和知 AI 原创训练材料（非官方真题）",
+    "text": "A fictional town decided to make walking more comfortable during the summer. Its planners began by counting trees on every street. They expected that streets with more trees would be cooler, and used the count to identify areas needing investment.\n\nA group of volunteers suggested a different measure: how long a pedestrian actually remained in shade. On one street, several trees stood together near a park, leaving most of the pavement exposed. On another, smaller trees were distributed more evenly. At midday, the second route offered more continuous shade, despite having fewer trees.\n\nThe planners did not abandon tree counts. Trees provide benefits beyond shade, including habitats for insects and birds. Instead, they combined counts with observations made at several times of day. They also asked residents which routes they used to reach shops and bus stops.\n\nThe resulting plan placed new trees along frequently used routes rather than simply distributing equal numbers across neighbourhoods. Its designers acknowledged that young trees would take years to provide substantial shade. They therefore introduced temporary shelters at selected stops. The experiment illustrates a general principle: an indicator can be useful without being sufficient. A policy needs to be judged against the experience it is intended to improve.",
+    "materialId": "p0-shade",
+    "topic": "society"
+  },
+  {
+    "id": "p0-notes",
+    "subject": "英语",
+    "section": "reading",
+    "tier": "cet6",
+    "classificationStatus": "编辑暂定",
+    "reason": "依据原创题目的语篇衔接、词汇语法或论证任务暂定；尚未群体实测。",
+    "questions": [
+      {
+        "id": 1,
+        "sourceId": "p0-notes:1",
+        "kind": "mc",
+        "stem": "Why was the notebook initially considered unnecessary?",
+        "options": [
+          "It contained no measurements",
+          "The final report appeared sufficient",
+          "It was written in another language",
+          "It was entirely fictional within the laboratory"
+        ],
+        "answer": "B",
+        "analysis": "第一段对照完整报告和看似杂乱的笔记，说明她最初认为后者没有必要。",
+        "tag": "推断"
+      },
+      {
+        "id": 2,
+        "sourceId": "p0-notes:2",
+        "kind": "mc",
+        "stem": "What did the notebook reveal?",
+        "options": [
+          "All trials were successful",
+          "The final report was fabricated",
+          "Room temperature had affected earlier trials",
+          "No alternative had been tested"
+        ],
+        "answer": "C",
+        "analysis": "第二段指出室温变化影响若干早期试验且笔记记录了它。",
+        "tag": "细节"
+      },
+      {
+        "id": 3,
+        "sourceId": "p0-notes:3",
+        "kind": "mc",
+        "stem": "What distinction did the researcher learn to make?",
+        "options": [
+          "Observations and guesses",
+          "Researchers and readers",
+          "Reports and books by length",
+          "Laboratories and classrooms"
+        ],
+        "answer": "A",
+        "analysis": "第三段末句直接说明区分观察和猜测。",
+        "tag": "细节"
+      },
+      {
+        "id": 4,
+        "sourceId": "p0-notes:4",
+        "kind": "mc",
+        "stem": "What was the purpose of the new policy?",
+        "options": [
+          "Make every notebook longer",
+          "Remove unsuccessful records",
+          "Prevent changes to procedures",
+          "Explain decisions and limits of conclusions"
+        ],
+        "answer": "D",
+        "analysis": "末段强调理解结论形成过程及其适用边界。",
+        "tag": "主旨"
+      },
+      {
+        "id": 5,
+        "sourceId": "p0-notes:5",
+        "kind": "mc",
+        "stem": "Which title best fits the passage?",
+        "options": [
+          "Why Research Should Avoid Records",
+          "How Failed Trials Can Inform Later Work",
+          "The Cheapest Laboratory Equipment",
+          "An Argument Against Measurement"
+        ],
+        "answer": "B",
+        "analysis": "全文讨论失败试验和决策记录对复现及理解的价值。",
+        "tag": "标题"
+      }
+    ],
+    "title": "The value of an incomplete notebook",
+    "source": "和知 AI 原创训练材料（非官方真题）",
+    "text": "In a fictional laboratory, a new researcher was given a notebook from a previous project. The final report described a successful experiment, but the notebook contained crossed-out predictions, unsuccessful trials and questions that had never been answered. At first, the new researcher considered these pages untidy and unnecessary.\n\nWhen she attempted to repeat the experiment, however, one measurement differed from the published result. The report explained the final procedure but did not mention that a small change in room temperature had affected several earlier trials. The notebook recorded those trials. It also showed which alternative explanations had already been tested.\n\nThe researcher realised that an unsuccessful trial could contain information even when it did not support the original hypothesis. Recording failures did not mean treating every observation as equally reliable. Some entries were vague, while others included precise conditions and measurements. She learned to distinguish observations from guesses and to record uncertainty explicitly.\n\nThe laboratory subsequently encouraged researchers to keep records of significant decisions and the reasons for changing a procedure. Its aim was not to make every notebook longer. Rather, it wanted future readers to understand how a conclusion had been reached and where that conclusion might cease to hold.",
+    "materialId": "p0-notes",
+    "topic": "science"
+  },
+  {
+    "id": "p0-maps",
+    "subject": "英语",
+    "section": "reading",
+    "tier": "cet6",
+    "classificationStatus": "编辑暂定",
+    "reason": "依据原创题目的语篇衔接、词汇语法或论证任务暂定；尚未群体实测。",
+    "questions": [
+      {
+        "id": 1,
+        "sourceId": "p0-maps:1",
+        "kind": "mc",
+        "stem": "What prompted the club to broaden its initial selection?",
+        "options": [
+          "A demand to remove monuments",
+          "A teacher's suggestion to interview residents",
+          "The disappearance of the guidebook",
+          "A new architectural regulation"
+        ],
+        "answer": "B",
+        "analysis": "第一段末句明确是教师提出询问居民。",
+        "tag": "细节"
+      },
+      {
+        "id": 2,
+        "sourceId": "p0-maps:2",
+        "kind": "mc",
+        "stem": "Why were ordinary places important to residents?",
+        "options": [
+          "They were all expensive",
+          "They had been built by famous people",
+          "They held memories of activities and relationships",
+          "They were all listed in the guidebook"
+        ],
+        "answer": "C",
+        "analysis": "第二段末句明确指出活动和关系赋予意义。",
+        "tag": "细节"
+      },
+      {
+        "id": 3,
+        "sourceId": "p0-maps:3",
+        "kind": "mc",
+        "stem": "How did the club deal with differing memories?",
+        "options": [
+          "It labelled recollections and compared accounts",
+          "It published only the most dramatic stories",
+          "It treated memories as identical to documents",
+          "It abandoned the map"
+        ],
+        "answer": "A",
+        "analysis": "第三段说明标注个人回忆并在可能时比较多份陈述。",
+        "tag": "方法"
+      },
+      {
+        "id": 4,
+        "sourceId": "p0-maps:4",
+        "kind": "mc",
+        "stem": "Why did the final map use separate symbols?",
+        "options": [
+          "To identify the price of each building",
+          "To make the map harder to read",
+          "To exclude remembered experiences",
+          "To distinguish types of evidence"
+        ],
+        "answer": "D",
+        "analysis": "末段说明两类符号使读者不会混淆证据地位。",
+        "tag": "推断"
+      },
+      {
+        "id": 5,
+        "sourceId": "p0-maps:5",
+        "kind": "mc",
+        "stem": "What is the main argument?",
+        "options": [
+          "Guidebooks should be destroyed",
+          "Architecture is unimportant",
+          "Multiple sources can broaden historical inquiry while preserving distinctions",
+          "Only personal memory can establish historical facts"
+        ],
+        "answer": "C",
+        "analysis": "全文强调拓展问题，同时区分史料和个人回忆的证据地位。",
+        "tag": "主旨"
+      }
+    ],
+    "title": "A map made by walking",
+    "source": "和知 AI 原创训练材料（非官方真题）",
+    "text": "A fictional local history club planned to create a map of important buildings. Its members initially selected sites by consulting a guidebook. The guidebook concentrated on monuments and houses connected with famous people. A teacher suggested that the club also ask residents to describe places they remembered.\n\nThe interviews produced an unexpected list. Some residents recalled a small courtyard where children used to play. Others mentioned a shop where neighbours exchanged news. These places were not necessarily architecturally remarkable. Their significance came from activities and relationships rather than from the buildings alone.\n\nThe club faced a practical difficulty. Memories differed, and not every claim could be checked against a document. Instead of treating the interviews as a complete historical record, the members marked them as personal recollections. They compared several accounts when possible and included written evidence where it existed.\n\nThe final map used separate symbols for documented events and remembered experiences. Visitors could examine both without assuming that they had the same evidential status. The club's project did not replace architectural history. It broadened the questions that a map could invite people to ask.",
+    "materialId": "p0-maps",
+    "topic": "society"
+  }
+]

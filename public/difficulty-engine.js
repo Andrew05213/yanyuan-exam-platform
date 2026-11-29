@@ -3,7 +3,10 @@
 const clone=x=>JSON.parse(JSON.stringify(x));
 const englishSections=['reading','cloze','gap-seven','literary','writing','correction','zh-en','en-zh'];
 const cjk=['modern','classical','poem'];
-function passageKey(x){return ['modern','classical','poem','reading','cloze'].includes(x.section)&&x.text?'text:'+x.text.replace(/\s+/g,' ').trim():x.materialId||null;}
+const norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/\s+/gu,'').replace(/(?<=[\p{L}])[。.!?！？，,;；]+$/u,'');
+function passageKey(x){return ['modern','classical','poem','reading','cloze','gap-seven'].includes(x.section)&&x.text?'text:'+norm(x.text):x.materialId||null;}
+function keys(x){const key=x.subject==='数学'?s=>String(s||'').normalize('NFKC').replace(/\s+/gu,''):norm;return [...x.questions.flatMap(q=>[q.sourceId,JSON.stringify([norm(x.text||q.text),key(q.stem),(q.options||[]).map(key).sort()])]),...(passageKey(x)?['material:'+passageKey(x)]:[])];}
+function uniquePool(pool,used=new Set()){const seen=new Set(used);return pool.filter(x=>{const k=keys(x);if(k.some(v=>seen.has(v)))return false;k.forEach(v=>seen.add(v));return true;});}
 function validate(c,data){
  if(!c||c.schema!=='tiers-v1'||!data.sections[c.subject]||!Array.isArray(c.rows)||!c.rows.length||c.rows.length>30)throw Error('分部分难度配置不完整。');
  if(!Number.isInteger(c.minutes)||c.minutes<5||c.minutes>240)throw Error('限时须为5至240分钟。');
@@ -14,20 +17,21 @@ function validate(c,data){
 function label(data,subject,tier){return tier==='any'?'混合已标级':data.tiers[subject]?.find(t=>t.id===tier)?.label||tier;}
 function available(data,c,row,state={}){
  const used=new Set([...(c.excludeAttempted?state.attemptedIds||[]:[]),...(c.excludeGenerated?state.generatedIds||[]:[])]),materialIds=new Set(state.generatedMaterials||[]),materials=new Set(data.items.filter(x=>materialIds.has(x.materialId)).map(passageKey).filter(Boolean));
- return data.items.filter(x=>x.subject===c.subject&&x.section===row.section&&(!c.fullReadingSets||row.section!=='reading'||x.questions.length===5)&&(row.tier==='any'||x.tier===row.tier)&&(!x.schoolIds||x.schoolIds.includes(c.schoolId))&&(!x.topic||!c.topics.length||c.topics.includes(x.topic))&&(!c.excludeMaterials||(!materialIds.has(x.materialId)&&!materials.has(passageKey(x))))&&!x.questions.some(q=>used.has(q.sourceId)));
+ const excludedKeys=new Set(data.items.flatMap(x=>x.questions.some(q=>used.has(q.sourceId))?keys(x):[]));
+ return uniquePool(data.items.filter(x=>x.subject===c.subject&&x.section===row.section&&(!c.fullReadingSets||row.section!=='reading'||x.questions.length===5)&&(row.tier==='any'||x.tier===row.tier)&&(!x.schoolIds||x.schoolIds.includes(c.schoolId))&&(!x.topic||!c.topics.length||c.topics.includes(x.topic))&&(!c.excludeMaterials||(!materialIds.has(x.materialId)&&!materials.has(passageKey(x))))&&!x.questions.some(q=>used.has(q.sourceId))),excludedKeys);
 }
-function plan(data,c,state={},rng=Math.random){
- validate(c,data);const chosen=new Map(),used=new Set(),material=new Set();
+function plan(data,c,state={},rng=Math.random,stocks=[]){
+ validate(c,data);const chosen=new Map(),used=new Set();
  const rows=c.rows.map((r,index)=>({...r,index,candidates:available(data,c,r,state)}));
  rows.sort((a,b)=>(a.tier==='any')-(b.tier==='any')||a.candidates.length-b.candidates.length);
- for(const row of rows){const pool=root.HubEngine.shuffle(row.candidates,rng).filter(x=>!x.questions.some(q=>used.has(q.sourceId))&&(!passageKey(x)||!material.has(passageKey(x))));
+ for(const row of rows){const pool=uniquePool(root.HubEngine.shuffle(row.candidates,rng),used);stocks[row.index]=pool.length;
   if(pool.length<row.count){const sec=data.sections[c.subject].find(s=>s.id===row.section);throw Error(`${sec.label} / ${label(data,c.subject,row.tier)}：需要 ${row.count}${sec.unit}，扣除重复与已分配题后只剩 ${pool.length}${sec.unit}。请调整本行；系统未自动降低难度。`);}
-  const selected=pool.slice(0,row.count);chosen.set(row.index,selected);for(const x of selected){for(const q of x.questions)used.add(q.sourceId);if(passageKey(x))material.add(passageKey(x));}
+  const selected=pool.slice(0,row.count);chosen.set(row.index,selected);for(const x of selected)for(const k of keys(x))used.add(k);
  }
  return c.rows.flatMap((r,i)=>(chosen.get(i)||[]).map(x=>({...clone(x),requestedTier:r.tier,rowIndex:i})));
 }
 function preview(data,c,state={}){
- validate(c,data);const stocks=c.rows.map(r=>available(data,c,r,state).length);let error='',selected=[];try{selected=plan(data,c,state,()=>0.5);if(selected.reduce((n,x)=>n+x.questions.length,0)>100)throw Error('完整材料合计超过100小题，请减少组数或篇数。');}catch(e){error=e.message;}
+ validate(c,data);const stocks=c.rows.map(r=>available(data,c,r,state).length);let error='',selected=[];try{selected=plan(data,c,state,()=>0.5,stocks);if(selected.reduce((n,x)=>n+x.questions.length,0)>100)throw Error('完整材料合计超过100小题，请减少组数或篇数。');}catch(e){error=e.message;}
  return {stocks,error,count:selected.reduce((n,x)=>n+x.questions.length,0)};
 }
 function makePacket(data,c,hub,state={},rng=Math.random){
