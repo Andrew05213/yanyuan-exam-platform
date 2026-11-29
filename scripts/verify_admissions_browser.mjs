@@ -367,6 +367,19 @@ try{
   await js("location.hash='#studio'");
   await until("!!document.querySelector('#tier-form')");
   console.log('PASS: written views, review gate, draft reload, navigation cancellation and new practice at width '+width);
+  if (width > 900) {
+    await js("void Hub.createPacket(HubEngine.makeWritten({bank,hub:Hub.data,schoolId:'pku',subject:'英语',scope:'reading',count:5,minutes:30}))");
+    await until("!!document.querySelector('[data-legacy-written] .exam-active-question') && !Hub.busy");
+    await js("document.querySelector('.exam-active-question input').click(); document.querySelector('[data-exam-action=next]').click()");
+    assert.equal(await js("Object.keys(Hub.answers).length"), 1);
+    assert.equal(await js("document.querySelectorAll('.exam-active-question:not(.exam-filter-hidden)').length"), 1);
+    await js("document.querySelector('[data-exam-action=focus]').click()");
+    assert.equal(await js("getComputedStyle(document.querySelector('#screen')).position"), 'fixed');
+    await js("document.querySelector('[data-exam-action=focus]').click()");
+    assert.equal(await js("!!document.querySelector('.exam-focus')"), false);
+    await js("location.hash='#studio'");
+    await until("!!document.querySelector('#tier-form')");
+  }
   // Reset the isolated fixture's week so the second viewport exercises creation rather than reuse.
   await db.prepare("DELETE FROM study_day_plans WHERE user_id=?").bind('browser-fixture').run();
 

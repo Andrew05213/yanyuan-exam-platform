@@ -7,17 +7,41 @@ const ExamWorkspace={
  isMobile(){return window.matchMedia('(max-width: 900px)').matches;},
  active(){return !!(this.paper?.isConnected&&Hub.packet?.id===this.packetId);},
  attach(){
-  const paper=document.querySelector('.flow-mixed-paper'),packet=Hub.packet;if(!paper||packet?.schema!==2||packet.kind!=='written')return;
+  const paper=document.querySelector('.flow-mixed-paper'),packet=Hub.packet;if(!paper||packet?.kind!=='written')return;
+  this.legacy=paper.hasAttribute('data-legacy-written');
   if(this.packetId!==packet.id){this.packetId=packet.id;this.index=0;this.wrongOnly=false;this.materialOpen=true;this.focusMode=false;this.mode=null;this.positions.clear();this.draftState='';}
   this.paper=paper;this.routeHash=location.hash;this.mode=this.mode|| (this.isMobile()?'single':'split');
   if(!Hub.review){this.wrongOnly=false;}
   const tools=document.createElement('section');tools.className='exam-mode-tools no-print';tools.setAttribute('aria-label','答题视图');
   tools.innerHTML='<div class="exam-mode-row"><button type="button" data-exam-mode="all" class="btn secondary">整卷</button><button type="button" data-exam-mode="single" class="btn secondary">单题</button><button type="button" data-exam-mode="split" class="btn secondary">材料分屏</button><button type="button" data-exam-action="focus" class="btn secondary" aria-pressed="false">专注模式</button><button type="button" data-exam-action="material" class="btn secondary" aria-expanded="true">收起材料</button><label class="exam-ratio">材料宽度 <input type="range" min="30" max="65" value="46" aria-label="材料栏宽度"></label></div><div class="exam-mode-row"><button type="button" class="btn secondary" data-exam-action="prev">上一题</button><span id="exam-position" role="status"></span><button type="button" class="btn secondary" data-exam-action="next">下一题</button><button type="button" class="btn secondary" data-exam-action="card" aria-expanded="false">答题卡</button><button type="button" class="btn secondary" data-exam-action="wrong" hidden>只看错题</button><button type="button" class="btn secondary" data-exam-action="redo" hidden>重新练习（另存）</button></div><div id="exam-card" class="exam-answer-card" hidden></div><p id="exam-draft-state" role="status"></p><p id="exam-empty" hidden>没有需要订正或未答的客观题。</p>';
   paper.before(tools);this.tools=tools;
-  tools.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.examMode){this.remember();this.mode=b.dataset.examMode;this.apply();return;}const action=b.dataset.examAction;if(action==='prev')this.step(-1);if(action==='next')this.step(1);if(action==='card'){const card=tools.querySelector('#exam-card');card.hidden=!card.hidden;b.setAttribute('aria-expanded',String(!card.hidden));}if(action==='material'){this.remember();this.materialOpen=!this.materialOpen;this.apply();}if(action==='focus'){this.focusMode=!this.focusMode;this.apply();}if(action==='wrong'){this.wrongOnly=!this.wrongOnly;this.index=0;this.apply();}if(action==='redo')this.redo();if(b.dataset.examJump){this.remember();this.index=this.items(Hub.packet).findIndex(q=>q.id===b.dataset.examJump);if(this.index>=0){this.apply();this.jumpFocus();}}});
+  tools.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.examMode){this.remember();this.mode=b.dataset.examMode;this.apply();return;}const action=b.dataset.examAction;if(action==='prev')this.step(-1);if(action==='next')this.step(1);if(action==='card'){const card=tools.querySelector('#exam-card');card.hidden=!card.hidden;b.setAttribute('aria-expanded',String(!card.hidden));}if(action==='material'){this.remember();this.materialOpen=!this.materialOpen;this.apply();}if(action==='focus'){this.toggleFocus();}if(action==='wrong'){this.wrongOnly=!this.wrongOnly;this.index=0;this.apply();}if(action==='redo')this.redo();if(b.dataset.examJump){this.remember();this.index=this.items(Hub.packet).findIndex(q=>q.id===b.dataset.examJump);if(this.index>=0){this.apply();this.jumpFocus();}}});
   tools.querySelector('input[type=range]').addEventListener('input',e=>{paper.style.setProperty('--exam-material-width',e.target.value+'%');this.ratio=e.target.value;});if(this.ratio){tools.querySelector('input[type=range]').value=this.ratio;paper.style.setProperty('--exam-material-width',this.ratio+'%');}
-  if(!this.bound){this.bound=true;document.addEventListener('keydown',e=>{if(!this.active()||!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!['ArrowLeft','ArrowRight'].includes(e.key)||e.target.closest('input,textarea,select,[contenteditable]'))return;e.preventDefault();this.step(e.key==='ArrowLeft'?-1:1);});window.addEventListener('pagehide',()=>{if(this.active()&&StudyFlow.hasUnsavedWritten()){Hub.pauseTimer();StudyFlow.saveDraft();}});}
+  if(!this.bound){this.bound=true;
+   document.addEventListener('fullscreenchange',()=>{
+    if(!document.fullscreenElement&&this.nativeFocus)this.endFocus();
+   });
+   window.addEventListener('hashchange',()=>{if(!this.active())this.endFocus();});
+   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&this.focusMode)this.endFocus();});
+   document.addEventListener('keydown',e=>{if(!this.active()||!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!['ArrowLeft','ArrowRight'].includes(e.key)||e.target.closest('input,textarea,select,[contenteditable]'))return;e.preventDefault();this.step(e.key==='ArrowLeft'?-1:1);});window.addEventListener('pagehide',()=>{if(this.active()&&StudyFlow.hasUnsavedWritten()){Hub.pauseTimer();StudyFlow.saveDraft();}});}
   this.apply();
+ },
+ async toggleFocus(){
+  if(this.focusMode){this.endFocus();return;}
+  const screen=this.paper.closest('#screen');
+  this.focusMode=true;
+  this.apply();
+  try{
+   await screen.requestFullscreen();
+   this.nativeFocus=document.fullscreenElement===screen;
+   if(!this.active()||!this.focusMode)this.endFocus();
+  }catch{/* The expanded page view also works in browsers without fullscreen. */}
+ },
+ endFocus(){
+  this.focusMode=false;
+  this.nativeFocus=false;
+  if(document.fullscreenElement?.id==='screen')document.exitFullscreen().catch(()=>{});
+  if(this.active())this.apply();
  },
  remember(){if(!this.active())return;const reading=this.paper.querySelector('.flow-paper-section.exam-active-section > .reading');if(reading)this.positions.set(this.items(Hub.packet)[this.index]?.section,reading.scrollTop);},
  jumpFocus(){const q=this.paper.querySelector('.exam-active-question');if(!q)return;if(this.mode==='all')q.scrollIntoView({block:'start'});else{const first=q.querySelector('input:not([disabled]),textarea:not([disabled])');if(first)first.focus({preventScroll:true});}},
@@ -31,12 +55,13 @@ const ExamWorkspace={
   const reading=paper.querySelector('.exam-active-section > .reading');if(reading&&this.positions.has(current?.section))reading.scrollTop=this.positions.get(current.section);
   const t=this.tools;for(const b of t.querySelectorAll('[data-exam-mode]')){b.setAttribute('aria-pressed',String(b.dataset.examMode===this.mode));b.hidden=b.dataset.examMode==='split'&&this.isMobile();}
   t.querySelector('[data-exam-action=focus]').setAttribute('aria-pressed',String(this.focusMode));const material=t.querySelector('[data-exam-action=material]');material.hidden=!single||!reading;material.setAttribute('aria-expanded',String(this.materialOpen));material.textContent=this.materialOpen?'收起材料':'查看材料';
-  const wrong=t.querySelector('[data-exam-action=wrong]');wrong.hidden=!Hub.review||!StudyFlow.mixedResult;wrong.textContent=this.wrongOnly?'查看全部题':'只看错题';wrong.setAttribute('aria-pressed',String(this.wrongOnly));
-  t.querySelector('[data-exam-action=redo]').hidden=!Hub.review;t.querySelector('#exam-empty').hidden=!!list.length;
+  t.querySelector('[data-exam-action=focus]').textContent=this.focusMode?'退出专注':'专注模式';
+  const wrong=t.querySelector('[data-exam-action=wrong]');wrong.hidden=this.legacy||!Hub.review||!StudyFlow.mixedResult;wrong.textContent=this.wrongOnly?'查看全部题':'只看错题';wrong.setAttribute('aria-pressed',String(this.wrongOnly));
+  t.querySelector('[data-exam-action=redo]').hidden=this.legacy||!Hub.review;t.querySelector('#exam-empty').hidden=!!list.length;
   const pos=list.findIndex(q=>q.id===current?.id);t.querySelector('#exam-position').textContent=list.length?'第 '+(pos+1)+' / '+list.length+' 题（原题 '+current.id+'）':'0 题';t.querySelector('[data-exam-action=prev]').disabled=pos<=0;t.querySelector('[data-exam-action=next]').disabled=pos<0||pos>=list.length-1;
   this.updateCard();
  },
- updateCard(){if(!this.active())return;const all=this.items(Hub.packet),current=all[this.index],list=this.visibleItems(Hub.packet,StudyFlow.mixedResult,this.wrongOnly),card=this.tools.querySelector('#exam-card');const keep=document.activeElement?.dataset.examJump;card.replaceChildren();for(const q of list){const b=document.createElement('button');b.type='button';b.className='exam-card-number';b.dataset.examJump=q.id;b.textContent=q.id;const answered=!!String(Hub.answers[q.id]||'').trim();b.classList.toggle('answered',answered);b.setAttribute('aria-label','第 '+q.id+' 题，'+(answered?'已答':'未答'));if(current?.id===q.id)b.setAttribute('aria-current','true');card.append(b);if(keep===q.id)b.focus();}this.tools.querySelector('#exam-draft-state').textContent=Hub.writtenMeta&&!StudyFlow.writtenDirty?'本次作答已保存云端':this.draftState||(Hub.review?'解析已显示；请核对保存状态。':PublicApp.session.authenticated?'作答草稿仅保存于本设备，交卷后保存云端。':'访客作答仅在当前页面保留，可导出备份。');},
+ updateCard(){if(!this.active())return;const all=this.items(Hub.packet),current=all[this.index],list=this.visibleItems(Hub.packet,StudyFlow.mixedResult,this.wrongOnly),card=this.tools.querySelector('#exam-card');const keep=document.activeElement?.dataset.examJump;card.replaceChildren();for(const q of list){const b=document.createElement('button');b.type='button';b.className='exam-card-number';b.dataset.examJump=q.id;b.textContent=q.id;const answered=!!String(Hub.answers[q.id]||'').trim();b.classList.toggle('answered',answered);b.setAttribute('aria-label','第 '+q.id+' 题，'+(answered?'已答':'未答'));if(current?.id===q.id)b.setAttribute('aria-current','true');card.append(b);if(keep===q.id)b.focus();}this.tools.querySelector('#exam-draft-state').hidden=this.legacy;this.tools.querySelector('#exam-draft-state').textContent=Hub.writtenMeta&&!StudyFlow.writtenDirty?'本次作答已保存云端':this.draftState||(Hub.review?'解析已显示；请核对保存状态。':PublicApp.session.authenticated?'作答草稿仅保存于本设备，交卷后保存云端。':'访客作答仅在当前页面保留，可导出备份。');},
  draftSaved(ok){this.draftState=ok?'本机草稿已保存，尚未提交云端。':'本机草稿未保存，请及时交卷或导出。';this.updateCard();},
  allowNavigation(hash,changed=false){if(!this.active()||hash===this.routeHash||!StudyFlow.hasUnsavedWritten())return true;if(!confirm('本卷还有未提交或未保存的作答。确认离开？已保存的本机草稿可在本设备恢复。')){if(changed&&this.routeHash)history.replaceState(null,'',this.routeHash);return false;}Hub.pauseTimer();StudyFlow.saveDraft();return true;},
  redo(){if(!this.active()||Hub.busy||!Hub.review)return;if(!confirm('开始新的独立练习？此前已保存的成绩保留；当前未保存的内容将清空。'))return;Hub.pauseTimer();Hub.answers={};Hub.review=false;Hub.writtenMeta=null;Hub.writtenReferenceSeen=false;Hub.writtenTimer=null;StudyFlow.manualScores={};StudyFlow.aiGrades={};StudyFlow.mixedResult=null;StudyFlow.mixedSaveError='';StudyFlow.writtenDirty=false;StudyFlow.clearDraft(Hub.packet.id);this.index=0;this.wrongOnly=false;this.positions.clear();this.draftState='';StudyFlow.renderMixed();}
