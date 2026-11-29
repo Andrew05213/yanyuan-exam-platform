@@ -338,9 +338,20 @@ try{
   await js("window.__savedConfirm=window.confirm;window.confirm=()=>false;location.hash='#today'");
   await until("location.hash.startsWith('#packet/') && !!document.querySelector('.exam-mode-tools')");
   await js("window.confirm=window.__savedConfirm;window.__examReload=true");
-  // Prevent an interactive beforeunload dialog from blocking the controlled reload.
-  socket.addEventListener('message',function handler({data}){const msg=JSON.parse(data);if(msg.method==='Page.javascriptDialogOpening'){socket.removeEventListener('message',handler);void send('Page.handleJavaScriptDialog',{accept:true});}});
-  await send('Page.reload');await until("!window.__examReload");await until("!!document.querySelector('.exam-mode-tools')");
+  // The browser may suppress beforeunload without a trusted user gesture.
+  // Scope the optional dialog handler to this reload only, never later confirm dialogs.
+  let reloadDialog, reloadDialogError;
+  const onReloadDialog=({data})=>{
+   const msg=JSON.parse(data);
+   if(msg.method!=='Page.javascriptDialogOpening'||msg.params?.type!=='beforeunload'||reloadDialog)return;
+   reloadDialog=send('Page.handleJavaScriptDialog',{accept:true}).catch(error=>{reloadDialogError=error;});
+  };
+  socket.addEventListener('message',onReloadDialog);
+  try{
+   await send('Page.reload');await until("!window.__examReload");await until("!!document.querySelector('.exam-mode-tools')");
+   if(reloadDialog)await reloadDialog;
+   if(reloadDialogError)throw reloadDialogError;
+  }finally{socket.removeEventListener('message',onReloadDialog);}
   assert.equal(await js("Hub.answers[Hub.packet.blocks[0].questions[0].id]"),firstAnswer);
   await js("(()=>{for(const q of Hub.packet.blocks.flatMap(b=>b.questions)){const input=document.querySelector('[data-flow-answer=\\\"'+q.id+'\\\"][value=\\\"'+q.answer+'\\\"]');if(input&&!input.checked)input.click();}document.querySelector('[data-flow=submit-mixed]').click()})()");
   await until("!!Hub.writtenMeta && !Hub.busy && !!document.querySelector('.flow-mixed-result')");
