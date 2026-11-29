@@ -322,6 +322,27 @@ try{
   console.log('PASS: cross-page PDF text, real scan OCR and immediate visible stock refresh at width '+width);
   await db.prepare("DELETE FROM private_reference_libraries WHERE user_id=?").bind('browser-fixture').run();
   await db.prepare("DELETE FROM private_knowledge_graphs WHERE user_id=?").bind('browser-fixture').run();
+  if (width === 390) {
+    await js("location.hash='#studio'");
+    await until("!!document.querySelector('#tier-form')");
+    await js("(()=>{const c=DifficultyEngine.defaults('英语','pku',TierStudio.data,StudyFlow.data.profiles);c.rows=[{section:'gap-seven',tier:'any',count:1},{section:'cloze',tier:'any',count:1}];c.excludeAttempted=c.excludeGenerated=c.excludeMaterials=false;void Hub.createPacket(DifficultyEngine.makePacket(TierStudio.data,c,Hub.data,{},()=>0.5));})()");
+    await until("!!document.querySelector('.exam-inline-blank') && !!document.querySelector('.exam-gap-choices select') && !Hub.busy");
+    await js("const slot=document.querySelectorAll('.exam-gap-choices select')[2];slot.value='C';slot.dispatchEvent(new Event('change'));");
+    assert.equal(await js("document.querySelector('.exam-gap-choices').closest('article').querySelector('[data-flow-answer]').value"), '--C');
+    await js("document.querySelector('.exam-inline-blank').click()");
+    assert.equal(await js("document.querySelector('.exam-active-question').dataset.examQid"), await js("document.querySelector('.exam-inline-blank').textContent.slice(1,-1)"));
+    await js("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='保存跨设备草稿').click()");
+    await until("document.querySelector('.exam-mode-tools').textContent.includes('已保存本次点击时的作答')");
+    const savedIndex = await js("ExamWorkspace.index");
+    await js("window.__previousConfirm=window.confirm; window.confirm=()=>true; Hub.answers={}; ExamWorkspace.index=0; Hub.writtenTimer.elapsed=55; StudyFlow.renderMixed()");
+    await js("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='读取跨设备草稿').click()");
+    await until("document.querySelectorAll('.exam-gap-choices select')[2]?.value==='C'");
+    assert.equal(await js("ExamWorkspace.index"), savedIndex);
+    assert.equal(await js("Hub.writtenTimer.elapsed"), 0);
+    await js("location.hash='#studio'");
+    await until("!!document.querySelector('#tier-form')");
+    await js("window.confirm=window.__previousConfirm");
+  }
   // Exercise real generated written practice, original input retention, review and independent redo.
   await js("location.hash='#studio'");
   await until("!!document.querySelector('#tier-form')");

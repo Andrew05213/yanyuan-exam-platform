@@ -155,3 +155,10 @@ export const privateResearchRuns=sqliteTable("private_research_runs",{
 export const privateExamImports=sqliteTable("private_exam_imports",{
  id:text("id").primaryKey(),ownerId:text("owner_id").notNull(),sha256:text("sha256").notNull(),filename:text("filename").notNull(),mime:text("mime").notNull(),size:integer("size").notNull(),objectKey:text("object_key").notNull(),source:text("source").notNull(),sourceUrl:text("source_url").notNull(),rights:text("rights").notNull(),payload:text("payload").notNull(),revision:integer("revision").notNull().default(1),createdAt:text("created_at").notNull(),updatedAt:text("updated_at").notNull(),
 },t=>[uniqueIndex("private_exam_imports_owner_hash").on(t.ownerId,t.sha256)]);
+
+export const examDrafts = sqliteTable("exam_drafts", {
+  userId: text("user_id").notNull(),
+  packetId: text("packet_id").notNull(),
+  revision: integer("revision").notNull(),
+  payload: text("payload").notNull(),
+}, table => [primaryKey({columns: [table.userId, table.packetId]})]);
