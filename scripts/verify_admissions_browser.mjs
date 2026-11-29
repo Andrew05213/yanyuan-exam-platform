@@ -127,9 +127,9 @@ try{
   await js("document.querySelector('[data-sp-budget]').value='65';document.querySelector('[data-sp-budget-form]').requestSubmit()");
   await until("document.querySelector('[data-sp-message]')?.innerText.includes('已保存当天预算')");
   await js("document.querySelector('[data-sp-add]').closest('details').open=true;document.querySelector('[data-sp-preview]').closest('details').open=true;document.querySelector('[data-sp-add]').click();document.querySelector('[data-sp-manual] [name=title]').value='Browser study';document.querySelector('[data-sp-preview]').click()");
-  await until("!document.querySelector('[data-sp-save]').disabled");
+  await until("document.querySelector('[data-sp-save]')?.disabled===false");
   await js("document.querySelector('[data-sp-save]').click()");
-  await until("!!document.querySelector('[data-sp-task]') && document.querySelector('[data-sp-message]').innerText.includes('已保存')");
+  await until("!!document.querySelector('[data-sp-task]') && document.querySelector('[data-sp-message]')?.innerText.includes('已保存')");
   await js("window.__previousPage=true");await send('Page.reload');await until("!window.__previousPage");await until("document.querySelector('[data-sp-tasks]')?.innerText.includes('Browser study')");
   await js("document.querySelector('[data-sp-done]').click()");
   await until("document.querySelector('[data-sp-done]')?.checked && document.querySelector('[data-sp-message]')?.innerText.includes('已保存')");
@@ -141,11 +141,11 @@ try{
   await js("(()=>{const form=document.querySelector('[data-sp-quick]');form.elements.title.value='Extra reading';form.elements.expandBudget.checked=true;form.requestSubmit();})()");
   await until("document.querySelector('[data-sp-tasks]')?.innerText.includes('Extra reading') && document.querySelector('[data-sp-message]')?.innerText.includes('已添加任务')");
   await js("document.querySelector('[data-sp-budget]').value='5';document.querySelector('[data-sp-budget-form]').requestSubmit()");
-  await until("document.querySelector('[data-sp-budget-form]').innerText.includes('超出预算') && document.querySelector('[data-sp-message]')?.innerText.includes('已保存当天预算')");
+  await until("document.querySelector('[data-sp-budget-form]')?.innerText.includes('超出预算') && document.querySelector('[data-sp-message]')?.innerText.includes('已保存当天预算')");
   assert.equal(await js("document.querySelector('[data-sp-done]')?.checked"),true);
   assert.equal(await js("document.querySelector('[data-sp-tasks]').innerText.includes('Extra reading')"),true);
   await js("document.querySelector('[data-sp-tab=week]').click()");
-  await until("document.querySelector('[data-sp-body]').innerText.includes('备考主线投入')");
+  await until("document.querySelector('[data-sp-body]')?.innerText.includes('备考主线投入')");
 
   await js("document.querySelector('[data-sp-tab=reflection]').click();document.querySelector('[data-sp-reflection] [name=challenge]').value='Browser reflection';document.querySelector('[data-sp-reflection] button').click()");
   await until("document.querySelector('[data-sp-message]')?.innerText.includes('已保存')");
@@ -188,7 +188,7 @@ try{
   assert.equal(await js("document.querySelector('[data-kg-svg]').hidden"),true);
   await js("document.querySelector('[data-kg-list-toggle]').click()");
   await js("document.querySelector('[data-kg-edit-link] [name=note]').value='Updated relation';document.querySelector('[data-kg-edit-link] button').click()");
-  await until("document.querySelector('[data-kg-message]')?.innerText.includes('已保存') && document.querySelector('[data-kg-detail]').innerText.includes('Updated relation')");
+  await until("document.querySelector('[data-kg-message]')?.innerText.includes('已保存') && document.querySelector('[data-kg-detail]')?.innerText.includes('Updated relation')");
   socket.addEventListener('message',function handler({data}){const msg=JSON.parse(data);if(msg.method==='Page.javascriptDialogOpening'){socket.removeEventListener('message',handler);void send('Page.handleJavaScriptDialog',{accept:true});}});
   await js("document.querySelector('[data-kg-delete-link]').click()");
   await until("document.querySelector('[data-kg-message]')?.innerText.includes('已保存') && !document.querySelector('[data-kg-edit-link]')");
@@ -223,13 +223,13 @@ try{
   await js("document.querySelector('[data-dr-search] [name=terms]').value='fixture';document.querySelector('[data-dr-search] button').click()");
   await until("document.querySelector('[data-dr-message]')?.innerText.includes('检索到') && !!document.querySelector('[data-dr-hit]')");
   await js("document.querySelector('[data-dr-hit]').click();document.querySelector('[data-dr-select]').click()");
-  await until("document.querySelector('[data-dr-message]')?.innerText.includes('已保存') && document.querySelector('[data-dr-selected]').innerText.includes('1 / 4')");
+  await until("document.querySelector('[data-dr-message]')?.innerText.includes('已保存') && document.querySelector('[data-dr-selected]')?.innerText.includes('1 / 4')");
   await js("document.querySelector('[data-dr-preview]').click()");
-  await until("!!document.querySelector('[data-dr-confirm]') && document.querySelector('[data-dr-preview-area]').innerText.includes('物哀')");
+  await until("!!document.querySelector('[data-dr-confirm]') && document.querySelector('[data-dr-preview-area]')?.innerText.includes('物哀')");
   const beforeResearch=researchCalls;
   fakeResearch({findings:[{statement:'研究草稿',evidence:[{source:'S1',quote:'物哀'}]}],limitations:['仅依据片段'],questions:['如何比较语境？']});
   await js("document.querySelector('[data-dr-confirm]').click()");
-  await until("!!document.querySelector('[data-dr-review]') && document.querySelector('[data-dr-results]').innerText.includes('研究草稿')");
+  await until("!!document.querySelector('[data-dr-review]') && document.querySelector('[data-dr-results]')?.innerText.includes('研究草稿')");
   assert.equal(researchCalls,beforeResearch+1);
   await js("document.querySelector('[data-dr-finding] [name=status]').value='accepted';document.querySelector('[data-dr-finding] [name=note]').value='Browser checked';document.querySelector('[data-dr-review] button').click()");
   await until("document.querySelector('[data-dr-message]')?.innerText.includes('已保存') && document.querySelector('[data-dr-finding] [name=status]')?.value==='accepted'");
@@ -246,7 +246,7 @@ try{
   await send('Page.navigate',{url:base+'/index.html#research-results'});
   await until("!!document.querySelector('[data-rr-form]')");
   await js("document.querySelector('[data-rr-form] button').click()");
-  await until("!!document.querySelector('[data-rr-docx]') && document.querySelector('.rr-paper').innerText.includes('Browser checked')");
+  await until("!!document.querySelector('[data-rr-docx]') && document.querySelector('.rr-paper')?.innerText.includes('Browser checked')");
   assert.equal(await js("document.querySelector('.rr-workspace').scrollWidth<=document.querySelector('.rr-workspace').clientWidth+2"),true);
   await js("window.__rrWord=null;fetch(document.querySelector('[data-rr-docx]').href).then(r=>r.arrayBuffer()).then(b=>window.__rrWord=new DataView(b).getUint32(0,true))");
   await until("window.__rrWord===0x04034b50");
