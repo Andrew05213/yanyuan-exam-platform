@@ -401,12 +401,33 @@ try{
     await js("location.hash='#studio'");
     await until("!!document.querySelector('#tier-form')");
   }
+  // Pinned routes restore configuration within the same tab; private assistant preview never calls the model.
+  await js("location.hash='#studio'");
+  await until("!!document.querySelector('#tier-form') && !!document.querySelector('#work-tab-pin')");
+  await js("document.querySelector('#tier-minutes').value='37';document.querySelector('#tier-minutes').dispatchEvent(new Event('input',{bubbles:true}));if(!document.querySelector('#work-tab-pin').disabled)document.querySelector('#work-tab-pin').click();location.hash='#today'");
+  await until("!!document.querySelector('.shell-home-actions')");
+  await js("document.querySelector('#work-tabs a[href=\\\"#studio\\\"]').click()");
+  await until("document.querySelector('#tier-minutes')?.value==='37'");
+  await js("document.querySelector('#context-assistant-open').click();document.querySelector('#ca-terms').value='物哀';document.querySelector('#ca-search').requestSubmit()");
+  await until("!!document.querySelector('#ca-hits input')");
+  await js("document.querySelector('#ca-hits input').click();document.querySelector('#ca-question').value='材料如何解释物哀？';document.querySelector('#ca-prepare').click()");
+  const beforeContext=researchCalls;
+  await until("!!document.querySelector('#ca-preview button') && document.querySelector('#ca-preview').innerText.includes('qa-browser')");
+  assert.equal(researchCalls,beforeContext);
+  fakeResearch({findings:[{statement:'助手研究草稿',evidence:[{source:'S1',quote:'物哀'}]}],limitations:['仅依据片段'],questions:['如何比较语境？']});
+  await js("document.querySelector('#ca-preview button').click()");
+  await until("document.querySelector('#ca-results')?.innerText.includes('助手研究草稿')");
+  assert.equal(researchCalls,beforeContext+1);
+  assert.equal(await js("!!document.querySelector('#ca-preview button')"),false);
+  await js("document.querySelector('#ca-close').click()");
+  await until("!document.querySelector('#context-assistant').open && !document.querySelector('#ca-results').innerText");
+  console.log('PASS: pinned study tabs, restored configuration, private source preview and confirmed assistant analysis at width '+width);
   // Reset the isolated fixture's week so the second viewport exercises creation rather than reuse.
   await db.prepare("DELETE FROM study_day_plans WHERE user_id=?").bind('browser-fixture').run();
 
 
  }
- mock.assertNoPendingInterceptors();assert.equal(researchCalls,4);
+ mock.assertNoPendingInterceptors();assert.equal(researchCalls,6);
  console.log('PASS: Chromium deep research preview, mock analysis, citation, review, expansion and reload.');
  console.log('PASS: Chromium desktop/mobile private report preview, DOCX bytes, real print-to-PDF and return navigation.');
  console.log('PASS: Chromium desktop/mobile exam text upload, parse, provenance, reviewed catalog, reload and deletion.');

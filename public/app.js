@@ -51,17 +51,20 @@ function init(){
   window.addEventListener('pagehide',()=>{for(const s of Object.values(practice.papers))pause(s);persist()});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&currentPaper){const s=getState(currentPaper.id);if(s.startAt){pause(s);persist();updateLive()}}});
   setInterval(()=>{if(currentPaper){const s=getState(currentPaper.id);if(s.startAt){if(elapsed(s)>=3600){pause(s);s.elapsed=3600;persist();toast('60 分钟计时结束，可提交核对。')}updateLive();if(Math.floor(elapsed(s))%5===0){const snap=structuredClone(practice);const t=snap.papers[currentPaper.id];t.elapsed=elapsed(s);t.startAt=null;try{localStorage.setItem(KEY,JSON.stringify(snap))}catch(e){storageAvailable=false}}}}},1000);
+  if(typeof WorkTabs!=='undefined')WorkTabs.init();
   route();
 }
 function route(){
   const hash=location.hash.slice(1);
   if(typeof ExamWorkspace!=='undefined'&&!ExamWorkspace.allowNavigation(location.hash,true))return;
-  if(typeof Hub!=='undefined'&&Hub.route(hash))return;
-  if(hash.startsWith('paper/')){const id=hash.slice(6);if(allPapers().some(p=>p.id===id)){openPaper(id);return}}
+  if(typeof WorkTabs!=='undefined')WorkTabs.before(location.hash||'#today');
+  if(typeof Hub!=='undefined'&&Hub.route(hash)){if(typeof WorkTabs!=='undefined')WorkTabs.after();return;}
+  if(hash.startsWith('paper/')){const id=hash.slice(6);if(allPapers().some(p=>p.id===id)){openPaper(id);if(typeof WorkTabs!=='undefined')WorkTabs.after();return}}
   navigate(names[hash]?hash:'today',false);
 }
 function navigate(view,setHash=true){
   if(setHash&&typeof ExamWorkspace!=='undefined'&&!ExamWorkspace.allowNavigation('#'+view))return;
+  if(typeof WorkTabs!=='undefined')WorkTabs.before('#'+view);
   if(typeof Today!=='undefined')Today.leave();
   if(typeof KnowledgeGraph!=='undefined')KnowledgeGraph.leave();
   if(typeof References!=='undefined')References.leave();
@@ -84,6 +87,7 @@ function navigate(view,setHash=true){
   else if(['schools','studio','oral','saved','mistakes','writing','community','standards','report','feedback'].includes(view))Hub.render(view);
   else ({library:renderLibrary,sources:renderSources,blueprint:renderBlueprint,records:renderRecords}[view]||renderLibrary)();
   window.scrollTo({top:0,behavior:'instant'});
+  if(typeof WorkTabs!=='undefined')WorkTabs.after();
 }
 function paperCard(p,index){
   const cls=p.subject==='数学'?'math':p.subject==='英语'?'english':'chinese';

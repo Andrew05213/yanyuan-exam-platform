@@ -1,0 +1,25 @@
+/* Pinned route tabs and modal context assistant; no private DOM caching. */
+.work-tabs{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 14px;min-width:0}
+.work-tab-list{display:flex;gap:6px;min-width:0;flex:1 1 180px;overflow-x:auto;padding:3px}
+.work-tab{flex:0 0 auto;display:flex;border:1px solid var(--line);border-radius:8px;background:var(--surface-raised);align-items:stretch}
+.work-tab a,.work-tab button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:6px 10px;color:var(--hezhi-navy)}
+.work-tab a[aria-current=page]{font-weight:650;background:#eee4d3;border-radius:7px 0 0 7px}
+.work-tab button{border:0;border-left:1px solid var(--line);min-width:44px;background:transparent;cursor:pointer}
+.work-tabs>.btn{min-height:44px}
+#context-assistant{width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--surface-raised);color:var(--ink)}
+#context-assistant::backdrop{background:#0f274280}
+#context-assistant [hidden]{display:none!important}
+.ca-header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ca-form,.ca-form form,#ca-hits,#ca-preview,#ca-results{display:grid;gap:10px;min-width:0}
+.ca-form label{display:grid;gap:5px;min-width:0}
+.ca-form textarea,.ca-form select,.ca-form input:not([type=checkbox]){width:100%;min-width:0;font-size:16px}
+#ca-hits label{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 10px;border:1px solid var(--line);border-radius:8px;padding:10px}
+#ca-hits small{grid-column:2;overflow-wrap:anywhere}
+#ca-preview pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto}
+#ca-results p,#ca-results strong,#ca-preview p{overflow-wrap:anywhere}
+#ca-status{color:var(--muted);min-height:1.5em}
+#context-assistant .btn{min-height:44px;white-space:normal}
+@media screen and (max-width:550px){.work-tabs{gap:4px}.work-tab-list{flex-basis:100%}.work-tabs>.btn{flex:1}#context-assistant{padding:12px}}
+@media print{.work-tabs,#context-assistant{display:none!important}}
+
+.work-tab-host{min-width:0}
