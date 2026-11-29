@@ -79,12 +79,12 @@ function replay(row: any, requestHash: string) {
 async function jobProgress(userId:string,id:string) {
   const db=adminDb();
   const job=await db.prepare("SELECT status,error,elapsed_ms,updated_at FROM ai_question_jobs WHERE id=? AND owner_id=?").bind(id,userId).first<{status:string;error:string|null;elapsed_ms:number|null;updated_at:string}>();
-  const usage=await db.prepare("SELECT request_id,status FROM ai_usage_events WHERE user_id=? AND task='question-generation' AND request_id IN (?,?)").bind(userId,id,id+"-audit").all<{request_id:string;status:string}>();
+  const usage=await db.prepare("SELECT request_id,status,currency,estimated_cost_micros,elapsed_ms FROM ai_usage_events WHERE user_id=? AND task='question-generation' AND request_id IN (?,?)").bind(userId,id,id+"-audit").all<{request_id:string;status:string;currency:string;estimated_cost_micros:string|null;elapsed_ms:number|null}>();
   const generation=usage.results.find(row=>row.request_id===id);
   const audit=usage.results.find(row=>row.request_id===id+"-audit");
   const expired=job?.status==="pending" && Date.now()-Date.parse(job.updated_at)>AI_GENERATION_LIMITS.requestTimeoutSeconds*1000;
   const stage=!job?"waiting":expired?"interrupted":job.status==="succeeded"?"complete":job.status==="failed"?"failed":audit?"auditing":generation?.status==="success"?"validating":"generating";
-  return {stage,recordedCalls:usage.results.length,failedCalls:usage.results.filter(row=>row.status==="error").length,unconfirmedCalls:usage.results.filter(row=>row.status==="unknown").length,elapsedMs:job?.elapsed_ms??null,error:job?.status==="failed"?job.error:null};
+  return {stage,recordedCalls:usage.results.length,failedCalls:usage.results.filter(row=>row.status==="error").length,unconfirmedCalls:usage.results.filter(row=>row.status==="unknown").length,elapsedMs:job?.elapsed_ms??null,error:job?.status==="failed"?job.error:null,calls:usage.results.map(row=>({stage:row.request_id===id?"generation":"audit",status:row.status,currency:row.currency,estimatedCostMicros:row.estimated_cost_micros,elapsedMs:row.elapsed_ms}))};
 }
 
 export async function GET(request: Request) {
@@ -93,7 +93,15 @@ export async function GET(request: Request) {
     const requestId=new URL(request.url).searchParams.get("requestId");
     if(requestId!==null){
       if(!REQUEST_ID_PATTERN.test(requestId))return reply({error:"请求编号无效。"},400);
-      return reply(await jobProgress(user.id,await jobId(user.id,requestId)));
+      const id=await jobId(user.id,requestId),progress=await jobProgress(user.id,id);
+      if(new URL(request.url).searchParams.get("result")!=="1")return reply(progress);
+      // Read-only recovery: no new model call or quota mutation.
+      if(progress.stage!=="complete")return reply({progress,items:null});
+      const row=await adminDb().prepare("SELECT request_hash,status,result,model,elapsed_ms,created_at FROM ai_question_jobs WHERE id=? AND owner_id=?").bind(id,user.id).first<{request_hash:string;status:string;result:string|null;model:string;elapsed_ms:number;created_at:string}>();
+      if(!row)return reply({progress,items:null});
+      const cached=replay(row,row.request_hash);
+      if(cached instanceof Response)return cached;
+      return reply({...cached,progress,requestId,deduplicated:true});
     }
     let ready = false;
     let model = "";

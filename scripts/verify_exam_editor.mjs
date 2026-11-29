@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+const ctx={};ctx.WorkflowEngine=runInNewContext(readFileSync('public/workflows-engine.js','utf8')+'\nWorkflowEngine',ctx);
+const e=runInNewContext(readFileSync('public/exam-editor.js','utf8')+'\nExamEditorCore',ctx);
+const q=(id,points)=>({id,points,sourceId:'fixture-'+id,stem:'Synthetic '+id,kind:'mc',options:['a','b','c','d'],answer:'A',analysis:'fixture'});
+const p={id:'original',schema:2,kind:'written',title:'Fixture',subject:'英语',schoolId:'pku',minutes:20,count:3,blocks:[{kind:'mc',title:'Independent',questions:[q(1,20)]},{kind:'cloze',title:'Cloze',text:'[2] and [3]',questions:[q(2,40),q(3,40)]}]};
+const d=e.clone(p),locks=new Set([d.blocks[0]]);
+assert.equal(e.move(d,0,1,locks),false);assert.equal(e.remove(d,0,locks),false);locks.clear();assert.equal(e.move(d,1,0,locks),true);
+const revised=e.finalize(d);assert.equal(revised.blocks[0].text,'[1] and [2]');assert.equal(revised.blocks[0].questions[1].id,2);assert.equal(revised.id,undefined);assert.equal(revised.config.sourcePacketId,'original');assert.equal(p.blocks[0].questions[0].id,1);
+assert.equal(e.remove(d,1,locks),true);assert.equal(e.distribute(d,locks),true);assert.equal(e.total(d),100);assert.equal(e.finalize(d).count,2);assert.equal(e.remove(d,0,locks),false);
+const invalid=e.clone(p);invalid.blocks[1].text='[9]';assert.throws(()=>e.finalize(invalid));invalid.blocks[1].text='[2] and [3]';invalid.blocks[0].questions[0].points=0;assert.throws(()=>e.finalize(invalid));
+const replacement={subject:'英语',section:'mc',title:'New',questions:[q(9,100)]};assert.equal(e.candidates(p,p.blocks[1],[replacement]).length,0);assert.equal(e.replace(p,0,replacement,new Set()),true);assert.equal(p.blocks[0].questions[0].points,20);assert.equal(p.blocks[0].questions[0].sourceId,'fixture-9');
+console.log('PASS: editor copy, locks, reorder, cloze renumber, point balancing, replacement and validation.');
