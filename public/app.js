@@ -209,6 +209,7 @@ function handleAction(e){
   if(action==='submit')submit();if(action==='reset')reset();if(action==='export')exportBackup();if(action==='import')$('#import-file').click();
 }
 function setBreadcrumb(view,title){
+  if(typeof WorkspaceShell!=='undefined')WorkspaceShell.update(view,title);
   const parent=names[view]||title;
   $('#breadcrumb').innerHTML='<a href="#schools">备考空间</a><i aria-hidden="true">/</i>'+(title!==parent?'<a href="#'+escapeHTML(view)+'">'+escapeHTML(parent)+'</a><i aria-hidden="true">/</i>':'')+'<span aria-current="page">'+escapeHTML(title)+'</span>';
 }
@@ -217,7 +218,8 @@ function setupNavigation(){
   if(!toggle||!nav||!backdrop)return;
   const media=window.matchMedia('(max-width: 900px)');
   const resources=$('#resource-nav'),resourceSummary=resources?.querySelector('summary');
-  let open=false;
+  let open=false,opener=toggle;
+  const dock=$('#dock-menu');
   const render=()=>{
     const mobile=media.matches;
     nav.classList.toggle('is-open',mobile&&open);
@@ -227,22 +229,30 @@ function setupNavigation(){
     toggle.setAttribute('aria-label',mobile&&open?'关闭导航':'打开导航');
     backdrop.hidden=!(mobile&&open);
     document.body.classList.toggle('nav-open',mobile&&open);
+    if(dock)dock.setAttribute('aria-expanded',String(mobile&&open));
+    const workspace=$('.workspace'),mobileDock=$('.academic-mobile-dock'),topbar=$('.topbar');
+    if(workspace)workspace.inert=mobile&&open;
+    if(mobileDock)mobileDock.inert=mobile&&open;
+    if(topbar)topbar.inert=mobile&&open;
+    if(typeof WorkspaceShell!=='undefined')WorkspaceShell.resize();
   };
   const setOpen=(value,restoreFocus=true)=>{
     open=value;if(resources)resources.open=!!(value&&resources.querySelector('[aria-current="page"]'));render();
     if(open)requestAnimationFrame(()=>(nav.querySelector('[data-view][aria-current="page"]')||nav.querySelector('.nav-item'))?.focus());
-    else if(restoreFocus)toggle.focus();
+    else if(restoreFocus)(opener?.isConnected&&opener.getClientRects().length?opener:toggle).focus();
   };
-  toggle.addEventListener('click',()=>setOpen(!open));
+  toggle.addEventListener('click',()=>{opener=toggle;setOpen(!open);});
+  dock?.addEventListener('click',()=>{opener=dock;setOpen(!open);});
   close?.addEventListener('click',()=>setOpen(false));
   backdrop.addEventListener('click',()=>setOpen(false,false));
-  nav.addEventListener('click',event=>{if(!event.target.closest('[data-view]'))return;if(media.matches)setOpen(false);else if(resources?.open){const nested=resources.contains(event.target);resources.open=false;if(nested)resourceSummary?.focus();}});
+  nav.addEventListener('click',event=>{if(!event.target.closest('[data-view],a.nav-item'))return;if(media.matches){setOpen(false,false);$('#screen')?.focus({preventScroll:true});}else if(resources?.open){const nested=resources.contains(event.target);resources.open=false;if(nested)resourceSummary?.focus();}});
   document.addEventListener('click',event=>{if(resources&&!resources.contains(event.target)&&!toggle.contains(event.target))resources.open=false;});
   document.addEventListener('focusin',event=>{if(resources&&!resources.contains(event.target))resources.open=false;});
-  document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;if(resources?.open){resources.open=false;resourceSummary?.focus();event.preventDefault();}else if(open)setOpen(false);});
+  document.addEventListener('keydown',event=>{if(event.key==='Tab'&&open&&media.matches){const focusables=[...nav.querySelectorAll('button,a[href],summary')].filter(el=>!el.disabled&&el.getClientRects().length);const first=focusables[0],last=focusables.at(-1);if(first&&last&&((event.shiftKey&&document.activeElement===first)||(!event.shiftKey&&document.activeElement===last)||!nav.contains(document.activeElement))){event.preventDefault();(event.shiftKey?last:first).focus();}return;}if(event.key!=='Escape')return;if(resources?.open){resources.open=false;resourceSummary?.focus();event.preventDefault();}else if(open)setOpen(false);});
   const onMediaChange=()=>{open=false;if(resources)resources.open=false;render();};
   if(media.addEventListener)media.addEventListener('change',onMediaChange);
   else if(media.addListener)media.addListener(onMediaChange);
+  if(typeof WorkspaceShell!=='undefined')WorkspaceShell.init(media);
   render();
 }
 async function boot(){

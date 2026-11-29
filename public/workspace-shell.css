@@ -1,0 +1,40 @@
+/* Cross-platform shell v1: existing navy/ivory palette; no global overflow masking. */
+.shell-control{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--surface-raised);color:var(--hezhi-navy);cursor:pointer}
+.shell-control svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.desktop-shell-control{display:none}
+.shell-home-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 18px}
+.shell-home-actions a{display:grid;gap:4px;min-width:0;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--surface-raised);color:var(--hezhi-navy);text-decoration:none;min-height:64px}
+.shell-home-actions a:first-child{background:var(--hezhi-navy);color:#fffefa;border-color:var(--hezhi-navy)}
+.shell-home-actions strong{font-size:16px;overflow-wrap:anywhere}.shell-home-actions span{font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.shell-context{min-width:0;align-self:start;border:1px solid var(--line);border-radius:12px;background:var(--surface-raised);padding:14px;overflow-wrap:anywhere}
+.shell-context[hidden]{display:none!important}.shell-context-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.shell-context-head h2{font-size:18px;margin:0}.shell-context p{font-size:13px;line-height:1.6;margin:10px 0;color:var(--muted)}#context-links{display:grid;gap:6px}#context-links a{display:flex;align-items:center;min-height:44px;border:1px solid var(--line);border-radius:7px;padding:8px;color:var(--hezhi-navy)}
+#screen,.workspace,.today-panel,.hub-panel,.flow-paper-section,.flow-mixed-question{min-width:0}
+#screen img{max-width:100%;height:auto}#screen pre{max-width:100%;overflow:auto}#screen .flow-config-table{max-width:100%;overflow-x:auto}
+#screen .question-stem,#screen .ai-stem,#screen .hub-source-note,#screen .reading,#screen .ai-analysis{overflow-wrap:anywhere}
+#screen input:not([type=checkbox]):not([type=radio]),#screen textarea,#screen select{min-width:0;max-width:100%}
+:where(button,a,input,select,textarea,summary):focus-visible{outline:2px solid var(--hezhi-gold-dark,#8b6a35);outline-offset:3px}
+dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto}
+@media screen and (min-width:901px){
+ .desktop-shell-control{display:inline-flex}.topbar{grid-template-columns:44px minmax(0,1fr) minmax(120px,300px) auto 44px;gap:10px}
+ .topbar .breadcrumb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .shell-nav-collapsed{padding-left:0}.shell-nav-collapsed .sidebar{display:none}
+ .shell-context-open .workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,240px);gap:14px;align-items:start}
+ .shell-context-open .academic-home-grid,.shell-context-open .today-columns{grid-template-columns:minmax(0,1fr)}
+ .shell-context-open .academic-home-aside{grid-template-columns:minmax(0,1fr)}
+ .shell-context-open .hub-profile-grid,.shell-context-open .exam-layout,.shell-context-open .studio-layout,.shell-context-open .hub-oral-layout,.shell-context-open .flow-essay-columns,.shell-context-open .flow-mistake-columns{grid-template-columns:minmax(0,1fr)}
+ .shell-context-open .tier-header-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))}
+}
+@media screen and (min-width:901px) and (max-width:1100px){.shell-context-open .workspace{grid-template-columns:minmax(0,1fr)}.shell-context-open .shell-context{grid-row:1}}
+@media screen and (max-width:900px){
+ .academic-mobile-dock button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit;font-size:12px;color:var(--hezhi-navy);background:transparent;border:0;min-height:44px;cursor:pointer;padding:0}
+ .academic-mobile-dock [aria-current=page],.academic-mobile-dock [data-section-active=true]{background:#eee4d3;border-radius:8px;font-weight:650}
+ .sidebar .nav-item,.sidebar .resource-menu .nav-item,.nav-close,.nav-toggle{min-height:44px}
+ .academic-mobile-dock{padding-inline:max(5px,env(safe-area-inset-left)) max(5px,env(safe-area-inset-right))}
+ .workspace{padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
+ #screen .btn,#screen .option,#screen .studio-actions button{min-height:44px}
+ #screen .studio-actions,#screen .toolbar,#screen .page-actions{flex-wrap:wrap;max-width:100%}
+ #screen .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden}
+ #screen .flow-config-table table{min-width:max-content}
+}
+@media screen and (max-width:550px){.shell-home-actions{grid-template-columns:minmax(0,1fr);gap:7px}.shell-home-actions a{min-height:54px;padding:10px 12px}.shell-home-actions strong{font-size:15px}#screen input:not([type=checkbox]):not([type=radio]),#screen textarea,#screen select{font-size:16px}}
+@media print{.shell-control,.shell-context,.shell-home-actions{display:none!important}.shell-context-open .workspace{display:block}}

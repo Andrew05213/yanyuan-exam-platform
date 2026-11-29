@@ -84,6 +84,34 @@ try{
  }
  async function js(expression){const r=await send('Runtime.evaluate',{expression,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value;}
  async function until(expr,attempts=120){for(let i=0;i<attempts;i++){try{if(await js(expr))return;}catch(e){if(!/Inspected target navigated or closed|Execution context was destroyed|Cannot find context with specified id/.test(String(e.message)))throw e;}await new Promise(r=>setTimeout(r,100));}throw Error('Timed out: '+expr+' '+await js('document.body.innerText.slice(-900)'));}
+ // Shell viewport, navigation and preferences regression. Existing workflow tests still run below.
+ for(const width of [320,375,390,430,768,1024,1440]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:width<=430});
+  await send('Page.navigate',{url:base+'/index.html#today'});
+  await until("!!document.querySelector('.shell-home-actions') && !document.querySelector('.topbar').inert");
+  assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+2"),true,'home page width '+width);
+  assert.equal(await js("document.querySelector('.shell-home-actions a').getAttribute('href')"),'#saved');
+  if(width<=900){
+   assert.equal(await js("document.querySelector('[data-dock=today]').getAttribute('aria-current')"),'page');
+   await js("document.querySelector('#dock-menu').click()");
+   await until("document.querySelector('#primary-nav').classList.contains('is-open') && document.querySelector('.workspace').inert");
+   await js("document.querySelector('#nav-close').click()");
+   assert.equal(await js("document.querySelector('.workspace').inert"),false);
+   await js("document.querySelector('[data-dock=practice]').click()");
+   await until("!!document.querySelector('#tier-form')");
+   assert.equal(await js("document.querySelector('[data-dock=practice]').getAttribute('aria-current')"),'page');
+  }else{
+   await js("if(!document.body.classList.contains('shell-nav-collapsed'))document.querySelector('#desktop-nav-toggle').click()");
+   assert.equal(await js("document.querySelector('#primary-nav').inert"),true);
+   await js("document.querySelector('#desktop-nav-toggle').click()");
+   assert.equal(await js("document.querySelector('#primary-nav').inert"),false);
+   await js("document.querySelector('#context-toggle').click()");
+   assert.equal(await js("document.querySelector('#context-panel').hidden"),false);
+   assert.equal(await js("document.querySelector('#context-links a').getAttribute('href')"),'#studio');
+   await js("document.querySelector('#context-close').click()");
+   assert.equal(await js("document.querySelector('#context-panel').hidden"),true);
+  }
+ }
  for(const width of [1280,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:width===390});
   await send('Page.navigate',{url:base+'/index.html#admissions'});
