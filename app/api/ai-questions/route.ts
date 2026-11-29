@@ -1,6 +1,7 @@
 import { principal, sameOrigin, fail, AccessError, privateHeaders, readLimitedText } from "../../../lib/user-access";
 import { adminDb } from "../../../lib/admin-access";
 import { runStudyAI, studyAIProvider } from "../../../lib/study-ai";
+import {checkExamQuality,auditSystem,auditInput,checkAudit} from "../../../lib/exam-quality";
 import { textHash } from "../../../lib/study-contracts";
 import {groundSelection,loadGroundSources,modelGroundSources,groundFingerprint} from "../../../lib/grounded-question-sources";
 import {groundedPrompt,parseGroundedGeneration} from "../../../lib/grounded-question-generation";
@@ -199,6 +200,20 @@ export async function POST(request: Request) {
       since:new Date(now-AI_GENERATION_LIMITS.dailySeconds*1000).toISOString(),
       limit:AI_GENERATION_LIMITS.maxPerDay,
     });
+    // The second call is independently billed and remains inside the existing daily usage cap.
+    if(["英语","语文","数学"].includes(plan.subject)){
+      checkExamQuality(items);
+      try {
+        await runStudyAI(target,user,id+"-audit","question-generation",[
+          {role:"system",content:auditSystem},{role:"user",content:auditInput(items)},
+        ],text=>checkAudit(text,items),{
+          since:new Date(now-AI_GENERATION_LIMITS.dailySeconds*1000).toISOString(),
+          limit:AI_GENERATION_LIMITS.maxPerDay,
+        });
+      } catch {
+        throw new AccessError("独立审题未通过或模型审核未完成；本次不保存题目，请减少题量后重试。",422);
+      }
+    }
     if(selection&&sources){const current=await loadGroundSources(request,user.id,selection);if(await groundFingerprint(current)!==await groundFingerprint(sources))throw new AccessError("生成期间材料已变化，请重新预览。",409);}
     const elapsedMs = Date.now() - started;
     const generatedAt = new Date().toISOString();
@@ -217,7 +232,7 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     if (inserted && id && userId) {
-      await finish(id, userId, "failed", { error: "AI 出题未完成，请重试。", elapsedMs: Date.now() - started }).catch(() => undefined);
+      await finish(id, userId, "failed", { error: error instanceof BankContractError || error instanceof AccessError ? error.message : "AI 出题未完成，请重试。", elapsedMs: Date.now() - started }).catch(() => undefined);
     }
     if (error instanceof BankContractError) return reply({ error: error.message }, 400);
     if (error instanceof AccessError) return fail(error);

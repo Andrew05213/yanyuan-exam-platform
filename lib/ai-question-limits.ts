@@ -7,7 +7,7 @@ export const AI_GENERATION_LIMITS = {
   dailySeconds: 86400,
   maxPerDay: 30,
   maxCountPerRequest: 10,
-  requestTimeoutSeconds: 100,
+  requestTimeoutSeconds: 195,
 } as const;
 
 export const REQUEST_ID_PATTERN = /^[a-zA-Z0-9_-]{10,100}$/;

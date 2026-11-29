@@ -89,6 +89,9 @@ try {
   mock.get('https://api.openai.com').intercept({path:'/v1/responses',method:'POST'}).reply(200,JSON.stringify({
     status:'completed',output:[{type:'message',role:'assistant',status:'completed',content:[{type:'output_text',text:JSON.stringify(item)}]}],usage:counts,
   }));
+  mock.get('https://api.openai.com').intercept({path:'/v1/responses',method:'POST'}).reply(200,JSON.stringify({
+    status:'completed',output:[{type:'message',role:'assistant',status:'completed',content:[{type:'output_text',text:JSON.stringify({reviews:[{n:1,ok:true,answer:'C',reason:'第三人称单数'}]})}]}],usage:counts,
+  }));
   const request={requestId:'test-generation-0001',subject:'英语',topic:'主谓一致',difficulty:'进阶',type:'mc',count:1};
   const generated=await call(questions,'A','POST',request);
   assert.equal(generated.status,200,JSON.stringify(generated.body));
@@ -113,9 +116,9 @@ try {
   stub('{}');
   assert.equal((await call(review,'B','POST',practice)).status,502);
   const rows=(await db.prepare('SELECT user_id,task,status,input_tokens,cached_input_tokens,output_tokens,estimated_cost_micros FROM ai_usage_events ORDER BY user_id,status').all()).results;
-  assert.equal(rows.length,3);
+  assert.equal(rows.length,4);
   assert.deepEqual(rows.map(row=>[row.user_id,row.task,row.status]),[
-    ['A','question-generation','success'],['B','literature-feedback','error'],['B','literature-feedback','success'],
+    ['A','question-generation','success'],['A','question-generation','success'],['B','literature-feedback','error'],['B','literature-feedback','success'],
   ]);
   for(const row of rows) assert.deepEqual([row.input_tokens,row.cached_input_tokens,row.output_tokens,row.estimated_cost_micros],[100,40,20,'300']);
   mock.assertNoPendingInterceptors();
