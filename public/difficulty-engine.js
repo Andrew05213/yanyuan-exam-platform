@@ -25,13 +25,13 @@ function plan(data,c,state={},rng=Math.random,stocks=[]){
  const rows=c.rows.map((r,index)=>({...r,index,candidates:available(data,c,r,state)}));
  rows.sort((a,b)=>(a.tier==='any')-(b.tier==='any')||a.candidates.length-b.candidates.length);
  for(const row of rows){const pool=uniquePool(root.HubEngine.shuffle(row.candidates,rng),used);stocks[row.index]=pool.length;
-  if(pool.length<row.count){const sec=data.sections[c.subject].find(s=>s.id===row.section);throw Error(`${sec.label} / ${label(data,c.subject,row.tier)}：需要 ${row.count}${sec.unit}，扣除重复与已分配题后只剩 ${pool.length}${sec.unit}。请调整本行；系统未自动降低难度。`);}
+  if(pool.length<row.count){const sec=data.sections[c.subject].find(s=>s.id===row.section);throw Error(`第 ${row.index+1} 行 · ${sec.label} / ${label(data,c.subject,row.tier)}：需要 ${row.count}${sec.unit}，扣除重复与已分配题后只剩 ${pool.length}${sec.unit}。请调整本行；系统未自动降低难度。`);}
   const selected=pool.slice(0,row.count);chosen.set(row.index,selected);for(const x of selected)for(const k of keys(x))used.add(k);
  }
  return c.rows.flatMap((r,i)=>(chosen.get(i)||[]).map(x=>({...clone(x),requestedTier:r.tier,rowIndex:i})));
 }
 function preview(data,c,state={}){
- validate(c,data);const stocks=c.rows.map(r=>available(data,c,r,state).length);let error='',selected=[];try{selected=plan(data,c,state,()=>0.5,stocks);if(selected.reduce((n,x)=>n+x.questions.length,0)>100)throw Error('完整材料合计超过100小题，请减少组数或篇数。');}catch(e){error=e.message;}
+ validate(c,data);const stocks=c.rows.map(()=>null);let error='',selected=[];try{selected=plan(data,c,state,()=>0.5,stocks);if(selected.reduce((n,x)=>n+x.questions.length,0)>100)throw Error('完整材料合计超过100小题，请减少组数或篇数。');}catch(e){error=e.message;}
  return {stocks,error,count:selected.reduce((n,x)=>n+x.questions.length,0)};
 }
 function makePacket(data,c,hub,state={},rng=Math.random){

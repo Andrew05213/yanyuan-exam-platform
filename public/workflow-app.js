@@ -18,8 +18,10 @@ const StudyFlow={
   $('#screen').addEventListener('click',e=>this.click(e));
   $('#screen').addEventListener('change',e=>this.change(e));
   $('#screen').addEventListener('input',e=>this.input(e));
+  window.addEventListener('beforeunload',event=>{if(this.hasUnsavedWritten()){event.preventDefault();event.returnValue='';}});
   MistakeUI.init();WritingUI.init();
  },
+ hasUnsavedWritten(){return !!(document.querySelector('.flow-mixed-paper')&&Hub.packet?.schema===2&&Hub.packet.kind==='written'&&Object.values(Hub.answers||{}).some(a=>String(a).trim())&&(!Hub.writtenMeta||this.writtenDirty||this.mixedSaveError));},
  route(hash){
   if(hash.startsWith('mistake/')){Hub.page('mistakes','错题分析与复习');MistakeUI.load(hash.slice(8));return true;}
   if(hash.startsWith('essay/')){Hub.page('writing','作文与翻译');WritingUI.load(hash.slice(6));return true;}
@@ -65,7 +67,7 @@ const StudyFlow={
  renderMixed(){
   const p=Hub.packet;if(this.renderedPacketId!==p.id){this.manualScores={};this.aiGrades={};this.writtenDirty=false;this.mixedResult=null;this.mixedSaveError='';this.renderedPacketId=p.id;this.restoreDraft(p);}
   const result=this.mixedResult,review=Hub.review;
-  $('#screen').innerHTML=`<a class="back-link" href="#school/${this.e(p.schoolId)}">← 返回学校专区</a><header class="exam-header"><div><h1>${this.e(p.title)}</h1><div class="meta">${this.e(p.schoolName)} · ${p.count} 小题 · 满分100 · ${p.minutes}分钟 · ${Hub.dateText(p.createdAt)}</div></div><span class="hub-cloud-state ${Hub.packetMeta?.revision?'saved':'unsaved'}">${Hub.packetMeta?.revision?'✓ 训练卷已保存云端':'训练卷尚未保存'}</span></header>${Hub.saveError?`<div class="notice">${this.e(Hub.saveError)} <button class="text-link" data-hub="retry-packet-save">重试保存训练卷</button></div>`:''}${Hub.packetTools()}${this.mixedSaveError?`<div class="notice" role="status">${this.e(this.mixedSaveError)} <button class="text-link" data-flow="submit-mixed">重试保存作答</button></div>`:''}<details class="help-note"><summary>试卷说明</summary><p>${this.e(p.note)}</p></details><div class="flow-section-summary">${p.blocks.map(b=>`<span>${this.e(b.title)} · ${b.questions.length}题 / ${b.questions.reduce((n,q)=>n+q.points,0)}分</span>`).join('')}</div><div class="hub-written-toolbar no-print"><div><b id="hub-written-clock">${Hub.fmt(p.minutes*60)}</b><button class="btn secondary" data-hub="written-timer" id="hub-written-timer-button">开始计时</button><span id="hub-written-progress">已答 ${Object.values(Hub.answers).filter(a=>String(a).trim()).length}/${p.count}</span></div><div><button class="btn primary" data-flow="submit-mixed">核对答案</button><button class="btn secondary" data-flow="mixed-reference">${review?'隐藏参考':'查看参考与评分'}</button><button class="btn secondary" data-flow="packet-errors">只录入错题 →</button></div></div>${result?`<div class="hub-result flow-mixed-result no-print"><strong>${result.objectiveScore}<small> / ${result.objectiveMax} 客观分</small></strong><span>${result.pendingSubjective?'主观题 '+result.subjectiveMax+'分，尚有 '+result.pendingSubjective+'题待批改或自评；完整总分暂不计。':'完整总分 '+result.total+'/100'}<br>${Hub.writtenMeta?.revision?'本次作答已保存云端':'本次作答尚未保存云端'}</span></div>`:''}<div class="flow-mixed-paper">${p.blocks.map((b,i)=>this.blockHTML(b,i+1,review)).join('')}</div><div class="hub-print-footer">和知 AI · 学校专项训练 · ${this.e(p.schoolName)} · ${this.e(p.createdAt.slice(0,10))}</div>`;
+  $('#screen').innerHTML=`<a class="back-link" href="#school/${this.e(p.schoolId)}">← 返回学校专区</a><header class="exam-header"><div><h1>${this.e(p.title)}</h1><div class="meta">${this.e(p.schoolName)} · ${p.count} 小题 · 满分100 · ${p.minutes}分钟 · ${Hub.dateText(p.createdAt)}</div></div><span class="hub-cloud-state ${Hub.packetMeta?.revision?'saved':'unsaved'}">${Hub.packetMeta?.revision?'✓ 训练卷已保存云端':'训练卷尚未保存'}</span></header>${Hub.saveError?`<div class="notice">${this.e(Hub.saveError)} <button class="text-link" data-hub="retry-packet-save">重试保存训练卷</button></div>`:''}${Hub.packetTools()}${this.mixedSaveError?`<div class="notice" role="status">${this.e(this.mixedSaveError)} <button class="text-link" data-flow="submit-mixed">重试保存作答</button></div>`:''}<details class="help-note"><summary>试卷说明</summary><p>${this.e(p.note)}</p></details><div class="flow-section-summary">${p.blocks.map(b=>`<span>${this.e(b.title)} · ${b.questions.length}题 / ${b.questions.reduce((n,q)=>n+q.points,0)}分</span>`).join('')}</div><div class="hub-written-toolbar no-print"><div><b id="hub-written-clock">${Hub.fmt(p.minutes*60)}</b><button class="btn secondary" data-hub="written-timer" id="hub-written-timer-button">开始计时</button><span id="hub-written-progress">已答 ${Object.values(Hub.answers).filter(a=>String(a).trim()).length}/${p.count}</span></div><div><button class="btn primary" data-flow="submit-mixed">交卷并查看解析</button>${result||Hub.writtenMeta?`<button class="btn secondary" data-flow="mixed-reference">${review?'隐藏解析':'查看解析'}</button>`:'<span class="hub-form-note">交卷前不显示答案</span>'}<button class="btn secondary" data-flow="packet-errors">只录入错题 →</button></div></div>${result?`<div class="hub-result flow-mixed-result no-print"><strong>${result.objectiveScore}<small> / ${result.objectiveMax} 客观分</small></strong><span>${result.pendingSubjective?'主观题 '+result.subjectiveMax+'分，尚有 '+result.pendingSubjective+'题待批改或自评；完整总分暂不计。':'完整总分 '+result.total+'/100'}<br>${Hub.writtenMeta?.revision?'本次作答已保存云端':'本次作答尚未保存云端'}</span></div>`:''}<div class="flow-mixed-paper">${p.blocks.map((b,i)=>this.blockHTML(b,i+1,review)).join('')}</div><div class="hub-print-footer">和知 AI · 学校专项训练 · ${this.e(p.schoolName)} · ${this.e(p.createdAt.slice(0,10))}</div>`;
   Hub.restoreWrittenTimer();
  },
  blockHTML(block,index,review){
@@ -85,7 +87,7 @@ const StudyFlow={
  },
  async submitMixed(){
   if(Hub.busy)return;if(!Object.values(Hub.answers).some(a=>String(a).trim())){toast('请先填写至少一题。');return;}
-  const packet=Hub.packet,routeToken=Hub.routeToken;Hub.pauseTimer();Hub.busy=true;
+  const packet=Hub.packet,routeToken=Hub.routeToken;const answered=Object.values(Hub.answers).filter(a=>String(a).trim()).length;if(!Hub.review&&answered<packet.count&&!confirm('还有 '+(packet.count-answered)+' 题未作答，确认交卷并查看答案？'))return;Hub.pauseTimer();Hub.busy=true;
   let payload;
   const unchanged=()=>Hub.packet===packet&&JSON.stringify(Hub.answers)===JSON.stringify(payload.answers)&&JSON.stringify(this.manualScores)===JSON.stringify(payload.manualScores);
   const visible=()=>Hub.packet===packet&&Hub.routeToken===routeToken;
@@ -119,7 +121,7 @@ const StudyFlow={
   if(action==='archive-more'){await this.loadArchive(false);return;}
   if(action==='advanced-studio'){this.renderStudio();return;}if(action==='base-studio'){this.baseStudio();$('#screen').insertAdjacentHTML('afterbegin',this.tabs('base'));return;}
   if(action==='generate-reviewed')await this.generateReviewed();if(action==='save-preset')await this.savePreset();
-  if(action==='submit-mixed')await this.submitMixed();if(action==='mixed-reference'){Hub.review=!Hub.review;if(Hub.review)Hub.writtenReferenceSeen=true;this.renderMixed();}
+  if(action==='submit-mixed')await this.submitMixed();if(action==='mixed-reference'&&(this.mixedResult||Hub.writtenMeta)){Hub.review=!Hub.review;if(Hub.review)Hub.writtenReferenceSeen=true;this.renderMixed();}
   if(action==='packet-errors')MistakeUI.fromPacket(Hub.packet);
   if(action==='to-essay'){const q=Hub.packet.blocks.flatMap(b=>b.questions).find(q=>q.id===Number(b.dataset.questionId));WritingUI.fromQuestion(Hub.packet,q,Hub.answers[q.id]||'');}
   await MistakeUI.click(action,b);await WritingUI.click(action,b);

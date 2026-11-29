@@ -296,6 +296,8 @@ const studio=runInNewContext(readFileSync(new URL("../public/ai-questions.js",im
   document:{getElementById:id=>({value:id==="ai-subject"?"英语":40})},
   Hub:{createPacket:value=>{packet=value;}},
 });
+const previewItem={id:'test',subject:'英语',section:'reading',difficulty:'进阶',title:'test',text:'Passage',paragraphs:[],questions:[{stem:'Question?',options:['a','b','c','d'],answer:'B',analysis:'SECRET-ANALYSIS',reference:'SECRET-REFERENCE'}]};
+ ok('practice preview omits answers and review restores them',()=>{studio.state.previewMode='practice';assert.doesNotMatch(studio.previewItem(previewItem),/SECRET-/);studio.state.previewMode='review';assert.match(studio.previewItem(previewItem),/SECRET-ANALYSIS/);});
 const basic={id:"basic",subject:"英语",difficulty:"基础"};
 const advanced={id:"advanced",subject:"英语",difficulty:"挑战"};
 studio.state.bank=[{item:basic},{item:advanced},{item:{id:"other",subject:"日本国别",difficulty:"挑战"}}];

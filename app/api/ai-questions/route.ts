@@ -75,9 +75,26 @@ function replay(row: any, requestHash: string) {
   return reply({ error: `该请求上次生成失败：${row.error || "未知原因"} 请重新提交。`, retryable: true, deduplicated: true }, 409);
 }
 
+// Owner-scoped job status; no raw responses, question text, or provider keys.
+async function jobProgress(userId:string,id:string) {
+  const db=adminDb();
+  const job=await db.prepare("SELECT status,error,elapsed_ms,updated_at FROM ai_question_jobs WHERE id=? AND owner_id=?").bind(id,userId).first<{status:string;error:string|null;elapsed_ms:number|null;updated_at:string}>();
+  const usage=await db.prepare("SELECT request_id,status FROM ai_usage_events WHERE user_id=? AND task='question-generation' AND request_id IN (?,?)").bind(userId,id,id+"-audit").all<{request_id:string;status:string}>();
+  const generation=usage.results.find(row=>row.request_id===id);
+  const audit=usage.results.find(row=>row.request_id===id+"-audit");
+  const expired=job?.status==="pending" && Date.now()-Date.parse(job.updated_at)>AI_GENERATION_LIMITS.requestTimeoutSeconds*1000;
+  const stage=!job?"waiting":expired?"interrupted":job.status==="succeeded"?"complete":job.status==="failed"?"failed":audit?"auditing":generation?.status==="success"?"validating":"generating";
+  return {stage,recordedCalls:usage.results.length,failedCalls:usage.results.filter(row=>row.status==="error").length,unconfirmedCalls:usage.results.filter(row=>row.status==="unknown").length,elapsedMs:job?.elapsed_ms??null,error:job?.status==="failed"?job.error:null};
+}
+
 export async function GET(request: Request) {
   try {
-    principal(request);
+    const user=principal(request);
+    const requestId=new URL(request.url).searchParams.get("requestId");
+    if(requestId!==null){
+      if(!REQUEST_ID_PATTERN.test(requestId))return reply({error:"请求编号无效。"},400);
+      return reply(await jobProgress(user.id,await jobId(user.id,requestId)));
+    }
     let ready = false;
     let model = "";
     let endpointHost = "";
@@ -151,8 +168,11 @@ export async function POST(request: Request) {
     const prior = await db.prepare("SELECT * FROM ai_question_jobs WHERE id=? AND owner_id=?").bind(id, user.id).first<any>();
     if (prior) {
       const cached = replay(prior, requestHash);
-      if (cached instanceof Response) return cached;
-      return reply({ ...cached, requestId: body.requestId, deduplicated: true, quota: quotaPayload(await quotaFor(user.id, Date.now())) });
+      if (cached instanceof Response) {
+        const data=await cached.json() as Record<string,unknown>;
+        return reply({...data,progress:await jobProgress(user.id,id).catch(()=>null)},cached.status);
+      }
+      return reply({ ...cached, progress:await jobProgress(user.id,id).catch(()=>null), requestId: body.requestId, deduplicated: true, quota: quotaPayload(await quotaFor(user.id, Date.now())) });
     }
 
     const now = Date.now();
@@ -182,7 +202,7 @@ export async function POST(request: Request) {
         if (concurrent) {
           const cached = replay(concurrent, requestHash);
           if (cached instanceof Response) return cached;
-          return reply({ ...cached, requestId: body.requestId, deduplicated: true, quota: quotaPayload(quota) });
+          return reply({ ...cached, progress:await jobProgress(user.id,id).catch(()=>null), requestId: body.requestId, deduplicated: true, quota: quotaPayload(quota) });
         }
         return reply({ error: "相同请求正在生成，请稍候再试。", retryable: true, retryAfterSeconds: 5 }, 409);
       }
@@ -218,8 +238,10 @@ export async function POST(request: Request) {
     const elapsedMs = Date.now() - started;
     const generatedAt = new Date().toISOString();
     await finish(id, user.id, "succeeded", { result: JSON.stringify(items), elapsedMs, model: provider.model });
+    const progress=await jobProgress(user.id,id).catch(()=>null);
     return reply({
       items,
+      progress,
       model: provider.model,
       provider: provider.name,
       generatedAt,
@@ -233,6 +255,11 @@ export async function POST(request: Request) {
   } catch (error) {
     if (inserted && id && userId) {
       await finish(id, userId, "failed", { error: error instanceof BankContractError || error instanceof AccessError ? error.message : "AI 出题未完成，请重试。", elapsedMs: Date.now() - started }).catch(() => undefined);
+    }
+    if(inserted&&id&&userId){
+      const progress=await jobProgress(userId,id).catch(()=>null);
+      const message=error instanceof BankContractError||error instanceof AccessError?error.message:"AI 出题未完成，本次未保存任何题目，可重试。";
+      return reply({error:message,progress,retryable:true},error instanceof BankContractError?400:error instanceof AccessError?error.status:503);
     }
     if (error instanceof BankContractError) return reply({ error: error.message }, 400);
     if (error instanceof AccessError) return fail(error);
