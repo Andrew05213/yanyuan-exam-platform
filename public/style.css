@@ -3421,3 +3421,9 @@ body{font-size:15px}
 .admissions-workspace [hidden]{display:none!important}
 
 .project-workspace{display:grid;gap:16px}.project-workspace label{display:grid;gap:6px;margin-bottom:10px}.project-workspace textarea,.project-workspace input,.project-workspace select{width:100%}.project-list{padding:0;list-style:none}.project-list li{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding-block:8px;border-bottom:1px solid var(--line)}.project-workspace code{overflow-wrap:anywhere}
+
+/* Exam workbench readability: keep long question text within the viewport. */
+.tier-shortage td{font-weight:600;color:var(--danger,#a33131)}
+.ai-question,.flow-mixed-question,.flow-paper-section,.ai-preview-item{min-width:0;overflow-wrap:anywhere}
+.ai-options li,.flow-mixed-question .option{min-width:0;overflow-wrap:anywhere}
+@media(max-width:640px){.ai-studio .studio-actions,.hub-written-toolbar>div{flex-wrap:wrap;gap:8px}.ai-studio .studio-actions button,.hub-written-toolbar button,.flow-mixed-question .option{min-height:44px}.flow-mixed-question textarea,.flow-mixed-question input[type=text]{max-width:100%;box-sizing:border-box}.flow-mixed-question .katex-display,.flow-paper-section .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden}.tier-stock{white-space:normal}}

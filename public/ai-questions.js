@@ -18,6 +18,10 @@ const AIStudio = {
     ready: null,
     status: null,
     active: false,
+    previewMode: 'practice',
+    progressTimer: null,
+    progress: null,
+    formDraft: null,
     busy: false,
     error: '',
     notice: '',
@@ -44,7 +48,9 @@ const AIStudio = {
         this.generate();
       }
     });
+    document.addEventListener('input', event=>{if(event.target.closest('#ai-form'))this.captureForm();});
     document.addEventListener('change', (event) => {
+      if(event.target.closest('#ai-form'))this.captureForm();
       if(event.target.id==='ai-bank-difficulty'){this.state.bankTier=event.target.value;this.renderBank();return;}
       const box = event.target.closest('[data-ai-select]');
       if (box) {
@@ -67,6 +73,11 @@ const AIStudio = {
     if (!document.getElementById('ai-studio')) {
       form.insertAdjacentHTML('afterend', this.shell());
       this.bindPanel();
+      this.restoreForm();
+      this.renderPreview();
+      this.renderBank();
+      this.setStatus(this.state.notice);
+      if(this.state.status)this.applyStatus();
     }
     this.applyVisibility();
     if (!this.state.bankLoaded && !this.state.bankBusy) this.loadBank();
@@ -120,6 +131,7 @@ const AIStudio = {
     subject.addEventListener('change', () => {
       this.state.request = null;
       this.renderTypeOptions();
+      this.captureForm();this.renderBank();
     });
     panel.querySelector('#ai-preset').onchange = event => {
       const profiles = [
@@ -133,10 +145,26 @@ const AIStudio = {
       panel.querySelector('#ai-topic').value = preset[1];
       panel.querySelector('[name=focus]').value = preset[2];
       this.renderTypeOptions();
+      if(event.target.selectedIndex===3){panel.querySelector('#ai-type').value='reading';panel.querySelector('#ai-difficulty').value='挑战';this.renderCountOptions();}
+      this.captureForm();this.renderBank();
     };
     const type = panel.querySelector('#ai-type');
-    type.addEventListener('change', () => this.renderCountOptions());
+    type.addEventListener('change', () => {this.renderCountOptions();this.captureForm();});
     this.renderTypeOptions();
+  },
+
+  captureForm() {
+    const form=document.getElementById('ai-form');
+    if(!form)return;
+    this.state.formDraft=Object.fromEntries(new FormData(form).entries());
+  },
+
+  restoreForm() {
+    const draft=this.state.formDraft,form=document.getElementById('ai-form');
+    if(!draft||!form)return;
+    const set=(name,value)=>{const field=form.elements.namedItem(name);if(field&&value!==undefined)field.value=value;};
+    set('subject',draft.subject);this.renderTypeOptions();set('type',draft.type);this.renderCountOptions();
+    for(const name of ['topic','difficulty','count','focus','words','minutes'])set(name,draft[name]);
   },
 
   readyPayload() {
@@ -178,6 +206,10 @@ const AIStudio = {
     } catch (error) {
       this.state.status = { ready: false, message: error.message };
     }
+    this.applyStatus();
+  },
+
+  applyStatus() {
     const badge = document.getElementById('ai-ready');
     if (badge) {
       badge.textContent = this.state.status.ready ? '模型已就绪' : '模型未配置';
@@ -189,13 +221,13 @@ const AIStudio = {
       notice.textContent = this.state.status.ready ? '' : this.state.status.message || '模型未配置，生成按钮暂不可用。';
     }
     const button = document.getElementById('ai-generate');
-    if (button) button.disabled = !this.state.status.ready;
+    if (button) button.disabled = this.state.busy || Date.now()<this.state.cooldownUntil || !this.state.status.ready;
     const limits = this.state.status.limits;
     const limitText = document.getElementById('ai-limits');
     if (limitText && limits) {
-      limitText.textContent = `服务端限制：每 ${Math.round(limits.windowSeconds / 60)} 分钟最多 ${limits.maxPerWindow} 次，每天 ${limits.maxPerDay} 次，单次最多 ${limits.maxCountPerRequest} 题。`;
+      limitText.textContent = `服务端限制：每 ${Math.round(limits.windowSeconds / 60)} 分钟最多 ${limits.maxPerWindow} 次，每天最多 ${limits.maxPerDay} 次模型调用（出题与审题分别计次），单次最多 ${limits.maxCountPerRequest} 题。`;
     }
-    this.renderTypeOptions();
+    this.captureForm();this.restoreForm();
   },
 
   async loadBank() {
@@ -229,6 +261,7 @@ const AIStudio = {
       this.showError('请先填写主题。');
       return;
     }
+    this.captureForm();
     this.state.lastRequest = { ...payload, minutes };
     this.state.requestMinutes = minutes;
     const requestKey = JSON.stringify(payload);
@@ -238,7 +271,10 @@ const AIStudio = {
     }
     this.showError('');
     this.state.busy = true;
-    this.state.notice = '正在生成题目…';
+    this.state.notice = '正在提交出题请求…';
+    this.state.progress=null;
+    this.state.items=[];this.state.selected=new Set();this.state.previewMode='practice';
+    this.watchProgress(this.state.requestId);
     this.setStatus(this.state.notice);
     const button = document.getElementById('ai-generate');
     if (button) {
@@ -255,19 +291,21 @@ const AIStudio = {
       this.state.items = response.items || [];
       this.state.selected = new Set(this.state.items.map((item) => item.id));
       this.state.meta = response;
+      this.state.progress=response.progress||this.state.progress;
       this.state.requestId = null;
       this.state.requestKey = null;
       const quota = response.quota;
-      const quotaText = quota ? ` · 本时段剩余 ${quota.remaining} 次` : '';
+      const quotaText = (quota ? ` · 本时段剩余 ${quota.remaining} 批` : '') + this.progressText(response.progress);
       const dedupe = response.deduplicated ? '（重复请求，已复用结果）' : '';
       this.state.notice = `已生成 ${this.state.items.reduce((n, item) => n + item.questions.length, 0)} 题 · ${response.model} · ${(response.elapsedMs / 1000).toFixed(1)} 秒 · 待审核${quotaText}${dedupe}`;
       this.showError('');
     } catch (error) {
-      if (error.status) {
+      if (error.status && !(error.status===409&&Number(error.data?.retryAfterSeconds)>0)) {
         this.state.requestId = null;
         this.state.requestKey = null;
       }
-      this.showError(error.message, true);
+      const progress=error.data?.progress||this.state.progress;
+      this.showError(error.message + this.progressText(progress) + '；已保留出题设置。' + (error.status?'':' 网络中断时服务端可能仍在处理，重试将复用请求编号。'), true);
       this.state.items = [];
       this.state.selected = new Set();
       this.state.notice = '';
@@ -276,11 +314,13 @@ const AIStudio = {
         this.startCooldown(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 30);
       }
     } finally {
+      this.stopProgress();
       this.state.busy = false;
       const cooling = Date.now() < (this.state.cooldownUntil || 0);
-      if (button) {
-        button.disabled = cooling || !(this.state.status?.ready);
-        button.textContent = '生成题目';
+      const currentButton=document.getElementById('ai-generate');
+      if (currentButton) {
+        currentButton.disabled = cooling || !(this.state.status?.ready);
+        currentButton.textContent = '生成题目';
       }
       if (!cooling) this.setStatus(this.state.notice);
       this.renderPreview();
@@ -515,6 +555,28 @@ const AIStudio = {
     }
   },
 
+  progressText(progress) {
+    return progress && Number.isInteger(progress.recordedCalls) ? ' · 本次已登记 '+progress.recordedCalls+' 次模型调用（不等同实际计费）'+(progress.unconfirmedCalls?'，其中 '+progress.unconfirmedCalls+' 次结果待确认':'') : ' · 模型调用次数暂不可确认';
+  },
+
+  watchProgress(id) {
+    this.stopProgress();
+    const poll=async()=>{
+      try{
+        const progress=await this.request('/api/ai-questions?requestId='+encodeURIComponent(id),{timeout:8000});
+        if(!this.state.busy||this.state.requestId!==id)return;
+        this.state.progress=progress;
+        const labels={waiting:'正在提交出题请求',generating:'第一阶段：正在出题',validating:'正在检查题目结构与质量',auditing:'第二阶段：正在独立审题',complete:'出题完成，正在接收结果',failed:'出题未完成，正在接收错误详情',interrupted:'任务可能中断，正在等待结果'};
+        this.state.notice=(labels[progress.stage]||'正在处理')+this.progressText(progress);
+        this.setStatus(this.state.notice);
+      }catch{/* A failed status poll is not a failed generation. */}
+      finally{if(this.state.busy&&this.state.requestId===id)this.state.progressTimer=setTimeout(poll,2000);}
+    };
+    this.state.progressTimer=setTimeout(poll,1000);
+  },
+
+  stopProgress(){clearTimeout(this.state.progressTimer);this.state.progressTimer=null;},
+
   renderPreview() {
     const box = document.getElementById('ai-preview');
     if (!box) return;
@@ -525,6 +587,7 @@ const AIStudio = {
     }
     const total = this.state.items.reduce((n, item) => n + item.questions.length, 0);
     box.innerHTML = `<div class="section-top"><div><span class="hub-kicker">生成结果 · 请核对后再保存</span><h2>${total} 题 · ${this.escape(this.state.meta?.model || '')} · ${((this.state.meta?.elapsedMs || 0) / 1000).toFixed(1)} 秒</h2><p class="hub-form-note">生成内容标注为“AI 生成 · 待审核”。保存后可在“我的题库”查看，并被并入组卷库存。</p></div><span class="version-pill">待审核</span></div>
+      <div class="studio-actions"><button class="btn ${this.state.previewMode==='practice'?'primary':'secondary'}" type="button" data-ai-action="practice-mode" aria-pressed="${this.state.previewMode==='practice'}">练习预览（隐藏答案）</button><button class="btn ${this.state.previewMode==='review'?'primary':'secondary'}" type="button" data-ai-action="review-mode" aria-pressed="${this.state.previewMode==='review'}">审核模式（显示解析）</button><button class="btn secondary" type="button" data-ai-action="compose-ai">开始选中题目练习</button></div>
       <div class="ai-preview-list">${this.state.items.map((item) => this.previewItem(item)).join('')}</div>
       <div class="studio-actions">
         <button class="btn primary" type="button" data-ai-action="save">保存选中到我的题库</button>
@@ -543,15 +606,15 @@ const AIStudio = {
       <header><label class="hub-check"><input type="checkbox" data-ai-select="${this.escape(item.id)}" ${checked}>选择</label>
         <span class="hub-record-kind">AI 生成 · 待审核</span><span class="version-pill">${this.escape(heading)} · ${this.escape(item.difficulty)}</span></header>
       <h3>${this.escape(item.title)}</h3>
-      ${item.text ? `<details class="ai-passage"><summary>阅读原文（${item.text.length} 字符）</summary><div>${item.paragraphs.length ? item.paragraphs.map((p) => `<p>${this.escape(p)}</p>`).join('') : `<p>${this.escape(item.text)}</p>`}</div></details>` : ''}
+      ${item.text ? `<details class="ai-passage" ${this.state.previewMode==='practice'?'open':''}><summary>阅读原文（${item.text.length} 字符）</summary><div>${item.paragraphs.length ? item.paragraphs.map((p) => `<p>${this.escape(p)}</p>`).join('') : `<p>${this.escape(item.text)}</p>`}</div></details>` : ''}
       ${item.questions.map((question, index) => `<div class="ai-question">
         <p class="ai-stem"><b>${index + 1}.</b> ${this.escape(question.stem)}</p>
         ${question.options.length ? `<ol class="ai-options">${question.options.map((option, i) => `<li><b>${'ABCDEFG'[i]}</b>${this.escape(option)}</li>`).join('')}</ol>` : ''}
-        <p class="ai-answer">答案：${question.answer ? this.escape(question.answer) : question.accepted?.length ? this.escape(question.accepted.join(' / ')) : '参考回答见下'}</p>
+        ${this.state.previewMode==='review'?`<p class="ai-answer">答案：${question.answer ? this.escape(question.answer) : question.accepted?.length ? this.escape(question.accepted.join(' / ')) : '参考回答见下'}</p>
         <p class="ai-analysis">解析：${this.escape(question.analysis)}</p>${question.evidence?.length?`<details><summary>材料依据（生成时快照）</summary>${question.evidence.map(e=>`<p>${this.escape(e.title)} · ${this.escape(e.version)} · 第${e.paragraph}段：${this.escape(e.quote)}</p>`).join('')}</details>`:''}
         ${item.subject==='日本国别' ? '<details><summary>核查依据</summary><p>核对概念定义、年份及选项的唯一性。统计题可查 <a href="https://www.e-stat.go.jp/" target="_blank" rel="noreferrer">日本政府统计</a>，政策题可查 <a href="https://www.mhlw.go.jp/" target="_blank" rel="noreferrer">厚生劳动省</a>。这些是核查入口。</p></details>' : ''}
         ${question.reference ? `<p class="ai-reference">参考回答：${this.escape(question.reference)}</p>` : ''}
-        ${question.guide?.length ? `<p class="hub-form-note">思路：${question.guide.map((guide) => this.escape(guide)).join('；')}</p>` : ''}
+        ${question.guide?.length ? `<p class="hub-form-note">思路：${question.guide.map((guide) => this.escape(guide)).join('；')}</p>` : ''}`:''}
       </div>`).join('')}
     </article>`;
   },
@@ -669,6 +732,8 @@ const AIStudio = {
       this.applyVisibility();
       return;
     }
+    if (action === 'practice-mode'||action==='review-mode'){this.state.previewMode=action==='review-mode'?'review':'practice';this.renderPreview();return;}
+    if(action==='compose-ai')await this.compose('ai');
     if (action === 'save') await this.saveSelected();
     if (action === 'save-compose') {
       const saved = await this.saveSelected();
@@ -685,6 +750,7 @@ const AIStudio = {
       this.renderPreview();
     }
     if (action === 'retry') {
+      if(this.state.lastRequest){this.state.formDraft=this.state.lastRequest;this.restoreForm();}
       await this.generate();
     }
     if (action === 'dismiss') this.showError('');

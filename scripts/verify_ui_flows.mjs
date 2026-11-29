@@ -18,7 +18,7 @@ function setup(){
  const document={querySelector:s=>nodes.get(s)||null,querySelectorAll:()=>[],createElement:()=>({})};
  const ctx=vm.createContext({console,crypto,structuredClone,URL,Date,JSON,Number,Math,Set,Map,Object,Array,String,Error,Promise,
   document,bank,location:{hash:'#packet/test',href:'http://localhost:5188/index.html'},history:{replaceState(){}},currentView:'community',currentPaper:null,
-  window:{addEventListener(){},scrollTo(){}},setTimeout,clearTimeout,AbortController,
+  window:{addEventListener(){},scrollTo(){}},confirm:()=>true,setTimeout,clearTimeout,AbortController,
   escapeHTML:s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
   $:s=>document.querySelector(s),toast(){},navigate(){},pauseAll(){}});
  for(const file of ['hub-engine.js','workflows-engine.js','difficulty-engine.js','hub.js','ai-grading.js','workflow-app.js','difficulty-ui.js','mistakes.js','writing.js','community.js'])vm.runInContext(read('public/'+file),ctx);
@@ -45,6 +45,11 @@ function setup(){
 {
  const {Hub,StudyFlow}=setup();let saves=0;Hub.store=async()=>{saves++;throw Error('must not save');};
  await StudyFlow.submitMixed();check(saves,0);check(StudyFlow.mixedResult.objectiveScore,50);check(StudyFlow.mixedResult.total,null);check(Hub.review,true);check(Hub.busy,false);
+}
+// Declining incomplete submission must not reveal answers or store an attempt.
+{
+ const f=setup();f.ctx.confirm=()=>false;let saves=0;f.Hub.store=async()=>{saves++;};
+ await f.StudyFlow.submitMixed();check(saves,0);check(!!f.Hub.review,false);check(f.StudyFlow.mixedResult,null);check(!!f.Hub.busy,false);
 }
 // A failed cloud save still leaves the grade visible and allows another submission.
 {

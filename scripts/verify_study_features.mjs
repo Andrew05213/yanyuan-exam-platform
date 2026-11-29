@@ -95,6 +95,10 @@ try {
   const request={requestId:'test-generation-0001',subject:'英语',topic:'主谓一致',difficulty:'进阶',type:'mc',count:1};
   const generated=await call(questions,'A','POST',request);
   assert.equal(generated.status,200,JSON.stringify(generated.body));
+  assert.equal(generated.body.progress.recordedCalls,2);
+  assert.equal((await call(questions+'?requestId='+request.requestId,'A')).body.stage,'complete');
+  assert.equal((await call(questions+'?requestId='+request.requestId,'B')).body.stage,'waiting');
+  assert.equal((await call(questions+'?requestId='+request.requestId,'B')).body.recordedCalls,0);
   assert.equal((await call(questions,'A','POST',request)).body.deduplicated,true);
   assert.equal((await call(bank,'A','POST',{items:generated.body.items})).status,201);
   assert.equal((await call(bank,'A')).body.total,1);
