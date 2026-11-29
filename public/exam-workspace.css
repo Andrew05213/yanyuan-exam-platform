@@ -9,3 +9,22 @@
 @media screen and (min-width:901px){.exam-mode-tools:has([data-exam-mode=split][aria-pressed=true]) .exam-ratio{display:flex}.flow-mixed-paper[data-exam-view=split]:not(.exam-material-closed) .exam-active-section.exam-has-material{display:grid;grid-template-columns:minmax(0,var(--exam-material-width,46%)) minmax(0,1fr);gap:16px;align-items:start}.flow-mixed-paper[data-exam-view=split] .exam-active-section>h2{grid-column:1/-1}.flow-mixed-paper[data-exam-view=split] .exam-active-section>.reading{max-height:68vh;overflow:auto;overscroll-behavior:contain;margin:0;min-width:0}.flow-mixed-paper[data-exam-view=split] .exam-active-question{margin:0}}
 @media screen and (max-width:900px){.exam-mode-tools{padding:9px}.exam-mode-row{gap:6px}.exam-mode-row .btn{padding-inline:10px}.exam-mode-row #exam-position{font-size:13px}.flow-mixed-paper:not([data-exam-view=all]) .exam-active-section>.reading{max-height:45dvh;overflow:auto;overscroll-behavior:contain}.flow-mixed-paper .option{min-height:44px}.flow-mixed-paper textarea{width:100%;font-size:16px}}
 @media print{.exam-mode-tools{display:none!important}.flow-mixed-paper .exam-filter-hidden,.flow-mixed-paper.exam-material-closed .flow-paper-section>.reading{display:block!important}.flow-mixed-paper[data-exam-view] .flow-paper-section{display:block!important}.flow-mixed-paper[data-exam-view] .reading{max-height:none!important;overflow:visible!important}}
+
+@media screen {
+  #screen:fullscreen,
+  #screen:has(.flow-mixed-paper.exam-focus) {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+    padding: clamp(12px, 3vw, 48px);
+    background: var(--surface-raised, white);
+  }
+  #screen:has(.exam-focus) > :is(.back-link, .hub-packet-tools, .help-note, .flow-section-summary) { display: none; }
+  .exam-mode-tools:has([data-exam-action=material][hidden]) .exam-ratio { display: none; }
+}
