@@ -113,6 +113,7 @@ try{
  assert.equal((await call(qp,'A',{...grounded,requestId:crypto.randomUUID(),fingerprint:previewQ.data.fingerprint})).status,409);
  const generated={items:[{title:'材料理解',text:'',questions:[{stem:'解释物哀这一概念。',analysis:'依据所选片段进行解释。',tag:'文学',options:[],answer:'',reference:'结合所给概念与语境回答。',evidence:[{source:'S1',paragraph:1,quote:'物哀'}]}]}]};
  stub(generated,body=>{assert.ok(body.includes('物哀 mono no aware'));assert.ok(!body.includes('PRIVATE_A'));});
+ stub({reviews:[{n:1,ok:true,answer:'',reason:'参考答案符合材料。'}]},body=>{assert.ok(body.includes('解释物哀'));assert.ok(!body.includes('PRIVATE_A'));});
  const answerQ=await call(qp,'A',{...grounded,requestId:crypto.randomUUID(),fingerprint:previewQ.data.fingerprint,confirm:true});assert.equal(answerQ.status,200,JSON.stringify(answerQ.data));
  const item=answerQ.data.items[0];assert.equal(item.questions[0].evidence[0].paragraph,1);assert.equal(item.questions[0].evidence[0].version,version);assert.ok(item.sourceJobId);
  assert.equal((await call(bankApi,'B',{items:[item]})).status,404);
