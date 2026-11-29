@@ -322,6 +322,51 @@ try{
   console.log('PASS: cross-page PDF text, real scan OCR and immediate visible stock refresh at width '+width);
   await db.prepare("DELETE FROM private_reference_libraries WHERE user_id=?").bind('browser-fixture').run();
   await db.prepare("DELETE FROM private_knowledge_graphs WHERE user_id=?").bind('browser-fixture').run();
+  // Exercise real generated written practice, original input retention, review and independent redo.
+  await js("location.hash='#studio'");
+  await until("!!document.querySelector('#tier-form')");
+  await js("(()=>{const c=DifficultyEngine.defaults('英语','pku',TierStudio.data,StudyFlow.data.profiles);c.rows=[{section:'reading',tier:'any',count:2}];c.fullReadingSets=false;c.excludeAttempted=false;c.excludeGenerated=false;c.excludeMaterials=false;void Hub.createPacket(DifficultyEngine.makePacket(TierStudio.data,c,Hub.data,{},()=>0.5));})()");
+  await until("!!document.querySelector('.exam-mode-tools') && !Hub.busy");
+  assert.equal(await js("document.querySelectorAll('.flow-mixed-paper .hub-reference').length"),0);
+  assert.equal(await js("document.querySelector('.flow-mixed-paper').dataset.examView"),width===390?'single':'split');
+  await js("document.querySelector('.exam-active-question input[type=radio]').click()");
+  const firstAnswer=await js("Hub.answers[Hub.packet.blocks[0].questions[0].id]");
+  await js("document.querySelector('[data-exam-action=next]').click()");
+  assert.equal(await js("document.querySelectorAll('.exam-active-question:not(.exam-filter-hidden)').length"),1);
+  await js("document.querySelector('[data-exam-mode=all]').click()");
+  assert.equal(await js("Hub.answers[Hub.packet.blocks[0].questions[0].id]"),firstAnswer);
+  await js("window.__savedConfirm=window.confirm;window.confirm=()=>false;location.hash='#today'");
+  await until("location.hash.startsWith('#packet/') && !!document.querySelector('.exam-mode-tools')");
+  await js("window.confirm=window.__savedConfirm;window.__examReload=true");
+  // The browser may suppress beforeunload without a trusted user gesture.
+  // Scope the optional dialog handler to this reload only, never later confirm dialogs.
+  let reloadDialog, reloadDialogError;
+  const onReloadDialog=({data})=>{
+   const msg=JSON.parse(data);
+   if(msg.method!=='Page.javascriptDialogOpening'||msg.params?.type!=='beforeunload'||reloadDialog)return;
+   reloadDialog=send('Page.handleJavaScriptDialog',{accept:true}).catch(error=>{reloadDialogError=error;});
+  };
+  socket.addEventListener('message',onReloadDialog);
+  try{
+   await send('Page.reload');await until("!window.__examReload");await until("!!document.querySelector('.exam-mode-tools')");
+   if(reloadDialog)await reloadDialog;
+   if(reloadDialogError)throw reloadDialogError;
+  }finally{socket.removeEventListener('message',onReloadDialog);}
+  assert.equal(await js("Hub.answers[Hub.packet.blocks[0].questions[0].id]"),firstAnswer);
+  await js("(()=>{for(const q of Hub.packet.blocks.flatMap(b=>b.questions)){const input=document.querySelector('[data-flow-answer=\\\"'+q.id+'\\\"][value=\\\"'+q.answer+'\\\"]');if(input&&!input.checked)input.click();}document.querySelector('[data-flow=submit-mixed]').click()})()");
+  await until("!!Hub.writtenMeta && !Hub.busy && !!document.querySelector('.flow-mixed-result')");
+  assert.ok(await js("document.querySelectorAll('.flow-mixed-paper .hub-reference').length>0"));
+  await js("document.querySelector('[data-exam-action=wrong]').click()");
+  assert.equal(await js("document.querySelector('#exam-empty').hidden"),false);
+  const attemptId=await js("Hub.writtenMeta.id");
+  await js("window.__savedConfirm=window.confirm;window.confirm=()=>true;document.querySelector('[data-exam-action=redo]').click();window.confirm=window.__savedConfirm");
+  assert.equal(await js("Object.keys(Hub.answers).length"),0);
+  assert.equal(await js("Hub.writtenMeta===null && !Hub.review && !document.querySelector('.flow-mixed-paper .hub-reference')"),true);
+  await js('Hub.api(\'?id=\'+'+JSON.stringify(encodeURIComponent(attemptId))+').then(r=>window.__originalAttempt=r.id)');
+  await until('window.__originalAttempt==='+JSON.stringify(attemptId));
+  await js("location.hash='#studio'");
+  await until("!!document.querySelector('#tier-form')");
+  console.log('PASS: written views, review gate, draft reload, navigation cancellation and new practice at width '+width);
   // Reset the isolated fixture's week so the second viewport exercises creation rather than reuse.
   await db.prepare("DELETE FROM study_day_plans WHERE user_id=?").bind('browser-fixture').run();
 
