@@ -99,6 +99,11 @@ try {
   assert.equal((await call(questions+'?requestId='+request.requestId,'A')).body.stage,'complete');
   assert.equal((await call(questions+'?requestId='+request.requestId,'B')).body.stage,'waiting');
   assert.equal((await call(questions+'?requestId='+request.requestId,'B')).body.recordedCalls,0);
+  const recoveredJob=await call(questions+'?requestId='+request.requestId+'&result=1','A');
+  assert.equal(recoveredJob.status,200);assert.deepEqual(recoveredJob.body.items,generated.body.items);
+  assert.equal(recoveredJob.body.progress.calls.length,2);assert.equal(recoveredJob.body.deduplicated,true);
+  const foreignJob=await call(questions+'?requestId='+request.requestId+'&result=1','B');
+  assert.equal(foreignJob.body.items,null);assert.equal(foreignJob.body.progress.stage,'waiting');
   assert.equal((await call(questions,'A','POST',request)).body.deduplicated,true);
   assert.equal((await call(bank,'A','POST',{items:generated.body.items})).status,201);
   assert.equal((await call(bank,'A')).body.total,1);

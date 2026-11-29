@@ -77,6 +77,7 @@ const AIStudio = {
       this.renderPreview();
       this.renderBank();
       this.setStatus(this.state.notice);
+      if(typeof AIGenerationRecovery!=='undefined')AIGenerationRecovery.attach();
       if(this.state.status)this.applyStatus();
     }
     this.applyVisibility();
@@ -117,6 +118,7 @@ const AIStudio = {
         </div>
         <p class="hub-form-note" id="ai-limits"></p>
       </form>
+      <section id="ai-recovery" class="notice" hidden><p data-ai-recovery-label></p><div class="studio-actions"><button type="button" class="btn secondary" data-ai-action="recover">读取上次任务</button><button type="button" class="btn secondary" data-ai-action="forget-recovery">清除本机恢复入口</button></div><p data-ai-recovery-status role="status"></p></section>
       <div id="ai-error" class="notice" role="alert" hidden></div>
       <div id="ai-preview"></div>
       <div class="form-block-head section-gap"><span class="form-step">02</span><h2>我的题库与组卷</h2></div>
@@ -269,6 +271,7 @@ const AIStudio = {
       this.state.requestKey = requestKey;
       this.state.requestId = crypto.randomUUID();
     }
+    if(typeof AIGenerationRecovery!=='undefined'){AIGenerationRecovery.remember(this.state.requestId,{...payload,minutes});AIGenerationRecovery.attach();}
     this.showError('');
     this.state.busy = true;
     this.state.notice = '正在提交出题请求…';
@@ -295,7 +298,7 @@ const AIStudio = {
       this.state.requestId = null;
       this.state.requestKey = null;
       const quota = response.quota;
-      const quotaText = (quota ? ` · 本时段剩余 ${quota.remaining} 批` : '') + this.progressText(response.progress);
+      const quotaText = (quota ? ` · 本时段剩余 ${quota.remaining} 批` : '') + this.progressText(response.progress)+(typeof AIGenerationRecovery!=="undefined"?" · "+AIGenerationRecovery.costText(response.progress):"");
       const dedupe = response.deduplicated ? '（重复请求，已复用结果）' : '';
       this.state.notice = `已生成 ${this.state.items.reduce((n, item) => n + item.questions.length, 0)} 题 · ${response.model} · ${(response.elapsedMs / 1000).toFixed(1)} 秒 · 待审核${quotaText}${dedupe}`;
       this.showError('');
@@ -727,6 +730,8 @@ const AIStudio = {
     const button = event.target.closest('[data-ai-action]');
     if (!button) return;
     const action = button.dataset.aiAction;
+    if(action==='recover'&&typeof AIGenerationRecovery!=='undefined'){await AIGenerationRecovery.recover(this);return;}
+    if(action==='forget-recovery'&&typeof AIGenerationRecovery!=='undefined'&&!this.state.busy){AIGenerationRecovery.forget();AIGenerationRecovery.attach();return;}
     if (action === 'back') {
       this.state.active = false;
       this.applyVisibility();
