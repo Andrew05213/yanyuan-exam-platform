@@ -33,7 +33,7 @@ function noteWork(note:Entry,entries:Entry[],materials:Material[]){
  return work&&(note.id===work.id||workReadingNote(entries,work)?.id===note.id)?work:null;
 }
 export default function Study({notebook=false}:{notebook?:boolean}){
- useEffect(()=>{if(!document.querySelector("script[data-global-search]")){const script=document.createElement("script");script.src="/global-search.js?v=7543930193d5";script.dataset.globalSearch="";document.head.append(script);}if(!document.querySelector("link[data-global-search]")){const link=document.createElement("link");link.rel="stylesheet";link.href="/global-search.css?v=f3d5c38c0668";link.dataset.globalSearch="";document.head.append(link);}},[]);
+ useEffect(()=>{if(!document.querySelector("script[data-global-search]")){const script=document.createElement("script");script.src="/global-search.js?v=7543930193d5";script.dataset.globalSearch="";document.head.appendChild(script);}if(!document.querySelector("link[data-global-search]")){const link=document.createElement("link");link.rel="stylesheet";link.href="/global-search.css?v=f3d5c38c0668";link.dataset.globalSearch="";document.head.appendChild(link);}},[]);
  const readingDirty=useRef(false),readingTab=useRef("library");const [readerWork,setReaderWork]=useState("");
  const [category,setCategory]=useState("全部"),[language,setLanguage]=useState(""),[genre,setGenre]=useState("");
  function selectLanguage(id:string){setLanguage(id);setEra("全部");}
