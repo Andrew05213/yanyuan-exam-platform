@@ -427,7 +427,34 @@ try{
   await js("document.querySelector('#ca-close').click()");
   await until("!document.querySelector('#context-assistant').open && !document.querySelector('#ca-results').innerText");
   console.log('PASS: pinned study tabs, restored configuration, private source preview and confirmed assistant analysis at width '+width);
-  // Reset the isolated fixture's week so the second viewport exercises creation rather than reuse.
+  // Connect a real bank-tagged saved answer to the report, a reviewed packet, and an unsaved plan suggestion.
+  const reportFixture=await js("(()=>{const u=TierStudio.data.items.find(x=>x.subject==='英语'&&x.section==='mc'&&(!x.schoolIds||x.schoolIds.includes('pku'))&&x.questions[0].tag&&/^[A-D]$/.test(x.questions[0].answer));const c={schema:'tiers-v1',schoolId:'pku',subject:'英语',minutes:15,name:'Report fixture',topics:[],fullReadingSets:false,excludeAttempted:false,excludeGenerated:false,excludeMaterials:false,rows:[{section:'mc',tier:u.tier,count:1}]};const p=DifficultyEngine.makePacket({...TierStudio.data,items:[u]},c,Hub.data,{},()=>0.5);p.id='report-fixture-packet';const q=p.blocks[0].questions[0];return {tag:q.tag,packet:p,answers:{[q.id]:q.answer==='A'?'B':'A'}};})()");
+  const reportRecord='report-fixture-'+width,reportTime=new Date().toISOString();
+  await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind(reportRecord,'browser-fixture','written-attempt','pku','Report fixture',JSON.stringify({schema:2,packet:reportFixture.packet,answers:reportFixture.answers,completedAt:reportTime}),reportTime,reportTime).run();
+  await js("location.hash='#report'");
+  await until("!!document.querySelector('#report-breakdown h2') && !!document.querySelector('[data-report-action=practice]')");
+  const reportIndex=await js("QualityUI.lastReport.tags.findIndex(t=>t.subject==='英语'&&t.tag==="+JSON.stringify(reportFixture.tag)+")");
+  assert.ok(reportIndex>=0,'real wrong-question tag appears');
+  assert.equal(await js("QualityUI.lastReport.tags["+reportIndex+"].sources.some(s=>s.id==="+JSON.stringify(reportRecord)+")"),true);
+  await js("document.querySelector('[data-report-action=practice][data-report-index=\\\""+reportIndex+"\\\"]').click()");
+  await until("!!document.querySelector('[data-rp-school]')");
+  await js("document.querySelector('[data-rp-school]').value='pku';document.querySelector('[data-rp-school]').dispatchEvent(new Event('change'));document.querySelector('[data-rp-section]').value='mc';document.querySelector('[data-rp-repeat]').click();document.querySelector('[data-rp-preview]').click()");
+  await until("!!document.querySelector('[data-rp-result] button')");
+  assert.equal(await js("location.hash"),'#report');
+  await js("document.querySelector('[data-rp-result] button').click()");
+  await until("location.hash.startsWith('#packet/') && !!document.querySelector('.exam-mode-tools') && !Hub.busy");
+  assert.equal(await js("Hub.packet.blocks.every(b=>b.questions.some(q=>q.tag==="+JSON.stringify(reportFixture.tag)+"))"),true);
+  await js("location.hash='#report'");
+  await until("!!document.querySelector('#report-breakdown h2')");
+  await js("document.querySelector('[data-report-action=plan][data-report-index=\\\"'+QualityUI.lastReport.tags.findIndex(t=>t.subject==='英语'&&t.tag==="+JSON.stringify(reportFixture.tag)+")+'\\\"]').click()");
+  await until("document.querySelector('[data-sp-quick] [name=title]')?.value.includes('复习')");
+  assert.equal(await js("document.querySelector('[data-sp-quick] [name=title]').value"),'英语 · 复习 '+reportFixture.tag);
+  assert.equal(await js("document.querySelector('[data-sp-quick] [name=minutes]').value"),'15');
+  assert.equal(await js("document.querySelector('[data-sp-quick-budget]').textContent.includes('尚未保存')"),true);
+  await js("document.querySelector('[data-sp-tab=week]').click()");
+  await until("document.querySelector('[data-sp-body]')?.innerText.includes('月度进度')");
+  console.log('PASS: learning report evidence, exact-tag confirmed practice, unsaved plan suggestion and monthly statistics at width '+width);
+    // Reset the isolated fixture's week so the second viewport exercises creation rather than reuse.
   await db.prepare("DELETE FROM study_day_plans WHERE user_id=?").bind('browser-fixture').run();
 
 
