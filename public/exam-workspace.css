@@ -51,3 +51,18 @@
  accent-color: var(--hezhi-gold-dark);
 }
 #exam-draft-state:empty, #screen:has(.exam-progress) #hub-written-progress { display: none; }
+
+.exam-retry-dialog {
+ width: min(640px, calc(100% - 24px));
+ max-height: calc(100dvh - 24px);
+ overflow: auto;
+ background: var(--surface-raised);
+ color: var(--ink);
+ border: 1px solid var(--line);
+ border-radius: 10px;
+ padding: clamp(12px, 4vw, 24px);
+}
+.exam-retry-dialog::backdrop { background: #17293d88; }
+.exam-retry-dialog form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.exam-retry-dialog form > :not(button) { width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.exam-retry-dialog [hidden] { display: none !important; }

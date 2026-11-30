@@ -6,6 +6,14 @@ const MistakeUI={
  renderHome(){
   const selected=this.sourceKey||'base:'+bank.papers[0].id;
   $('#screen').innerHTML=`<div class="page-heading page-heading--split"><div><h1>错题库</h1><p>输入题号与错误选项，例如 3B、8D、12AC（多选或不定项），系统会定位原题与解析。</p></div></div><div class="mistake-workbench"><section class="hub-panel hub-form mistake-entry"><div class="form-block-head"><span class="form-step">01</span><h2>快速录入</h2></div><label>试卷来源<select id="mistake-source">${bank.papers.map(p=>`<option value="base:${p.id}" ${selected==='base:'+p.id?'selected':''}>原有三科卷 · ${StudyFlow.e(p.title)}</option>`).join('')}${this.packet&&this.sourceKey.startsWith('current:')?`<option value="${StudyFlow.e(this.sourceKey)}" selected>当前卷 · ${StudyFlow.e(this.packet.title)}</option>`:''}</select></label><div id="mistake-source-note" class="hub-form-note"></div><label class="hub-field">题号与所选错误选项<textarea id="mistake-input" rows="5" placeholder="3B、8D、12A"></textarea></label><button class="btn primary flow-wide" data-flow="analyse-errors" id="mistake-analyse">分析并归档</button><span class="hub-form-note" id="mistake-status" role="status"></span></section><section class="hub-panel mistake-archive"><div class="section-heading"><h2>错题档案</h2><button class="btn secondary" data-flow="search-errors">检索</button></div><label>知识点 / 关键词<input id="mistake-query" type="search" placeholder="虚拟语气、因果、复数"></label><div id="mistake-records"></div></section></div><div id="mistake-quick-results"></div>`;
+  const corrections=StudyFlow.corrections();
+  if(corrections.length){
+   const recent=document.createElement('section');
+   recent.className='hub-panel flow-space';
+   recent.innerHTML='<h2>本机近期订正</h2>'+corrections.map(row=>
+    `<p><a class="text-link" href="#attempt/${StudyFlow.e(row.attempt)}/q/${row.question}">${StudyFlow.e(row.title)} · 第 ${row.question} 题</a> · ${row.correct?'本次答对':'待再练'}</p>`).join('');
+   $('#screen').querySelector('.page-heading').after(recent);
+  }
   this.loadSources(selected);this.search();
  },
  async loadSources(selected){

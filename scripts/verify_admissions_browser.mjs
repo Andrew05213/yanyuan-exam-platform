@@ -400,7 +400,11 @@ try{
   assert.equal(await js("Object.keys(Hub.answers).length"),0);
   await js("document.querySelector('dialog[open] [data-return]').click()");
   await until("document.activeElement.matches('[data-flow=retry-question]')");
-  await js("Hub.review=false;StudyFlow.mixedResult=null;StudyFlow.renderMixed()");
+  await js("document.activeElement.click();const d=document.querySelector('dialog[open]');d.querySelector('input').click();d.querySelector('form').requestSubmit();d.querySelector('[data-next-review]').click()");
+  await until("document.querySelector('.exam-active-question dialog[open]')?.getAttribute('aria-label')==='重做第 2 题'");
+  await js("document.querySelector('dialog[open] [data-return]').click()");
+  await until("!document.querySelector('dialog[open]')");
+  await js("Hub.review=false;StudyFlow.mixedResult=null;StudyFlow.renderMixed();document.querySelector('[data-exam-action=prev]').click()");
   await js("document.querySelector('.exam-active-question input[type=radio]').click()");
   const firstAnswer=await js("Hub.answers[Hub.packet.blocks[0].questions[0].id]");
   const expectedQuestions=await js("Hub.packet.blocks.flatMap(block=>block.questions).length");
@@ -427,6 +431,11 @@ try{
    if(reloadDialogError)throw reloadDialogError;
   }finally{socket.removeEventListener('message',onReloadDialog);}
   assert.equal(await js("Hub.answers[Hub.packet.blocks[0].questions[0].id]"),firstAnswer);
+  assert.equal(await js("ExamWorkspace.index"),1);
+  await js("window.__savedConfirm=window.confirm;window.confirm=()=>true;location.hash='#today'");
+  await until("document.querySelector('#today-continue')?.innerText.includes('本机草稿')");
+  await js("window.confirm=window.__savedConfirm;document.querySelector('#today-continue').click()");
+  await until("!!document.querySelector('.exam-mode-tools') && ExamWorkspace.index===1");
   await js("(()=>{for(const q of Hub.packet.blocks.flatMap(b=>b.questions)){const input=document.querySelector('[data-flow-answer=\\\"'+q.id+'\\\"][value=\\\"'+q.answer+'\\\"]');if(input&&!input.checked)input.click();}document.querySelector('[data-flow=submit-mixed]').click()})()");
   await until("!!Hub.writtenMeta && !Hub.busy && !!document.querySelector('.flow-mixed-result')");
   assert.ok(await js("document.querySelectorAll('.flow-mixed-paper .hub-reference').length>0"));

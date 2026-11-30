@@ -9,13 +9,28 @@ const ExamWorkspace={
  attach(){
   const paper=document.querySelector('.flow-mixed-paper'),packet=Hub.packet;if(!paper||packet?.kind!=='written')return;
   this.legacy=paper.hasAttribute('data-legacy-written');
-  if(this.packetId!==packet.id){this.packetId=packet.id;this.index=0;this.wrongOnly=false;this.materialOpen=true;this.focusMode=false;this.mode=null;this.positions.clear();this.draftState='';}
+  const changedPacket=this.packetId!==packet.id;
+  if(changedPacket){this.packetId=packet.id;this.index=0;this.wrongOnly=false;this.materialOpen=true;this.focusMode=false;this.mode=null;this.positions.clear();this.draftState='';}
   this.paper=paper;this.routeHash=location.hash;this.mode=this.mode|| (this.isMobile()?'single':'split');
-  if(!Hub.review){this.wrongOnly=false;}
+  if(!Hub.review){
+   this.wrongOnly=false;
+   if(changedPacket&&!this.legacy&&PublicApp.session.authenticated){
+    try{
+     const draft=JSON.parse(localStorage.getItem(StudyFlow.draftKey(packet.id))||'null');
+     const position=this.items(packet).findIndex(q=>q.id===draft?.position);
+     if(position>=0)this.index=position;
+    }catch{}
+   }
+  }
+  const reviewPosition=Hub.review&&location.hash.match(/^#attempt\/[A-Za-z0-9_-]{1,100}\/q\/(\d+)$/)?.[1];
+  if(reviewPosition){
+   const target=this.items(packet).findIndex(q=>q.id===reviewPosition);
+   if(target>=0){this.wrongOnly=false;this.index=target;}
+  }
   const tools=document.createElement('section');tools.className='exam-mode-tools no-print';tools.setAttribute('aria-label','答题视图');
   tools.innerHTML='<div class="exam-mode-row"><button type="button" data-exam-mode="all" class="btn secondary">整卷</button><button type="button" data-exam-mode="single" class="btn secondary">单题</button><button type="button" data-exam-mode="split" class="btn secondary">材料分屏</button><button type="button" data-exam-action="focus" class="btn secondary" aria-pressed="false">专注模式</button><button type="button" data-exam-action="material" class="btn secondary" aria-expanded="true">收起材料</button><label class="exam-ratio">材料宽度 <input type="range" min="30" max="65" value="46" aria-label="材料栏宽度"></label></div><div class="exam-mode-row exam-pagination"><button type="button" class="btn secondary" data-exam-action="prev">上一题</button><span id="exam-position" role="status"></span><button type="button" class="btn secondary" data-exam-action="next">下一题</button><button type="button" class="btn secondary" data-exam-action="card" aria-expanded="false">答题卡</button><button type="button" class="btn secondary" data-exam-action="wrong" hidden>只看错题</button><button type="button" class="btn secondary" data-exam-action="redo" hidden>重新练习（另存）</button></div><div class="exam-progress"><progress id="exam-answered" aria-label="已答题目"></progress><span id="exam-answered-count"></span></div><div id="exam-card" class="exam-answer-card" hidden></div><p id="exam-draft-state" role="status"></p><p id="exam-empty" hidden>没有需要订正或未答的客观题。</p>';
   paper.before(tools);this.tools=tools;
-  tools.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.examMode){this.remember();this.mode=b.dataset.examMode;this.apply();return;}const action=b.dataset.examAction;if(action==='prev')this.step(-1);if(action==='next')this.step(1);if(action==='card'){const card=tools.querySelector('#exam-card');card.hidden=!card.hidden;b.setAttribute('aria-expanded',String(!card.hidden));}if(action==='material'){this.remember();this.materialOpen=!this.materialOpen;this.apply();}if(action==='focus'){this.toggleFocus();}if(action==='wrong'){this.wrongOnly=!this.wrongOnly;this.index=0;this.apply();}if(action==='redo')this.redo();if(b.dataset.examJump){this.remember();this.index=this.items(Hub.packet).findIndex(q=>q.id===b.dataset.examJump);if(this.index>=0){this.apply();this.jumpFocus();}}});
+  tools.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.examMode){this.remember();this.mode=b.dataset.examMode;this.apply();return;}const action=b.dataset.examAction;if(action==='prev')this.step(-1);if(action==='next')this.step(1);if(action==='card'){const card=tools.querySelector('#exam-card');card.hidden=!card.hidden;b.setAttribute('aria-expanded',String(!card.hidden));}if(action==='material'){this.remember();this.materialOpen=!this.materialOpen;this.apply();}if(action==='focus'){this.toggleFocus();}if(action==='wrong'){this.wrongOnly=!this.wrongOnly;this.index=0;this.apply();}if(action==='redo')this.redo();if(b.dataset.examJump){this.remember();this.index=this.items(Hub.packet).findIndex(q=>q.id===b.dataset.examJump);if(this.index>=0){this.apply();this.jumpFocus();this.savePosition();}}});
   tools.querySelector('input[type=range]').addEventListener('input',e=>{paper.style.setProperty('--exam-material-width',e.target.value+'%');this.ratio=e.target.value;});if(this.ratio){tools.querySelector('input[type=range]').value=this.ratio;paper.style.setProperty('--exam-material-width',this.ratio+'%');}
   if(!this.bound){this.bound=true;
    document.addEventListener('fullscreenchange',()=>{
@@ -25,6 +40,9 @@ const ExamWorkspace={
    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&this.focusMode)this.endFocus();});
    document.addEventListener('keydown',e=>{if(!this.active()||!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!['ArrowLeft','ArrowRight'].includes(e.key)||e.target.closest('input,textarea,select,[contenteditable]'))return;e.preventDefault();this.step(e.key==='ArrowLeft'?-1:1);});window.addEventListener('pagehide',()=>{if(this.active()&&StudyFlow.hasUnsavedWritten()){Hub.pauseTimer();StudyFlow.saveDraft();}});}
   this.apply();
+  if(reviewPosition)requestAnimationFrame(()=>{
+   if(this.paper===paper&&this.active())paper.querySelector('.exam-active-question')?.scrollIntoView({block:'start'});
+  });
  },
  async toggleFocus(){
   if(this.focusMode){this.endFocus();return;}
@@ -45,7 +63,16 @@ const ExamWorkspace={
  },
  remember(){if(!this.active())return;const reading=this.paper.querySelector('.flow-paper-section.exam-active-section > .reading');if(reading)this.positions.set(this.items(Hub.packet)[this.index]?.section,reading.scrollTop);},
  jumpFocus(){const q=this.paper.querySelector('.exam-active-question');if(!q)return;if(this.mode==='all')q.scrollIntoView({block:'start'});else{const first=q.querySelector('input:not([disabled]),textarea:not([disabled])');if(first)first.focus({preventScroll:true});}},
- step(delta){const list=this.visibleItems(Hub.packet,StudyFlow.mixedResult,this.wrongOnly),all=this.items(Hub.packet);const current=all[this.index],pos=list.findIndex(q=>q.id===current?.id),next=list[Math.min(list.length-1,Math.max(0,pos+delta))];if(!next)return;this.remember();this.index=all.findIndex(q=>q.id===next.id);this.apply();this.jumpFocus();},
+ step(delta){const list=this.visibleItems(Hub.packet,StudyFlow.mixedResult,this.wrongOnly),all=this.items(Hub.packet);const current=all[this.index],pos=list.findIndex(q=>q.id===current?.id),next=list[Math.min(list.length-1,Math.max(0,pos+delta))];if(!next)return;this.remember();this.index=all.findIndex(q=>q.id===next.id);this.apply();this.jumpFocus();this.savePosition();},
+ savePosition(){if(!Hub.review&&!this.legacy&&StudyFlow.hasUnsavedWritten())StudyFlow.saveDraft();},
+ openCorrection(id){
+  const target=this.items(Hub.packet).findIndex(q=>q.id===String(id));
+  if(target<0||!this.active())return;
+  this.index=target;
+  this.apply();
+  const button=this.paper.querySelector('.exam-active-question [data-flow=retry-question]');
+  if(button){button.scrollIntoView({block:'nearest'});button.focus();button.click();}
+ },
  apply(){
   if(!this.active())return;const p=Hub.packet,all=this.items(p),list=this.visibleItems(p,StudyFlow.mixedResult,this.wrongOnly),allowed=new Set(list.map(q=>q.id));
   if(!allowed.has(all[this.index]?.id)&&list.length)this.index=all.findIndex(q=>q.id===list[0].id);

@@ -60,7 +60,12 @@ const Today={
     if(!current())return;
     target.innerHTML='<section id="study-planner-root" aria-label="个性化学习计划"></section>'+this.summary(data);
     if(typeof StudyPlanner!=='undefined')StudyPlanner.mount(target.querySelector('#study-planner-root'),data.today);
-    if(data.latestPacket?.id){
+    const draft=StudyFlow.latestDraft(data.latestPacket);
+    if(draft){
+     const action=screen.querySelector('#today-continue');
+     action.href=StudyFlow.recordLink({id:draft.id,kind:'packet'});
+     action.querySelector('span').textContent=[draft.title,'本机草稿 · 已答 '+draft.answered+(Number.isSafeInteger(draft.count)?'/'+draft.count:'')+' 题'].filter(Boolean).join(' · ');
+    }else if(data.latestPacket?.id){
      const action=screen.querySelector('#today-continue');
      action.href=StudyFlow.recordLink(data.latestPacket);
      action.querySelector('span').textContent=data.latestPacket.title;
