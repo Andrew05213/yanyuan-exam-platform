@@ -105,6 +105,34 @@ try{
  assert.deepEqual(parseExpansion('{"terms":["物哀","mono no aware"]}'),['物哀','mono no aware']);
  assert.equal(requests,5);assert.deepEqual((await Promise.all(inspections)).filter(Boolean),[], 'Mock provider request privacy assertions');mock.assertNoPendingInterceptors();
 
+ // Explicit excerpt preview, user binding, mutation rejection, and one billable confirmation.
+ const snippet={scope:'private',task:'synthesis',question:'解释选段',language:'中文',excerpt:'物哀 fixture excerpt'};
+ const beforeSnippet=requests;
+ const sn=await ai('B',{action:'excerpt-preview',...snippet});assert.equal(sn.status,200,JSON.stringify(sn.data));assert.equal(sn.data.sources[0].text,snippet.excerpt);assert.equal(requests,beforeSnippet);
+ const confirmed={action:'excerpt-analyze',...snippet,nonce:sn.data.nonce,fingerprint:sn.data.fingerprint,confirm:true};
+ assert.equal((await ai('A',confirmed)).status,409);
+ assert.equal((await ai('B',{...confirmed,excerpt:'changed'})).status,409);
+ assert.equal((await ai('B',{...confirmed,confirm:false})).status,409);
+ // Hold the provider response open so the duplicate is also exercised during execution.
+ let enteredSnippet;const snippetStarted=new Promise(resolve=>{enteredSnippet=resolve;});
+ stub(answer,body=>{assert.ok(body.includes('物哀 fixture excerpt'));assert.ok(!body.includes('PRIVATE_A'));assert.ok(!body.includes('PRIVATE_B'));},1200,enteredSnippet);
+ const pendingSnippet=ai('B',confirmed);
+ await Promise.race([snippetStarted,pendingSnippet.then(r=>{throw Error('Request ended before delayed provider mock: '+JSON.stringify(r));})]);
+ const inFlightReplay=await ai('B',confirmed);assert.equal(inFlightReplay.status,409,JSON.stringify(inFlightReplay.data));
+ const firstSnippet=await pendingSnippet;assert.equal(firstSnippet.status,200,JSON.stringify(firstSnippet.data));
+ const finishedReplay=await ai('B',confirmed);assert.equal(finishedReplay.status,409,JSON.stringify(finishedReplay.data));
+ assert.equal(requests,beforeSnippet+1);
+ const notesBase={...privateBase,nonce:crypto.randomUUID()};
+ const notesPreview=await ai('B',{action:'preview',...notesBase});assert.equal(notesPreview.status,200,JSON.stringify(notesPreview.data));
+ const notesConfirm={action:'analyze',...notesBase,fingerprint:notesPreview.data.fingerprint,confirm:true};
+ assert.equal((await ai('B',{...notesConfirm,nonce:crypto.randomUUID()})).status,409);
+ stub(answer,body=>{assert.ok(body.includes('PRIVATE_B'));assert.ok(!body.includes('PRIVATE_A'));});
+ const firstNotes=await ai('B',notesConfirm);assert.equal(firstNotes.status,200,JSON.stringify(firstNotes.data));
+ const replayNotes=await ai('B',notesConfirm);assert.equal(replayNotes.status,409,JSON.stringify(replayNotes.data));
+ assert.equal(requests,beforeSnippet+2);
+ const contextLedger=(await db.prepare("SELECT request_id,status,input_tokens,cached_input_tokens,output_tokens FROM ai_usage_events WHERE user_id=? AND task='research-assistant' AND (request_id LIKE 'context-excerpt-%' OR request_id=?)").bind('B','research-'+notesPreview.data.fingerprint).all()).results;
+ assert.equal(contextLedger.length,2);
+ assert.ok(contextLedger.every(row=>row.status==='success'&&row.input_tokens===100&&row.cached_input_tokens===40&&row.output_tokens===20),'replay must preserve actual billed counters');
  const qp='/api/ai-questions',bankApi='/api/question-bank';
  const grounded={subject:'语文',type:'cn-subjective',count:1,difficulty:'进阶',topic:'物哀',ground:{scope:'private',sources:[{kind:'private',id:'note_shared',version}]}};
  const previewQ=await call(qp,'A',{...grounded,action:'preview',requestId:crypto.randomUUID()});assert.equal(previewQ.status,200,JSON.stringify(previewQ.data));
