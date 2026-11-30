@@ -283,6 +283,13 @@ try{
    dt.items.add(new File([Uint8Array.from(atob('${fixture}'),c=>c.charCodeAt(0))],'mixed.pdf',{type:'application/pdf'}));
    f.elements.file.files=dt.files;f.elements.source.value='Synthetic PDF';f.elements.confirm.checked=true;f.requestSubmit();})()`);
   await until("document.querySelector('[data-ei-msg]')?.innerText.includes('已自动保存待审核')",1200);
+  await until("!!document.querySelector('[data-ei-original-text]') && !!document.querySelector('[data-ei-revised-text]')");
+  await js("document.querySelector('[data-ei-preview]').click()");
+  await until("document.querySelector('[data-ei-original-canvas]')?.hidden===false");
+  assert.ok(await js("document.querySelector('[data-ei-original-canvas]').width>0"));
+  await js("document.querySelector('[data-ei-revised-text]').value+='\\nQA revised';document.querySelector('[data-ei-revised-text]').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-ei-save]').click()");
+  await until("document.querySelector('[data-ei-msg]')?.innerText.includes('已保存待审核') && document.querySelector('[data-ei-revised-text]')?.value.includes('QA revised')");
+  assert.equal(await js("document.querySelector('[data-ei-original-text]').value.includes('QA revised')"),false);
   await js("window.__pdfReload=true");await send('Page.reload');await until("!window.__pdfReload");
   await until("!!document.querySelector('[data-ei-file]')");
   await js("document.querySelector('[data-ei-file]').click()");

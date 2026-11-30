@@ -55,6 +55,11 @@ try{
  const draft=await call(endpoint,'A',{...save,approved:false,groups:[{...group,questions:[{...q,answer:''}]}]});assert.equal(draft.status,200,JSON.stringify(draft.data));assert.equal((await call(endpoint+'?mode=catalog','A')).data.items.length,0);
  const race=await Promise.all([call(endpoint,'A',{...save,revision:2}),call(endpoint,'A',{...save,revision:2})]);assert.deepEqual(race.map(r=>r.status).sort(),[200,409]);
  const cat=await call(endpoint+'?mode=catalog','A');assert.equal(cat.data.items.length,1);assert.match(cat.data.items[0].source,/Synthetic school.*fixture.txt.*page 1/);assert.equal(cat.data.items[0].questions[0].answer,'B');assert.equal(cat.data.items[0].questions[0].originalNumber,1);assert.equal((await call(endpoint+'?mode=catalog','B')).data.items.length,0);
- const del=await call(endpoint,'A',{action:'delete',id,revision:3});assert.equal(del.status,200);assert.equal((await call(endpoint+'?mode=catalog','A')).data.items.length,0);assert.equal((await mf.dispatchFetch('https://study.test'+endpoint+'?mode=download&id='+id,{headers:{'oai-authenticated-user-id':'A'}})).status,404);
+ const snap={pdfPages:['original OCR'],pdfRevised:{1:'corrected OCR'},pdfWarnings:['synthetic warning']};
+ const savedSnap=await call(endpoint,'A',{...save,revision:3,approved:false,reviewConfirmed:false,groups:[{...group,...snap}]});assert.equal(savedSnap.status,200,JSON.stringify(savedSnap.data));
+ assert.equal((await call(endpoint,'A',{...save,revision:4,groups:[{...group,...snap,pdfPages:['tampered']}]})).status,400);
+ assert.equal((await call(endpoint,'A',{...save,revision:4,groups:[{...group,...snap}]})).status,200);
+ const after=await call(endpoint+'?id='+id,'A');assert.deepEqual(after.data.file.groups[0].pdfPages,snap.pdfPages);assert.deepEqual(after.data.file.groups[0].pdfRevised,snap.pdfRevised);assert.equal((await call(endpoint+'?mode=catalog','A')).data.items[0].pdfPages,undefined);
+ const del=await call(endpoint,'A',{action:'delete',id,revision:5});assert.equal(del.status,200);assert.equal((await call(endpoint+'?mode=catalog','A')).data.items.length,0);assert.equal((await mf.dispatchFetch('https://study.test'+endpoint+'?mode=download&id='+id,{headers:{'oai-authenticated-user-id':'A'}})).status,404);
  console.log('PASS: private exam upload, mandatory provenance, actual R2 bytes, duplicate hash, owner isolation, draft/approval, CAS, catalog and deletion.');
 }finally{await mf.dispose();await mock.close();}

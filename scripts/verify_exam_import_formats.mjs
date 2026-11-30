@@ -84,4 +84,11 @@ recatalog.request=async(query,body)=>{assert.equal(body.approved,false);transiti
 recatalog.load=async()=>{transitions.push('reload');};
 await recatalog.extractPdf({});
 assert.deepEqual(transitions,['save','refresh','reload']);
-console.log('PASS: cross-page PDF questions, multiline keys, repeated numbering and lossless JSON validation.');
+const {recognitionSnapshot}=await import('../lib/exam-import-recognition.ts');
+const snapshot={pdfPages:['original 1','original 2'],pdfRevised:{1:'corrected 1'},pdfWarnings:['QA warning']};
+assert.deepEqual(recognitionSnapshot([snapshot],[],false),snapshot);
+assert.deepEqual(recognitionSnapshot([{questions:[]}],[snapshot],false),snapshot);
+assert.throws(()=>recognitionSnapshot([{...snapshot,pdfPages:['changed']}],[snapshot],false),/原始识别/);
+assert.throws(()=>recognitionSnapshot([{...snapshot,pdfRevised:{3:'invalid'}}],[],false),/页码/);
+assert.deepEqual(recognitionSnapshot([{pdfPages:['new'],pdfRevised:{},pdfWarnings:[]}],[snapshot],true),{pdfPages:['new'],pdfRevised:{},pdfWarnings:[]});
+console.log('PASS: cross-page PDF questions, multiline keys, repeated numbering, immutable OCR snapshot and lossless JSON validation.');
