@@ -8,7 +8,7 @@ type Preview={fingerprint:string;nonce:string;destination:{host:string;model:str
 type Snapshot={revision:number;desk:ReadingDesk|null};
 async function request<T>(url:string,body?:unknown,method="POST",signal?:AbortSignal):Promise<T>{
  const r=await fetch(url,{cache:"no-store",credentials:"same-origin",signal,...(body?{method,headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
- const d=await r.json();if(!r.ok)throw Error(d.error||"操作未完成。");return d as T;
+ const d:unknown=await r.json();if(!r.ok){const error=d&&typeof d==="object"&&"error" in d&&typeof d.error==="string"?d.error:"操作未完成。";throw Error(error);}return d as T;
 }
 const url=(id:string)=>"/api/literature/reading-desk?work="+encodeURIComponent(id);
 const download=(name:string,text:string)=>{const href=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"})),a=document.createElement("a");a.href=href;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);};
