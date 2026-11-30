@@ -269,7 +269,7 @@ async function boot(){
       const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
       try{const r=await fetch(path,{signal:controller.signal,...(path==='/api/session'?{credentials:'same-origin',cache:'no-store'}:{})});if(!r.ok)throw Error('内容加载失败');const data=await r.json();const status=document.querySelector('.loading-state');if(status)status.textContent='正在打开资料库（'+(++loaded)+'/'+paths.length+'）…';return data;}catch(e){if(e.name==='AbortError')throw Error('连接超时，请刷新重试。');throw e;}finally{clearTimeout(timer);}
     }));
-    bank=data;Hub.init(schools);StudyFlow.init(workflows);TierStudio.init(difficulty);await PublicApp.init(session);ExamStandards.init(standards);SchoolTracks.init();QualityUI.init();AIGrading.init();OralAudioAnalysis.init();init();
+    bank=data;Hub.init(schools);StudyFlow.init(workflows);TierStudio.init(difficulty);await PublicApp.init(session);OfflineWorkspace.init(PublicApp.session);ExamStandards.init(standards);SchoolTracks.init();QualityUI.init();AIGrading.init();OralAudioAnalysis.init();init();
     document.querySelectorAll('.topbar').forEach(el=>el.inert=false);setupNavigation();
   }catch(e){
     document.querySelectorAll('.topbar').forEach(el=>el.inert=false);setupNavigation();

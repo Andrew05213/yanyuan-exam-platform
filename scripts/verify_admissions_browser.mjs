@@ -355,6 +355,10 @@ try{
     await js("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='保存跨设备草稿').click()");
     await until("document.querySelector('.exam-mode-tools').textContent.includes('已保存本次点击时的作答')");
     const savedIndex = await js("ExamWorkspace.index");
+    await js("(()=>{const p=document.querySelector('.exam-mode-tools');const toggle=[...p.querySelectorAll('label')].find(l=>l.textContent.includes('待同步快照')).querySelector('input');toggle.click();window.__realFetch=window.fetch;window.fetch=(url,opts)=>String(url).includes('/api/exam-draft')&&opts?.method==='POST'?Promise.reject(new TypeError('synthetic network loss')):window.__realFetch(url,opts);[...p.querySelectorAll('button')].find(b=>b.textContent==='保存跨设备草稿').click();})()");
+    await until("!!OfflineWorkspace.read(Hub.packet.id) && document.querySelector('.exam-mode-tools').textContent.includes('待同步快照仍保留')");
+    await js("window.fetch=window.__realFetch;window.dispatchEvent(new Event('online'))");
+    await until("!OfflineWorkspace.read(Hub.packet.id) && document.querySelector('.exam-mode-tools').textContent.includes('已保存本次点击时的作答')");
     await js("window.__previousConfirm=window.confirm; window.confirm=()=>true; Hub.answers={}; ExamWorkspace.index=0; Hub.writtenTimer.elapsed=55; StudyFlow.renderMixed()");
     await js("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='读取跨设备草稿').click()");
     await until("document.querySelectorAll('.exam-gap-choices select')[2]?.value==='C'");

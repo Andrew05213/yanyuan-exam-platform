@@ -1,0 +1,19 @@
+{
+  "id": "/index.html",
+  "name": "和知 AI · 学习与研究",
+  "short_name": "和知 AI",
+  "lang": "zh-CN",
+  "start_url": "/index.html#today",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fffefa",
+  "theme_color": "#0F2742",
+  "icons": [
+    {
+      "src": "/assets/mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

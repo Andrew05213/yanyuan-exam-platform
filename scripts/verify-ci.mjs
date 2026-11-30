@@ -29,6 +29,7 @@ const suites=[
  'verify_deep_research.mjs',
  'verify_research_results.mjs',
  'verify_exam_drafts.mjs',
+ 'verify_offline_workspace.mjs',
  'verify_exam_editor.mjs',
  'verify_exam_imports.mjs',
  'verify_exam_import_formats.mjs',
