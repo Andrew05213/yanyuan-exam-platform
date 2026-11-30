@@ -433,6 +433,7 @@ try{
   await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind(reportRecord,'browser-fixture','written-attempt','pku','Report fixture',JSON.stringify({schema:2,packet:reportFixture.packet,answers:reportFixture.answers,completedAt:reportTime}),reportTime,reportTime).run();
   await js("location.hash='#report'");
   await until("!!document.querySelector('#report-breakdown h2') && !!document.querySelector('[data-report-action=practice]')");
+  assert.ok(await js("!!document.querySelector('#report-performance')"));
   const reportIndex=await js("QualityUI.lastReport.tags.findIndex(t=>t.subject==='英语'&&t.tag==="+JSON.stringify(reportFixture.tag)+")");
   assert.ok(reportIndex>=0,'real wrong-question tag appears');
   assert.equal(await js("QualityUI.lastReport.tags["+reportIndex+"].sources.some(s=>s.id==="+JSON.stringify(reportRecord)+")"),true);
