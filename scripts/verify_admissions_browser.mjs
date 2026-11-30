@@ -95,7 +95,8 @@ try{
   const metrics=await js("(()=>{const n=performance.getEntriesByType('navigation')[0];return {readyMs:Math.round(performance.now()),domContentLoadedMs:n?.domContentLoadedEventEnd||null,fcpMs:performance.getEntriesByName('first-contentful-paint')[0]?.startTime??null,lcpSoFarMs:window.__qaVitals?.lcp??null,layoutShiftSum:window.__qaVitals?.cls??null};})()");
   assert.ok(Number.isFinite(metrics.readyMs)&&metrics.readyMs>=0);for(const v of Object.values(metrics))assert.ok(v===null||Number.isFinite(v)&&v>=0);console.log('LAB_METRICS '+JSON.stringify({width,...metrics}));
   assert.equal(await js("document.querySelector('#today-continue').getAttribute('href')"),'#saved');
-  assert.equal(await js("document.querySelectorAll('[data-global-search-open]').length"),1);
+  assert.equal(await js("document.querySelectorAll('[data-global-search-open]').length"),2);
+  assert.equal(await js("!!document.querySelector('.dashboard-hero') && !!document.querySelector('.dashboard-graph') && document.querySelectorAll('.dashboard-actions > article').length===3"),true);
   if(width===390||width===1440){
    await js("document.querySelector('[data-global-search-open]').click()");
    await until("document.querySelector('#global-search-dialog')?.open && document.activeElement.name==='q'");
