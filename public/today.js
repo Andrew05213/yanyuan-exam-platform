@@ -16,33 +16,57 @@ const Today={
   const screen=document.querySelector('#screen');
   screen.innerHTML=`
    <div class="today-home">
-    <header class="today-heading">
-     <div><h1>今日学习</h1><p>查看学习计划，继续训练或研习。</p></div>
-    </header>
-    <section class="shell-home-actions" aria-label="常用学习操作">
-     <a href="#saved" id="today-continue"><strong>继续练习</strong><span>查看已保存的训练卷</span></a>
-     <a href="#studio"><strong>组卷与 AI 出题</strong><span>选择题型与难度</span></a>
-     <a href="#mistakes"><strong>错题复习</strong><span>订正与重做</span></a>
-    </section>
-    <div class="academic-home-grid">
-     <section id="today-personal" class="today-personal"><p class="today-loading" role="status">正在读取学习记录…</p></section>
-     <aside class="academic-home-aside" aria-label="学习与研习导航">
-      <section class="academic-library-card">
-       <h2>备考</h2>
-       <a href="#schools">学校中心 <span aria-hidden="true">→</span></a>
-       <a href="#oral">口试训练 <span aria-hidden="true">→</span></a>
-       <a href="#writing">作文与翻译 <span aria-hidden="true">→</span></a>
-       <a href="#admissions">保送择校 <span aria-hidden="true">→</span></a>
-      </section>
-      <section class="academic-library-card">
-       <h2>学术研习</h2>
-       <a href="/literature#reader">文学研习工作台 <span aria-hidden="true">→</span></a>
-       <a href="/reading-notes">研究与读书笔记 <span aria-hidden="true">→</span></a>
-       <a href="#knowledge-graph">知识图谱 <span aria-hidden="true">→</span></a>
-       <a href="/literature#community">研究社区与 AI 助手 <span aria-hidden="true">→</span></a>
-      </section>
-     </aside>
+    <div class="dashboard-opening">
+     <header class="dashboard-hero">
+      <h1>以知识为桥，<br>通往更广阔的世界</h1>
+      <p>保送训练 · 文学研习 · 学术研究</p>
+      <button class="dashboard-search" type="button" data-global-search-open aria-haspopup="dialog">
+       <span>搜索作品、题目、笔记或学校</span><span aria-hidden="true">→</span>
+      </button>
+     </header>
+     <section class="dashboard-card dashboard-graph" aria-labelledby="dashboard-graph-title">
+      <h2 id="dashboard-graph-title"><a href="#knowledge-graph">知识图谱 <span aria-hidden="true">→</span></a></h2>
+      <div class="dashboard-orbit">
+       <a class="dashboard-orbit-center" href="/literature?language=ja#library">日本文学</a>
+       <a href="/literature?language=ja#history">文学脉络</a>
+       <a href="/literature?language=ja#reader">作品研习</a>
+       <a href="/literature#interview">面试练习</a>
+       <a href="#references">学术文献</a>
+      </div>
+     </section>
     </div>
+    <section class="dashboard-explore" aria-labelledby="dashboard-explore-title">
+     <h2 id="dashboard-explore-title">学科探索</h2>
+     <div class="dashboard-disciplines">
+      <a class="dashboard-literature" href="/literature">世界文学</a>
+      <a class="dashboard-japan" href="/literature?language=ja#library">日本文学</a>
+      <a href="#paper/chinese-a-literary">语文</a>
+      <a href="#paper/math-a">数学</a>
+      <a href="#paper/english-a">英语</a>
+      <a href="#schools">学校专区</a>
+     </div>
+    </section>
+    <section class="shell-home-actions dashboard-actions" aria-label="学习与训练">
+     <article class="dashboard-card dashboard-recommendation">
+      <h2>今日推荐</h2>
+      <a class="dashboard-feature" href="/literature?language=ja#history">
+       <span class="dashboard-feature-image" aria-hidden="true"></span>
+       <span><strong>日本文学脉络</strong><span>从时代与作品进入研习</span></span>
+      </a>
+     </article>
+     <article class="dashboard-card">
+      <h2>继续学习</h2>
+      <a href="#saved" id="today-continue"><strong>继续练习</strong><span>查看已保存的训练卷</span></a>
+      <a href="#studio"><strong>组卷与 AI 出题</strong><span>选择题型与难度</span></a>
+      <a href="#mistakes"><strong>错题复习</strong><span>订正与重做</span></a>
+     </article>
+     <article class="dashboard-card" id="dashboard-archive">
+      <h2>我的学习档案</h2>
+      <a href="#saved"><strong>打开学习档案</strong></a>
+      <a href="/reading-notes"><strong>研究与读书笔记</strong></a>
+     </article>
+    </section>
+    <section id="today-personal" class="today-personal"><p class="today-loading" role="status">正在读取学习记录…</p></section>
    </div>`;
   const target=screen.querySelector('#today-personal');
   if(!PublicApp.session.authenticated){
@@ -59,6 +83,12 @@ const Today={
    .then(data=>{
     if(!current())return;
     target.innerHTML='<section id="study-planner-root" aria-label="个性化学习计划"></section>'+this.summary(data);
+    const archive=screen.querySelector('#dashboard-archive');
+    archive.innerHTML='<h2>我的学习档案</h2>'+[
+     ['到期笔记',data.dueCount,'/literature#review'],
+     ['累计错题组',data.errorSets,'#mistakes'],
+     ['今日更新档案',data.recordsUpdatedToday,'#saved']
+    ].map(([label,count,href])=>`<a class="dashboard-stat" href="${href}"><strong>${label}</strong><span>${Number.isSafeInteger(count)?count:'—'}</span></a>`).join('');
     if(typeof StudyPlanner!=='undefined')StudyPlanner.mount(target.querySelector('#study-planner-root'),data.today);
     const draft=StudyFlow.latestDraft(data.latestPacket);
     if(draft){
