@@ -20,7 +20,7 @@ try{
  const feedback={action:'feedback',version,taskId:id,status:'done',actualMinutes:12,note:'Reviewed',outcome:'good'};
  const race=await Promise.all([call('A',feedback),call('A',feedback)]);assert.deepEqual(race.map(x=>x.status).sort(),[200,409]);saved=race.find(x=>x.status===200);version=saved.body.version;
  assert.equal(saved.body.plan.tasks[0].review.level,1);assert.equal(saved.body.plan.tasks[0].actualMinutes,12);
- const read=await call('A');assert.equal(read.body.weekStats.done,1);assert.equal(read.body.weekStats.actualMinutes,12);assert.equal(read.body.weekStats.tracks['阅读研究'].actual,12);assert.deepEqual(read.body.attempts,[]);assert.ok(read.body.candidates[0].due>date);
+ const read=await call('A');assert.equal(read.body.weekStats.done,1);assert.equal(read.body.weekStats.actualMinutes,12);assert.equal(read.body.weekStats.tracks['阅读研究'].actual,12);assert.equal(read.body.monthStats.done,1);assert.equal(read.body.monthStats.actualMinutes,12);assert.equal(read.body.monthStats.days,1);assert.equal(read.body.monthStart,date.slice(0,7)+'-01');assert.ok(read.body.monthEnd>=date);assert.equal((await call('B')).body.monthStats.actualMinutes,null);assert.deepEqual(read.body.attempts,[]);assert.ok(read.body.candidates[0].due>date);
  assert.equal((await call('A',{action:'save',...body,version,budgetMinutes:0})).status,409);
  assert.equal((await call('A',{action:'feedback',version,taskId:id,status:'done',actualMinutes:12,evidenceId:'nonexistent'})).status,404);
  await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind('attempt-B','B','written-attempt','pku','B attempt','{}',new Date().toISOString(),new Date().toISOString()).run();
