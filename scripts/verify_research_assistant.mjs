@@ -105,6 +105,18 @@ try{
  assert.deepEqual(parseExpansion('{"terms":["物哀","mono no aware"]}'),['物哀','mono no aware']);
  assert.equal(requests,5);assert.deepEqual((await Promise.all(inspections)).filter(Boolean),[], 'Mock provider request privacy assertions');mock.assertNoPendingInterceptors();
 
+ // Explicit excerpt preview, user binding, mutation rejection, and one billable confirmation.
+ const snippet={scope:'private',task:'synthesis',question:'解释选段',language:'中文',excerpt:'物哀 fixture excerpt'};
+ const beforeSnippet=requests;
+ const sn=await ai('B',{action:'excerpt-preview',...snippet});assert.equal(sn.status,200,JSON.stringify(sn.data));assert.equal(sn.data.sources[0].text,snippet.excerpt);assert.equal(requests,beforeSnippet);
+ const confirmed={action:'excerpt-analyze',...snippet,nonce:sn.data.nonce,fingerprint:sn.data.fingerprint,confirm:true};
+ assert.equal((await ai('A',confirmed)).status,409);
+ assert.equal((await ai('B',{...confirmed,excerpt:'changed'})).status,409);
+ assert.equal((await ai('B',{...confirmed,confirm:false})).status,409);
+ stub(answer,body=>{assert.ok(body.includes('物哀 fixture excerpt'));assert.ok(!body.includes('PRIVATE_A'));assert.ok(!body.includes('PRIVATE_B'));});
+ assert.equal((await ai('B',confirmed)).status,200);
+ assert.equal((await ai('B',confirmed)).status,409);
+ assert.equal(requests,beforeSnippet+1);
  const qp='/api/ai-questions',bankApi='/api/question-bank';
  const grounded={subject:'语文',type:'cn-subjective',count:1,difficulty:'进阶',topic:'物哀',ground:{scope:'private',sources:[{kind:'private',id:'note_shared',version}]}};
  const previewQ=await call(qp,'A',{...grounded,action:'preview',requestId:crypto.randomUUID()});assert.equal(previewQ.status,200,JSON.stringify(previewQ.data));

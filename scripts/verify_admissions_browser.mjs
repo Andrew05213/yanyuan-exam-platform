@@ -48,7 +48,7 @@ const app=createServer(async(req,res)=>{
   const url=new URL(req.url,'http://'+req.headers.host);
   if(url.pathname.startsWith('/api/')){
    const chunks=[];for await(const chunk of req)chunks.push(chunk);
-   const r=await mf.dispatchFetch(url.href,{method:req.method,headers:{...req.headers,'oai-authenticated-user-id':'browser-fixture'},body:chunks.length?Buffer.concat(chunks):undefined});
+   const r=await mf.dispatchFetch(url.href,{method:req.method,headers:{...req.headers,'oai-authenticated-user-id':'browser-fixture','oai-authenticated-user-email':'browser-fixture@qa.invalid'},body:chunks.length?Buffer.concat(chunks):undefined});
    res.writeHead(r.status,Object.fromEntries(r.headers));res.end(Buffer.from(await r.arrayBuffer()));return;
   }
   const file=path.resolve('dist/client','.'+url.pathname);
@@ -418,6 +418,11 @@ try{
   await js("document.querySelector('#ca-preview button').click()");
   await until("document.querySelector('#ca-results')?.innerText.includes('助手研究草稿')");
   assert.equal(researchCalls,beforeContext+1);
+  assert.equal(await js("!!document.querySelector('#ca-preview button')"),false);
+  await js("document.querySelector('#ca-source-mode').value='excerpt';document.querySelector('#ca-source-mode').dispatchEvent(new Event('change'));document.querySelector('#ca-excerpt').value='fixture 物哀 excerpt';document.querySelector('#ca-prepare').click()");
+  await until("document.querySelector('#ca-preview pre')?.textContent==='fixture 物哀 excerpt'");
+  assert.equal(researchCalls,beforeContext+1);
+  await js("document.querySelector('#ca-excerpt').value='edited excerpt';document.querySelector('#ca-excerpt').dispatchEvent(new Event('input'))");
   assert.equal(await js("!!document.querySelector('#ca-preview button')"),false);
   await js("document.querySelector('#ca-close').click()");
   await until("!document.querySelector('#context-assistant').open && !document.querySelector('#ca-results').innerText");

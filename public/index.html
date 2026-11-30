@@ -114,10 +114,10 @@
   <input id="hub-import-file" type="file" accept="application/json,.json" hidden>
   <dialog id="context-assistant" aria-labelledby="ca-title">
     <div class="ca-header"><h2 id="ca-title">上下文 AI 助手</h2><button type="button" id="ca-close" class="btn secondary">关闭</button></div>
-    <p id="ca-context"></p><p>仅选择你明确授权的私人笔记进行研究，不自动读取或发送当前试卷、答案和笔记。</p>
+    <p id="ca-context"></p><p>仅分析明确选择的私人笔记或本人提交的选段。不自动发送整卷、答案或笔记；选段出处需自行核验。</p>
     <p id="ca-practice" hidden>考试相关 AI 功能仍由试卷页控制。<a href="#studio" onclick="document.getElementById('context-assistant').close()">打开组卷与出题</a>；主观题批改请在原作答页操作。</p>
     <p id="ca-auth" hidden>登录后使用私人资料研究助手。</p>
-    <div id="ca-form" class="ca-form"><form id="ca-search"><label>检索本人笔记（关键词）<textarea id="ca-terms" rows="2" maxlength="808" required></textarea></label><button class="btn secondary" data-ca-request type="submit">本地检索（不调用模型）</button></form><div id="ca-hits"></div><label>研究问题<textarea id="ca-question" rows="3" maxlength="1000"></textarea></label><label>研究任务<select id="ca-task"><option value="synthesis">观点综合</option><option value="literature">文献评析</option><option value="questions">后续研究问题</option></select></label><button type="button" id="ca-prepare" class="btn secondary" data-ca-request>预览发送内容</button><div id="ca-preview"></div><div id="ca-results"></div></div><p id="ca-status" role="status"></p>
+    <div id="ca-form" class="ca-form"><label>材料来源<select id="ca-source-mode"><option value="notes">检索本人笔记</option><option value="excerpt">当前题目、报告或文学选段（手动核对）</option></select></label><div id="ca-note-panel"><form id="ca-search"><label>检索本人笔记（关键词）<textarea id="ca-terms" rows="2" maxlength="808" required></textarea></label><button class="btn secondary" data-ca-request type="submit">本地检索（不调用模型）</button></form><div id="ca-hits"></div></div><div id="ca-excerpt-panel" hidden><label>仅发送以下选段<textarea id="ca-excerpt" rows="6" maxlength="4500" placeholder="可选中当前页文字后打开助手，也可粘贴自己有权使用的材料"></textarea></label><p>请勿包含他人隐私。选段来源未核验，AI 不会自动补充出处。</p></div><label>研究问题<textarea id="ca-question" rows="3" maxlength="1000"></textarea></label><label>研究任务<select id="ca-task"><option value="synthesis">观点综合</option><option value="literature">文献评析</option><option value="questions">后续研究问题</option></select></label><button type="button" id="ca-prepare" class="btn secondary" data-ca-request>预览发送内容</button><div id="ca-preview"></div><div id="ca-results"></div></div><p id="ca-status" role="status"></p>
   </dialog>
   <dialog id="confirm-dialog">
     <form method="dialog">
@@ -160,7 +160,7 @@
   <script src="exam-workspace.js?v=46a60f10fa60" defer></script>
   <script src="ai-generation-recovery.js?v=a2f0b0cf28b0" defer></script>
   <script src="exam-editor.js?v=256e6fa1688b" defer></script>
-  <script src="work-tabs.js?v=1813092f3f6d" defer></script>
+  <script src="work-tabs.js?v=fd7a27fa6819" defer></script>
   <script src="app.js?v=e893ae0a5f16" defer></script>
 </body>
 </html>

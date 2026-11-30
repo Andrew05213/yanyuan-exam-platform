@@ -64,6 +64,24 @@ export async function POST(request:Request){
   const publicAccess=body.scope==="public"?await requireCommunity(request,uid):null;
   async function recheckCommunity(){if(publicAccess){const current=await requireCommunity(request,uid);if(current.role!==publicAccess.role||current.member?.revision!==publicAccess.member?.revision)throw new AccessError("研究期间社区权限已变化，请重新预览。",409);}}
   const db=storage();
+  // A user-entered excerpt is not an authenticated source record: label it accordingly.
+  if(body.action==="excerpt-preview"||body.action==="excerpt-analyze"){
+   if(body.scope!=="private")throw new AccessError("选段分析仅限私人会话。",400);
+   const question=validate(()=>clean(body.question,1000)),language=validate(()=>clean(body.language,80)),t=validate(()=>task(body.task));
+   const excerpt=validate(()=>clean(body.excerpt,4500));
+   const nonce=body.action==="excerpt-preview"?crypto.randomUUID():body.nonce;
+   if(typeof nonce!=="string"||!uuid.test(nonce))throw new AccessError("预览编号无效。",400);
+   const sources=[makeEvidence("S1","private","本人提交的选段（来源未核验）",excerpt,"user-excerpt")];
+   const target=await studyAIProvider(),destination={host:new URL(target.url).hostname,model:target.provider.model,currency:target.provider.currency,pricing:target.provider.pricing};
+   const fingerprint=await digest({uid,nonce,question,language,task:t,sources,provider:target.provider.id,revision:target.provider.revision,destination});
+   if(body.action==="excerpt-preview")return json({sources,question,language,task:t,destination,fingerprint,nonce});
+   if(body.confirm!==true||body.fingerprint!==fingerprint)throw new AccessError("预览已变化，请重新确认发送内容。",409);
+   const result=await runStudyAI(target,actor,"context-excerpt-"+fingerprint,"research-assistant",[
+    {role:"system",content:researchPrompt(t)+" 这是本人手动提交的片段，来源未核验。不得声称其出处真实。"},
+    {role:"user",content:JSON.stringify({question,language,sources})}
+   ],text=>parseResearch(text,sources),quota());
+   return json({result,model:target.provider.model,reviewStatus:"unverified"});
+  }
   if(body.action==="search"){
    const s=validate(()=>scope(body.scope)),keywords=validate(()=>terms(body.terms)),tid=s==="public"?topicId(body.topicId):"";
    const hits=await search(db,uid,s,tid,keywords);await recheckCommunity();return json({hits,method:"local-keyword",limit:30});
@@ -85,12 +103,13 @@ export async function POST(request:Request){
    // Bind exact excerpts, selected versions, account, task and configured provider revision to confirmation.
    // No preview record, prompt or result is persisted.
    const material={scope:s,task:t,question,language,sources};
-   const fingerprint=await digest({uid,tid,selection,material,provider:target.provider.id,providerRevision:target.provider.revision,destination});
+   const nonce=body.nonce===undefined?undefined:validate(()=>{if(typeof body.nonce!=="string"||!uuid.test(body.nonce))throw Error("预览编号无效。");return body.nonce;});
+   const fingerprint=await digest({uid,tid,selection,material,provider:target.provider.id,providerRevision:target.provider.revision,destination,...(nonce?{nonce}:{})});
    await recheckCommunity();
    if(body.action==="preview")return json({sources,question,language,task:t,destination,fingerprint});
    if(body.confirm!==true||typeof body.fingerprint!=="string"||body.fingerprint!==fingerprint)throw new AccessError("预览或模型配置已变化，请重新确认发送内容。",409);
    await recheckCommunity();
-   const result=await runStudyAI(target,actor,"research-"+crypto.randomUUID(),"research-assistant",[
+   const result=await runStudyAI(target,actor,"research-"+(nonce?fingerprint:crypto.randomUUID()),"research-assistant",[
     {role:"system",content:researchPrompt(t)},
     {role:"user",content:JSON.stringify({question,language,sources})}
    ],text=>parseResearch(text,sources),quota());
