@@ -17,6 +17,7 @@ for(const [,name,version] of html.matchAll(/(?:src|href)="([\w.-]+)\?v=([a-f0-9]
  assert.equal(createHash('sha256').update(bytes).digest('hex').slice(0,12),version,name);
  versions.set(name,version);
 }
+for(const [,name] of html.matchAll(/(?:src|href)="([\w.-]+\.(?:js|css))\?v=[^"]+"/g))assert.ok(versions.has(name),'non-content version for '+name);
 assert.ok(versions.has('difficulty.json'));
 assert.ok(good.calls.some(call=>call.path==='difficulty.json?v='+versions.get('difficulty.json')));
 for(const call of good.calls)call.resolve(call.path==='/api/session'?{authenticated:true,userId:'owner-test'}:{});await pending;assert.equal(good.ready(),1);assert.equal(good.received[0].userId,'owner-test');assert.equal(good.syncSessions.length,1);assert.equal(good.syncSessions[0].userId,'owner-test');assert.match(good.status.textContent,/6\/6/);
