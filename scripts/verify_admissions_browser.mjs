@@ -51,7 +51,7 @@ const app=createServer(async(req,res)=>{
    const r=await mf.dispatchFetch(url.href,{method:req.method,headers:{...req.headers,'oai-authenticated-user-id':'browser-fixture','oai-authenticated-user-email':'browser-fixture@qa.invalid'},body:chunks.length?Buffer.concat(chunks):undefined});
    res.writeHead(r.status,Object.fromEntries(r.headers));res.end(Buffer.from(await r.arrayBuffer()));return;
   }
-  const file=path.resolve('dist/client','.'+url.pathname);
+  const file=path.resolve('dist/client','.'+(url.pathname==='/literature'?'/literature-app/index.html':url.pathname));
   if(!file.startsWith(path.resolve('dist/client')+path.sep))throw Error();
   const bytes=readFileSync(file);
   res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.json':'application/json','.html':'text/html'})[path.extname(file)]??'application/octet-stream');
@@ -457,6 +457,44 @@ try{
   console.log('PASS: learning report evidence, exact-tag confirmed practice, unsaved plan suggestion and monthly statistics at width '+width);
     // Reset the isolated fixture's week so the second viewport exercises creation rather than reuse.
   await db.prepare("DELETE FROM study_day_plans WHERE user_id=?").bind('browser-fixture').run();
+  // Exercise the same compiled literature SPA served by the China gateway.
+  await db.prepare("DELETE FROM literature_reading_desks WHERE user_id=?").bind('browser-fixture').run();
+  await send('Page.navigate',{url:base+'/literature#reader'});
+  await until("!!document.querySelector('select[aria-label=研习作品] option[value=world_en-hamlet]')");
+  const setReact=(selector,value)=>"(()=>{const x=document.querySelector("+JSON.stringify(selector)+");const proto=x.tagName==='SELECT'?HTMLSelectElement.prototype:x.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(x,"+JSON.stringify(value)+");x.dispatchEvent(new Event(x.tagName==='SELECT'?'change':'input',{bubbles:true}));})()";
+  const readerButton=label=>"(()=>{const b=[...document.querySelectorAll('.reading-workbench button')].find(b=>b.textContent.trim()==="+JSON.stringify(label)+");if(!b||b.disabled)throw Error('Missing reader button '+ "+JSON.stringify(label)+");b.click();})()";
+  await js(setReact('select[aria-label=研习作品]','world_en-hamlet'));
+  await until("[...document.querySelectorAll('.reading-workbench button')].some(b=>b.textContent==='新增对照段落'&&!b.disabled)");
+  await js(readerButton('新增对照段落'));
+  await until("!!document.querySelector('.reader-edit textarea')");
+  await js(setReact('[data-reader-field=originalSource]','QA edition p.1'));
+  await js(setReact('[data-reader-field=translationSource]','QA translated p.2'));
+  await js(setReact('[data-reader-field=original]','Synthetic original'));
+  await js(setReact('[data-reader-field=translation]','合成译文'));
+  await js(setReact('[data-reader-field=annotation]','QA note'));
+  await js("document.querySelector('.reader-consent input').click()");
+  await js(readerButton('保存研习记录与位置'));
+  await until("document.querySelector('.reading-workbench')?.innerText.includes('已保存云端研习记录与阅读位置')");
+  await js(readerButton('重新读取云端'));
+  await until("document.querySelector('.reader-text')?.textContent==='Synthetic original' && document.querySelector('[data-reader-field=annotation]')?.value==='QA note'");
+  await js(readerButton('编辑当前段落与版本'));
+  await js(setReact('[data-reader-field=translation]','修改译文'));
+  await until("document.querySelector('.reading-workbench [role=alert]')?.textContent.includes('旧选段')");
+  await js("document.querySelector('.reader-consent input').click()");
+  await js("([...document.querySelectorAll('.reading-workbench details')].find(d=>d.querySelector('summary')?.textContent==='AI 选段分析')).open=true");
+  await js(setReact('[data-reader-field=question]','Compare meaning'));
+  const callsBeforeReader=researchCalls;
+  await js(readerButton('预览发送内容'));
+  await until("document.querySelector('.reader-preview pre')?.textContent.includes('修改译文')");
+  assert.equal(researchCalls,callsBeforeReader);
+  assert.equal(await js("document.querySelector('.reader-preview pre').textContent.includes('QA note')"),false);
+  await js(readerButton('确认批注对应当前版本'));
+  await until("!document.querySelector('.reading-workbench [role=alert]') && !document.querySelector('.reader-preview')");
+  await js(readerButton('保存研习记录与位置'));
+  await until("document.querySelector('.reading-workbench')?.innerText.includes('无未保存修改')");
+  assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+  console.log('PASS: real literature SPA aligned reading, cloud position, stale annotation and no-charge AI preview at width '+width);
+
 
 
  }
