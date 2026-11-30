@@ -28,3 +28,26 @@
   #screen:has(.exam-focus) > :is(.back-link, .hub-packet-tools, .help-note, .flow-section-summary) { display: none; }
   .exam-mode-tools:has([data-exam-action=material][hidden]) .exam-ratio { display: none; }
 }
+
+.exam-pagination {
+ border-top: 1px solid var(--line-soft);
+ padding-top: 8px;
+}
+.exam-pagination #exam-position { font-variant-numeric: tabular-nums; }
+.exam-progress {
+ display: grid;
+ grid-template-columns: minmax(0, 1fr) auto;
+ gap: 10px;
+ align-items: center;
+ min-width: 0;
+ color: var(--muted);
+ font-size: 13px;
+ font-variant-numeric: tabular-nums;
+}
+.exam-progress progress {
+ display: block;
+ width: 100%;
+ height: 7px;
+ accent-color: var(--hezhi-gold-dark);
+}
+#exam-draft-state:empty, #screen:has(.exam-progress) #hub-written-progress { display: none; }

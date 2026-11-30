@@ -1,5 +1,5 @@
 'use strict';
-let bank,currentView='library',currentPaper=null,showAnswers=false,wrongOnly=false,searchHits=[];
+let bank,currentView='library',currentPaper=null,showAnswers=false,wrongOnly=false;
 let KEY='yanyuan-v2:guest';
 let practice={schema:1,papers:{},attempts:[]};
 let storageAvailable=true;
@@ -37,15 +37,11 @@ function init(){
   // Stop the timer at the last persisted checkpoint after a browser was closed.
   for(const s of Object.values(practice.papers))s.startAt=null;
   document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.view)));
-  $('#search').addEventListener('input',search);
-  $('#search').addEventListener('keydown',e=>{if(e.key==='Escape')$('#search-results').hidden=true;if(e.key==='Enter'&&searchHits[0])openHit(0)});
-  document.addEventListener('click',e=>{if(!e.target.closest('.search-wrap'))$('#search-results').hidden=true});
   $('#screen').addEventListener('click',handleAction);
   $('#screen').addEventListener('change',e=>{
     const input=e.target;if(input.matches('input[data-question]'))answer(input.dataset.question,input.value);
     if(input.id==='wrong-only'){wrongOnly=input.checked;renderPaper()}
   });
-  $('#search-results').addEventListener('click',e=>{const hit=e.target.closest('[data-hit]');if(hit)openHit(Number(hit.dataset.hit))});
   $('#import-file').addEventListener('change',importBackup);
   window.addEventListener('hashchange',route);
   window.addEventListener('pagehide',()=>{for(const s of Object.values(practice.papers))pause(s);persist()});
@@ -107,13 +103,13 @@ function renderRecords(){
   const attempts=[...practice.attempts].reverse();
   $('#screen').innerHTML=`<div class="page-heading page-heading--split"><div><h1>旧版练习</h1><p>${escapeHTML(bank.storageNote)}</p></div><div class="page-actions"><button class="btn primary" data-action="export">导出记录</button><button class="btn secondary" data-action="import">导入备份</button></div></div>${!storageAvailable?'<div class="notice">当前浏览器未能正常读取或保存记录，请及时导出备份。</div>':''}<div class="record-panel">${attempts.length?`<div class="record-list">${attempts.map((r,i)=>{const p=allPapers().find(p=>p.id===r.paperId);return `<article class="record-row"><span class="record-index">${String(i+1).padStart(2,'0')}</span><div class="record-score">${r.score}<small>/100</small></div><div class="record-detail"><h3>${escapeHTML(p.title)}</h3><p>${new Date(r.date).toLocaleString('zh-CN',{hour12:false})} · 已答 ${r.answered}/${p.count} · 答对 ${r.correct} · 用时 ${formatDuration(r.elapsed)}</p></div><button class="btn secondary" data-open="${escapeHTML(p.id)}">返回试卷</button></article>`}).join('')}</div>`:`<div class="empty-state"><span class="empty-mark">◷</span><h2>还没有提交的练习</h2><p>完成一科模拟卷后提交计分，记录会显示在这里。</p><button class="btn primary" data-action="library">选择一科开始</button></div>`}</div>`;
 }
-function openPaper(id,question){
+function openPaper(id,question,resetReview=false){
   if(typeof ExamWorkspace!=='undefined'&&!ExamWorkspace.allowNavigation('#paper/'+id))return;
   if(typeof Hub!=='undefined')Hub.leave();
   if(currentPaper&&currentPaper.id!==id)pauseAll();
   const p=allPapers().find(p=>p.id===id);if(!p)return;
   const changed=currentPaper?.id!==id;
-  currentPaper=p;currentView='paper';if(changed){showAnswers=false;wrongOnly=false}
+  currentPaper=p;currentView='paper';if(changed||resetReview){showAnswers=false;wrongOnly=false}
   history.replaceState(null,'','#paper/'+id);
   document.querySelectorAll('[data-view]').forEach(el=>{el.classList.toggle('active',el.dataset.view==='library');el.setAttribute('aria-current','false')});
   $('#breadcrumb').innerHTML='试卷资料库 <i>/</i> '+p.title;
@@ -191,21 +187,24 @@ async function importBackup(e){
     practice.attempts.sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));persist();if(currentPaper)renderPaper();else renderRecords();toast('已合并备份；当前已有的选项与记录保留。');
   }catch(err){toast('导入失败：请使用本资料库导出的有效 JSON 备份。')}finally{e.target.value=''}
 }
-function search(){
-  const query=$('#search').value.trim().toLocaleLowerCase();const box=$('#search-results');searchHits=[];
-  if(!query){box.hidden=true;return}
+function findPracticeSearchHits(value){
+  const query=value.trim().toLocaleLowerCase();
+  if(!query||!bank)return [];
+  const hits=[];
   for(const p of bank.papers){
-    if((p.title+' '+p.subtitle+' '+p.en).toLocaleLowerCase().includes(query))searchHits.push({paper:p.id,title:p.title,description:p.subtitle});
-    for(const q of allQuestions(p))if((q.tag+' '+q.stem+' '+q.options.join(' ')).toLocaleLowerCase().includes(query))searchHits.push({paper:p.id,question:q.id,title:p.subject+' · 第 '+q.id+' 题 · '+q.tag,description:q.stem.replace(/\$/g,'').slice(0,90)});
+    if((p.title+' '+p.subtitle+' '+p.en).toLocaleLowerCase().includes(query))hits.push({paper:p.id,title:p.title,description:p.subtitle});
+    for(const q of allQuestions(p))if((q.tag+' '+q.stem+' '+q.options.join(' ')).toLocaleLowerCase().includes(query))hits.push({paper:p.id,question:q.id,title:p.subject+' · 第 '+q.id+' 题 · '+q.tag,description:q.stem.replace(/\$/g,'').slice(0,90)});
   }
   if(typeof Hub!=='undefined'){
-    for(const s of Hub.data.schools)if((s.name+s.short+s.track+s.region).toLocaleLowerCase().includes(query))searchHits.push({href:'school/'+s.id,title:s.name+' · '+s.track,description:s.focus.join(' / ')});
-    for(const q of Hub.data.oralItems)if((q.title+' '+q.prompt+' '+Hub.data.types[q.type]).toLocaleLowerCase().includes(query))searchHits.push({href:'task/'+q.schoolIds[0]+'/'+q.id,title:Hub.data.types[q.type]+' · '+q.title,description:q.prompt.slice(0,90)});
+    for(const s of Hub.data.schools)if((s.name+s.short+s.track+s.region).toLocaleLowerCase().includes(query))hits.push({href:'#school/'+s.id,title:s.name+' · '+s.track,description:s.focus.join(' / ')});
+    for(const q of Hub.data.oralItems)if((q.title+' '+q.prompt+' '+Hub.data.types[q.type]).toLocaleLowerCase().includes(query))hits.push({href:'#task/'+q.schoolIds[0]+'/'+q.id,title:Hub.data.types[q.type]+' · '+q.title,description:q.prompt.slice(0,90)});
   }
-  searchHits=searchHits.slice(0,9);box.hidden=false;
-  box.innerHTML=searchHits.length?searchHits.map((h,i)=>`<button class="search-result" data-hit="${i}"><small>${escapeHTML(h.title)}</small>${escapeHTML(h.description)}</button>`).join(''):'<div class="search-empty">没有匹配结果，试试“复数”“断句”或“语法”。</div>';
+  return hits.slice(0,9);
 }
-function openHit(i){const h=searchHits[i];if(!h)return;$('#search-results').hidden=true;$('#search').value='';if(h.href){location.hash=h.href;return;}showAnswers=false;wrongOnly=false;openPaper(h.paper,h.question)}
+function openPracticeSearchHit(hit){
+  if(hit.href){location.hash=hit.href;return;}
+  openPaper(hit.paper,hit.question,true);
+}
 function handleAction(e){
   const open=e.target.closest('[data-open]');if(open){openPaper(open.dataset.open);return}
   const jump=e.target.closest('[data-jump]');if(jump){document.getElementById('q-'+currentPaper.id+'-'+jump.dataset.jump)?.scrollIntoView({behavior:'smooth',block:'start'});return}
@@ -255,7 +254,7 @@ function setupNavigation(){
   nav.addEventListener('click',event=>{if(!event.target.closest('[data-view],a.nav-item'))return;if(media.matches){setOpen(false,false);$('#screen')?.focus({preventScroll:true});}else if(resources?.open){const nested=resources.contains(event.target);resources.open=false;if(nested)resourceSummary?.focus();}});
   document.addEventListener('click',event=>{if(resources&&!resources.contains(event.target)&&!toggle.contains(event.target))resources.open=false;});
   document.addEventListener('focusin',event=>{if(resources&&!resources.contains(event.target))resources.open=false;});
-  document.addEventListener('keydown',event=>{if(event.key==='Tab'&&open&&media.matches){const focusables=[...nav.querySelectorAll('button,a[href],summary')].filter(el=>!el.disabled&&el.getClientRects().length);const first=focusables[0],last=focusables.at(-1);if(first&&last&&((event.shiftKey&&document.activeElement===first)||(!event.shiftKey&&document.activeElement===last)||!nav.contains(document.activeElement))){event.preventDefault();(event.shiftKey?last:first).focus();}return;}if(event.key!=='Escape')return;if(resources?.open){resources.open=false;resourceSummary?.focus();event.preventDefault();}else if(open)setOpen(false);});
+  document.addEventListener('keydown',event=>{if(document.querySelector('dialog[open]'))return;if(event.key==='Tab'&&open&&media.matches){const focusables=[...nav.querySelectorAll('button,a[href],summary')].filter(el=>!el.disabled&&el.getClientRects().length);const first=focusables[0],last=focusables.at(-1);if(first&&last&&((event.shiftKey&&document.activeElement===first)||(!event.shiftKey&&document.activeElement===last)||!nav.contains(document.activeElement))){event.preventDefault();(event.shiftKey?last:first).focus();}return;}if(event.key!=='Escape')return;if(resources?.open){resources.open=false;resourceSummary?.focus();event.preventDefault();}else if(open)setOpen(false);});
   const onMediaChange=()=>{open=false;if(resources)resources.open=false;render();};
   if(media.addEventListener)media.addEventListener('change',onMediaChange);
   else if(media.addListener)media.addListener(onMediaChange);
