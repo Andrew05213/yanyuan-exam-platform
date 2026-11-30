@@ -54,7 +54,7 @@ const app=createServer(async(req,res)=>{
   const file=path.resolve('dist/client','.'+(url.pathname==='/literature'?'/literature-app/index.html':url.pathname));
   if(!file.startsWith(path.resolve('dist/client')+path.sep))throw Error();
   const bytes=readFileSync(file);
-  res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.json':'application/json','.html':'text/html'})[path.extname(file)]??'application/octet-stream');
+  res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.json':'application/json','.html':'text/html','.svg':'image/svg+xml'})[path.extname(file)]??'application/octet-stream');
   res.end(bytes);
  }catch{res.writeHead(404);res.end();}
 });
@@ -94,7 +94,18 @@ try{
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+2"),true,'home page width '+width);
   const metrics=await js("(()=>{const n=performance.getEntriesByType('navigation')[0];return {readyMs:Math.round(performance.now()),domContentLoadedMs:n?.domContentLoadedEventEnd||null,fcpMs:performance.getEntriesByName('first-contentful-paint')[0]?.startTime??null,lcpSoFarMs:window.__qaVitals?.lcp??null,layoutShiftSum:window.__qaVitals?.cls??null};})()");
   assert.ok(Number.isFinite(metrics.readyMs)&&metrics.readyMs>=0);for(const v of Object.values(metrics))assert.ok(v===null||Number.isFinite(v)&&v>=0);console.log('LAB_METRICS '+JSON.stringify({width,...metrics}));
-  assert.equal(await js("document.querySelector('.shell-home-actions a').getAttribute('href')"),'#saved');
+  assert.equal(await js("document.querySelector('#today-continue').getAttribute('href')"),'#saved');
+  assert.equal(await js("document.querySelectorAll('[data-global-search-open]').length"),1);
+  if(width===390||width===1440){
+   await js("document.querySelector('[data-global-search-open]').click()");
+   await until("document.querySelector('#global-search-dialog')?.open && document.activeElement.name==='q'");
+   await js("document.activeElement.value='语法';document.activeElement.dispatchEvent(new Event('input',{bubbles:true}))");
+   await until("!!document.querySelector('.gs-quick-hit')");
+   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+   await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+   await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+   await until("!document.querySelector('#global-search-dialog').open && document.activeElement.matches('[data-global-search-open]')");
+  }
   if(width<=900){
    assert.equal(await js("document.querySelector('[data-dock=today]').getAttribute('aria-current')"),'page');
    await js("document.querySelector('#dock-menu').click()");
@@ -105,6 +116,7 @@ try{
    await until("!!document.querySelector('#tier-form')");
    assert.equal(await js("document.querySelector('[data-dock=practice]').getAttribute('aria-current')"),'page');
   }else{
+   assert.equal(await js("document.querySelector('.sidebar').scrollWidth<=document.querySelector('.sidebar').clientWidth+1"),true);
    await js("if(!document.body.classList.contains('shell-nav-collapsed'))document.querySelector('#desktop-nav-toggle').click()");
    assert.equal(await js("document.querySelector('#primary-nav').inert"),true);
    await js("document.querySelector('#desktop-nav-toggle').click()");
@@ -381,6 +393,7 @@ try{
   assert.equal(await js("document.querySelector('.flow-mixed-paper').dataset.examView"),width===390?'single':'split');
   await js("document.querySelector('.exam-active-question input[type=radio]').click()");
   const firstAnswer=await js("Hub.answers[Hub.packet.blocks[0].questions[0].id]");
+  assert.deepEqual(await js("(() => { const p=document.querySelector('#exam-answered');return [p.value,p.max] })()"),[1,2]);
   await js("document.querySelector('[data-exam-action=next]').click()");
   assert.equal(await js("document.querySelectorAll('.exam-active-question:not(.exam-filter-hidden)').length"),1);
   await js("document.querySelector('[data-exam-mode=all]').click()");
@@ -521,6 +534,16 @@ try{
   await until("!document.querySelector('.reading-workbench [role=alert]') && !document.querySelector('.reader-preview')");
   await js(readerButton('保存研习记录与位置'));
   await until("document.querySelector('.reading-workbench')?.innerText.includes('无未保存修改')");
+  assert.match(await js("document.querySelector('.reader-pagination span').textContent"),/1 \/ 1/);
+  assert.equal(await js("Array.from(document.querySelectorAll('.reader-pagination button')).every(button=>button.disabled)"),true);
+  await js(readerButton('新增对照段落'));
+  await until("document.querySelector('.reader-pagination span')?.textContent.includes('2 / 2')");
+  await js(readerButton('上一段'));
+  await until("document.querySelector('.reader-pagination span')?.textContent.includes('1 / 2') && document.querySelector('.reader-text')?.textContent==='Synthetic original'");
+  await js(readerButton('下一段'));
+  await until("document.querySelector('.reader-pagination span')?.textContent.includes('2 / 2')");
+  await js("(()=>{const confirm=window.confirm;try{window.confirm=()=>true;"+readerButton('重新读取云端')+";}finally{window.confirm=confirm;}})()");
+  await until("document.querySelector('.reader-pagination span')?.textContent.includes('1 / 1')");
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
   console.log('PASS: real literature SPA aligned reading, cloud position, stale annotation and no-charge AI preview at width '+width);
   await until("window.__hezhiSearchReady===true");
@@ -539,6 +562,11 @@ try{
   await js("document.querySelector('#global-search-dialog').close()");
   await until("!document.querySelector('#gs-results').textContent");
   console.log('PASS: global search from real literature and learning workspace at width '+width);
+  await until("document.querySelector('#today-continue')?.getAttribute('href').startsWith('#packet/')");
+  const latestPacketLink=await js("document.querySelector('#today-continue').getAttribute('href')");
+  await js("document.querySelector('#today-continue').click()");
+  await until("!!document.querySelector('.exam-mode-tools') && !Hub.busy");
+  assert.equal(await js("location.hash"),latestPacketLink);
 
 
 
