@@ -208,7 +208,7 @@ latestDraft(latestPacket){
    try{data=JSON.parse(localStorage.getItem(key)||'null');}catch{continue;}
    if(!data?.answers||Array.isArray(data.answers)||typeof data.answers!=='object')continue;
    const answered=Object.values(data.answers).filter(a=>typeof a==='string'&&a.trim()).length;
-   if(!answered||(!data.updatedAt&&id!==latestPacket?.id))continue;
+   if(!answered||(data.cloudSaved!==true&&id!==latestPacket?.id))continue;
    if(!latest||Number(data.updatedAt||0)>latest.updatedAt){
     latest={id,answered,count:data.count,title:data.title||latestPacket?.title,updatedAt:Number(data.updatedAt||0)};
    }
@@ -216,7 +216,7 @@ latestDraft(latestPacket){
  }catch{}
  return latest;
 },
-saveDraft(){if(!PublicApp.session.authenticated||!Hub.packet?.id)return;try{const w=Hub.writtenTimer,elapsed=w?.id===Hub.packet.id?(w.elapsed||0)+(w.running?Math.max(0,(Date.now()-w.lastStart)/1000):0):0;localStorage.setItem(this.draftKey(Hub.packet.id),JSON.stringify({answers:Hub.answers,manualScores:this.manualScores,title:Hub.packet.title,count:Hub.packet.count,updatedAt:Date.now(),position:typeof ExamWorkspace!=='undefined'&&ExamWorkspace.active()?ExamWorkspace.items(Hub.packet)[ExamWorkspace.index]?.id:undefined,elapsedSeconds:Math.min(Hub.packet.minutes*60,Math.max(0,elapsed))}));if(typeof ExamWorkspace!=='undefined')ExamWorkspace.draftSaved(true);}catch{if(typeof ExamWorkspace!=='undefined')ExamWorkspace.draftSaved(false);toast('本机草稿保存失败，请及时提交或另行备份。');}},
+saveDraft(){if(!PublicApp.session.authenticated||!Hub.packet?.id)return;try{const w=Hub.writtenTimer,elapsed=w?.id===Hub.packet.id?(w.elapsed||0)+(w.running?Math.max(0,(Date.now()-w.lastStart)/1000):0):0;localStorage.setItem(this.draftKey(Hub.packet.id),JSON.stringify({answers:Hub.answers,manualScores:this.manualScores,title:Hub.packet.title,count:Hub.packet.count,cloudSaved:!!Hub.packetMeta?.revision,updatedAt:Date.now(),position:typeof ExamWorkspace!=='undefined'&&ExamWorkspace.active()?ExamWorkspace.items(Hub.packet)[ExamWorkspace.index]?.id:undefined,elapsedSeconds:Math.min(Hub.packet.minutes*60,Math.max(0,elapsed))}));if(typeof ExamWorkspace!=='undefined')ExamWorkspace.draftSaved(true);}catch{if(typeof ExamWorkspace!=='undefined')ExamWorkspace.draftSaved(false);toast('本机草稿保存失败，请及时提交或另行备份。');}},
 restoreDraft(packet){if(!PublicApp.session.authenticated||Hub.writtenMeta)return;try{const data=JSON.parse(localStorage.getItem(this.draftKey(packet.id))||'null');if(!data||typeof data.answers!=='object'||Array.isArray(data.answers))return;const valid=new Set(packet.blocks.flatMap(b=>b.questions.map(q=>String(q.id))));Hub.answers=Object.fromEntries(Object.entries(data.answers).filter(([k,v])=>valid.has(k)&&typeof v==='string').map(([k,v])=>[k,v.slice(0,40000)]));this.manualScores=Object.fromEntries(Object.entries(data.manualScores||{}).filter(([k,v])=>{const q=packet.blocks.flatMap(b=>b.questions).find(q=>String(q.id)===k);return q&&['writing','translation'].includes(q.kind)&&v!==''&&Number.isFinite(Number(v))&&Number(v)>=0&&Number(v)<=q.points;}));if(Number.isFinite(data.elapsedSeconds)&&data.elapsedSeconds>=0){const elapsed=Math.min(packet.minutes*60,data.elapsedSeconds);Hub.writtenTimer={id:packet.id,remaining:packet.minutes*60-elapsed,elapsed,running:false};}toast('已恢复本设备未提交的作答草稿。');}catch{}},
 clearDraft(id){try{localStorage.removeItem(this.draftKey(id));}catch{}if(typeof OfflineWorkspace!=='undefined')OfflineWorkspace.remove(id);},
 async loadArchive(reset=false){
