@@ -5,3 +5,14 @@ const q={id:1,sourceId:'q1',stem:'test',answer:'A',tag:'语法',kind:'mc'},packe
 const rows=[{id:'e1',kind:'error-set',updatedAt:'2026-01-01',payload:{packet,entries:[{question:q,qid:1,selected:'B',correct:'A'}]}},{id:'w1',kind:'written-attempt',updatedAt:'2026-01-02',payload:{packet,answers:{1:'B'}}},{id:'r1',kind:'review-attempt',updatedAt:'2026-01-03',payload:{parentId:'e1',answers:{1:'B'}}},{id:'r2',kind:'review-attempt',updatedAt:'2026-01-04',payload:{parentId:'e1',answers:{1:'A'}}}];
 const r=buildLearningReport(rows);assert.equal(r.uniqueWrong,1);assert.equal(r.repeatWrong,1);assert.equal(r.objectiveObservations,1);assert.equal(r.uniqueAnswered,1);assert.equal(r.reviewAnswered,1);assert.equal(r.reviewCorrect,1);assert.equal(r.tags[0].uniqueWrong,1);assert.equal(buildLearningReport([]).uniqueWrong,0);
 console.log('PASS: report deduplicates questions, excludes unanswered items, separates manual errors, uses latest review and handles empty history.');
+
+const math={subject:'数学',blocks:[{text:'',questions:[{id:1,sourceId:'m1',stem:'多选',kind:'multiple',answer:'AC',tag:'集合',points:20},{id:2,sourceId:'m2',stem:'填空',kind:'fill',accepted:['2'],tag:'函数',points:20},{id:3,sourceId:'m3',stem:'证明',kind:'writing',tag:'证明',points:30},{id:4,sourceId:'m4',stem:'证明2',kind:'writing',tag:'证明',points:30}]}]};
+const ai={answer:'解答',questionIdentity:JSON.stringify({question:math.blocks[0].questions[3],material:''}),assessment:{score:80}};
+const records=[{id:'a',kind:'written-attempt',createdAt:'2026-11-01T08:00:00Z',updatedAt:'2026-11-20T00:00:00Z',payload:{packet:math,answers:{1:'CA',2:'3',3:'解答',4:'解答'},manualScores:{3:12},aiGrades:{4:ai}}},{id:'b',kind:'written-attempt',createdAt:'2026-11-02T00:00:00Z',updatedAt:'2026-11-02T00:00:00Z',payload:{packet:math,answers:{1:'A',2:'2'}}}];
+const m=buildLearningReport(records.reverse());
+assert.deepEqual(m.objective.first,{answered:2,correct:1});assert.deepEqual(m.objective.repeat,{answered:2,correct:1});assert.equal(m.objective.unanswered,2);
+assert.equal(m.objective.byKind.multiple.correct,1);assert.equal(m.objective.byKind.fill.correct,1);assert.equal(m.subjective.manual.score,12);assert.equal(m.subjective.ai.score,24);
+assert.equal(m.tags.find(t=>t.tag==='函数').sources[0].id,'a');assert.equal(m.tags.find(t=>t.tag==='函数').first.correct,0);assert.equal(m.tags.find(t=>t.tag==='函数').repeat.correct,1);
+assert.equal(buildLearningReport([records[0],records[0]]).objective.answered,2);
+assert.equal(buildLearningReport([{...records[1],payload:{...records[1].payload,aiGrades:{4:{...ai,answer:'stale'}}}}]).subjective.ai.count,0);
+console.log('PASS: multi-select, math fill, chronological first/repeat, separate manual and verified AI scores, real source links and deduped records.');
