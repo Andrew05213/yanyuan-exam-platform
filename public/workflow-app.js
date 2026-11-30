@@ -23,6 +23,8 @@ const StudyFlow={
  },
  hasUnsavedWritten(){return !!(document.querySelector('.flow-mixed-paper')&&Hub.packet?.schema===2&&Hub.packet.kind==='written'&&Object.values(Hub.answers||{}).some(a=>String(a).trim())&&(!Hub.writtenMeta||this.writtenDirty||this.mixedSaveError));},
  route(hash){
+  const review=hash.match(/^attempt\/([A-Za-z0-9_-]{1,100})\/q\/(\d+)$/);
+  if(review){Hub.page('saved','练习复盘');Hub.loadAttempt(review[1]);return true;}
   if(hash.startsWith('mistake/')){Hub.page('mistakes','错题分析与复习');MistakeUI.load(hash.slice(8));return true;}
   if(hash.startsWith('essay/')){Hub.page('writing','作文与翻译');WritingUI.load(hash.slice(6));return true;}
   if(hash.startsWith('preset/')){Hub.page('studio','个人预设');this.loadPreset(hash.slice(7),true);return true;}
@@ -99,25 +101,49 @@ const StudyFlow={
   dialog.setAttribute('aria-label','重做第 '+q.id+' 题');
   const choices=Array.isArray(q.options)?q.options.map((option,i)=>
    `<label class="option"><input name="choice" type="${q.kind==='mc'?'radio':'checkbox'}" value="${'ABCD'[i]}">${'ABCD'[i]}　${Hub.safeRich(q.optionsHtml?.[i]||this.e(option))}</label>`).join(''):'';
+  const nextQuestion=[...(this.mixedResult?.details||[])].find(item=>Number(item.id)>Number(q.id)&&['待订正','未答'].includes(item.status));
+  dialog.className='exam-retry-dialog';
   dialog.innerHTML=`<form><h2>重做第 ${this.e(q.id)} 题</h2>${block.text?'<details><summary>查看材料</summary>'+Hub.paragraphs(block.text)+'</details>':''}
    <div class="question-stem">${Hub.safeRich(q.stemHtml||this.e(q.stem))}</div>
    ${q.paragraphs?Object.entries(q.paragraphs).map(([key,text])=>'<p>'+this.e(key)+'　'+this.e(text)+'</p>').join(''):''}
    ${choices||'<label>答案<input name="answer" required autocomplete="off"></label>'}
    <p role="status"></p><button class="btn primary">核对本次作答</button>
-   <button type="button" class="btn secondary" data-return>返回原题</button></form>`;
+   <button type="button" class="btn secondary" data-return>返回原题</button>
+   ${nextQuestion?'<button type="button" class="btn secondary" data-next-review hidden>下一道待订正题</button>':''}</form>`;
   button.after(dialog);
   const form=dialog.querySelector('form'),status=form.querySelector('[role=status]');
-  form.oninput=()=>{status.textContent='';};
+  const next=dialog.querySelector('[data-next-review]');
+  form.oninput=()=>{status.textContent='';if(next)next.hidden=true;};
   form.onsubmit=event=>{
    event.preventDefault();
    const data=new FormData(form),answer=choices?data.getAll('choice').join(''):String(data.get('answer')||'').trim();
    if(!answer){status.textContent='请先作答。';return;}
    const score=WorkflowEngine.grade({subject:packet.subject,blocks:[{questions:[q]}],count:1},{[q.id]:answer});
+   if(next)next.hidden=false;
+   if(Hub.writtenMeta?.id)this.rememberCorrection(Hub.writtenMeta.id,packet.title,q.id,score.correct>0);
    status.textContent=score.correct?'本次作答正确。':'本次作答有误，可再试一次或返回原题查看解析。';
   };
   dialog.querySelector('[data-return]').onclick=()=>dialog.close();
+  if(next)next.onclick=()=>{
+   dialog.onclose=null;
+   dialog.close();
+   dialog.remove();
+   ExamWorkspace.openCorrection(nextQuestion.id);
+  };
   dialog.onclose=()=>{dialog.remove();button.focus();};
   dialog.showModal();
+ },
+ corrections(){
+  const user=PublicApp.session?.userId;
+  if(!user||!PublicApp.session.authenticated)return [];
+  try{
+   const rows=JSON.parse(localStorage.getItem(this.draftKey('corrections:recent'))||'[]');
+   return Array.isArray(rows)?rows.filter(r=>r&&/^[A-Za-z0-9_-]{1,100}$/.test(r.attempt)&&Number.isSafeInteger(r.question)&&typeof r.title==='string').slice(0,20):[];
+  }catch{return [];}
+ },
+ rememberCorrection(attempt,title,question,correct){
+  const rows=this.corrections().filter(row=>row.attempt!==attempt||row.question!==Number(question));
+  try{localStorage.setItem(this.draftKey('corrections:recent'),JSON.stringify([{attempt,title,question:Number(question),correct},...rows].slice(0,20)));}catch{}
  },
  async submitMixed(){
   if(Hub.busy)return;if(!Object.values(Hub.answers).some(a=>String(a).trim())){toast('请先填写至少一题。');return;}
@@ -170,7 +196,27 @@ const StudyFlow={
  },
 
 draftKey(id){return 'yanyuan-draft-v1:'+encodeURIComponent(PublicApp.session.userId||'')+':'+id;},
-saveDraft(){if(!PublicApp.session.authenticated||!Hub.packet?.id)return;try{const w=Hub.writtenTimer,elapsed=w?.id===Hub.packet.id?(w.elapsed||0)+(w.running?Math.max(0,(Date.now()-w.lastStart)/1000):0):0;localStorage.setItem(this.draftKey(Hub.packet.id),JSON.stringify({answers:Hub.answers,manualScores:this.manualScores,elapsedSeconds:Math.min(Hub.packet.minutes*60,Math.max(0,elapsed))}));if(typeof ExamWorkspace!=='undefined')ExamWorkspace.draftSaved(true);}catch{if(typeof ExamWorkspace!=='undefined')ExamWorkspace.draftSaved(false);toast('本机草稿保存失败，请及时提交或另行备份。');}},
+latestDraft(latestPacket){
+ if(!PublicApp.session.authenticated||!PublicApp.session.userId)return null;
+ const prefix=this.draftKey('');
+ let latest=null;
+ try{
+  for(let i=0;i<localStorage.length;i++){
+   const key=localStorage.key(i),id=key?.startsWith(prefix)?key.slice(prefix.length):'';
+   if(!/^[A-Za-z0-9_-]{1,100}$/.test(id))continue;
+   let data;
+   try{data=JSON.parse(localStorage.getItem(key)||'null');}catch{continue;}
+   if(!data?.answers||Array.isArray(data.answers)||typeof data.answers!=='object')continue;
+   const answered=Object.values(data.answers).filter(a=>typeof a==='string'&&a.trim()).length;
+   if(!answered||(!data.updatedAt&&id!==latestPacket?.id))continue;
+   if(!latest||Number(data.updatedAt||0)>latest.updatedAt){
+    latest={id,answered,count:data.count,title:data.title||latestPacket?.title,updatedAt:Number(data.updatedAt||0)};
+   }
+  }
+ }catch{}
+ return latest;
+},
+saveDraft(){if(!PublicApp.session.authenticated||!Hub.packet?.id)return;try{const w=Hub.writtenTimer,elapsed=w?.id===Hub.packet.id?(w.elapsed||0)+(w.running?Math.max(0,(Date.now()-w.lastStart)/1000):0):0;localStorage.setItem(this.draftKey(Hub.packet.id),JSON.stringify({answers:Hub.answers,manualScores:this.manualScores,title:Hub.packet.title,count:Hub.packet.count,updatedAt:Date.now(),position:typeof ExamWorkspace!=='undefined'&&ExamWorkspace.active()?ExamWorkspace.items(Hub.packet)[ExamWorkspace.index]?.id:undefined,elapsedSeconds:Math.min(Hub.packet.minutes*60,Math.max(0,elapsed))}));if(typeof ExamWorkspace!=='undefined')ExamWorkspace.draftSaved(true);}catch{if(typeof ExamWorkspace!=='undefined')ExamWorkspace.draftSaved(false);toast('本机草稿保存失败，请及时提交或另行备份。');}},
 restoreDraft(packet){if(!PublicApp.session.authenticated||Hub.writtenMeta)return;try{const data=JSON.parse(localStorage.getItem(this.draftKey(packet.id))||'null');if(!data||typeof data.answers!=='object'||Array.isArray(data.answers))return;const valid=new Set(packet.blocks.flatMap(b=>b.questions.map(q=>String(q.id))));Hub.answers=Object.fromEntries(Object.entries(data.answers).filter(([k,v])=>valid.has(k)&&typeof v==='string').map(([k,v])=>[k,v.slice(0,40000)]));this.manualScores=Object.fromEntries(Object.entries(data.manualScores||{}).filter(([k,v])=>{const q=packet.blocks.flatMap(b=>b.questions).find(q=>String(q.id)===k);return q&&['writing','translation'].includes(q.kind)&&v!==''&&Number.isFinite(Number(v))&&Number(v)>=0&&Number(v)<=q.points;}));if(Number.isFinite(data.elapsedSeconds)&&data.elapsedSeconds>=0){const elapsed=Math.min(packet.minutes*60,data.elapsedSeconds);Hub.writtenTimer={id:packet.id,remaining:packet.minutes*60-elapsed,elapsed,running:false};}toast('已恢复本设备未提交的作答草稿。');}catch{}},
 clearDraft(id){try{localStorage.removeItem(this.draftKey(id));}catch{}if(typeof OfflineWorkspace!=='undefined')OfflineWorkspace.remove(id);},
 async loadArchive(reset=false){
