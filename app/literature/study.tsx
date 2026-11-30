@@ -33,6 +33,7 @@ function noteWork(note:Entry,entries:Entry[],materials:Material[]){
  return work&&(note.id===work.id||workReadingNote(entries,work)?.id===note.id)?work:null;
 }
 export default function Study({notebook=false}:{notebook?:boolean}){
+ useEffect(()=>{if(!document.querySelector("script[data-global-search]")){const script=document.createElement("script");script.src="/global-search.js?v=7543930193d5";script.dataset.globalSearch="";document.head.append(script);}if(!document.querySelector("link[data-global-search]")){const link=document.createElement("link");link.rel="stylesheet";link.href="/global-search.css?v=f3d5c38c0668";link.dataset.globalSearch="";document.head.append(link);}},[]);
  const readingDirty=useRef(false),readingTab=useRef("library");const [readerWork,setReaderWork]=useState("");
  const [category,setCategory]=useState("全部"),[language,setLanguage]=useState(""),[genre,setGenre]=useState("");
  function selectLanguage(id:string){setLanguage(id);setEra("全部");}
@@ -213,6 +214,7 @@ export default function Study({notebook=false}:{notebook?:boolean}){
    <a href="/literature" aria-current={notebook?undefined:"page"}>全球文学研习</a>
    <a href="/reading-notes" aria-current={notebook?"page":undefined}>研究与读书笔记</a>
    <a href="/#oral">口试训练</a>
+   <button type="button" data-global-search-open>全站搜索</button>
   </nav>
  </header>
  <main className="shell">

@@ -1,0 +1,33 @@
+// Isolated compiled-worker integration, no production DB or users.
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {readFileSync,readdirSync} from 'node:fs';
+import path from 'node:path';
+const require=createRequire(import.meta.url);
+const {Miniflare}=require(createRequire(require.resolve('wrangler')).resolve('miniflare'));
+const root=path.resolve('dist/server');
+const paths=readdirSync(root,{recursive:true}).filter(f=>/\.m?js$/.test(f)&&f!=='index.js');
+const mf=new Miniflare({modules:['index.js',...paths].map(f=>({type:'ESModule',path:path.join(root,f)})),modulesRoot:root,compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],d1Databases:['DB'],r2Buckets:['BUCKET']});
+
+const url='https://study.test/api/global-search';
+const call=(user,params)=>mf.dispatchFetch(url+'?'+new URLSearchParams(params),{headers:user?{'oai-authenticated-user-id':user,'oai-authenticated-user-email':user+'@qa.invalid'}:{}});
+async function data(user,params){const r=await call(user,params);assert.equal(r.status,200,await r.clone().text());assert.match(r.headers.get('cache-control'),/no-store/);return r.json();}
+try{
+ const db=await mf.getD1Database('DB');for(const f of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())for(const sql of readFileSync('drizzle/'+f,'utf8').split('--> statement-breakpoint').map(s=>s.trim()).filter(Boolean))await db.prepare(sql).run();
+ const now=new Date().toISOString();
+ for(let i=0;i<18;i++)await db.prepare("INSERT INTO entries(user_id,id,title,content,status,updated_at) VALUES(?,?,?,?,?,?)").bind('A','n'+i,'SearchFixture '+i,'literal 100%','在读',now).run();
+ await db.prepare("INSERT INTO entries(user_id,id,title,content,status,updated_at) VALUES(?,?,?,?,?,?)").bind('B','foreign','SearchFixture foreign','PRIVATE_B','在读',now).run();
+ await db.prepare("UPDATE entries SET folder='trash' WHERE user_id='A' AND id='n0'").run();
+ assert.equal((await call(null,{q:'SearchFixture'})).status,401);assert.equal((await call('A',{q:'',category:'notes'})).status,400);
+ const first=(await data('A',{q:'SearchFixture',category:'notes'})).groups[0];assert.equal(first.items.length,15);assert.equal(first.next,15);
+ const second=(await data('A',{q:'SearchFixture',category:'notes',offset:'15'})).groups[0];assert.equal(second.items.length,2);assert.equal(second.next,null);assert.equal(new Set([...first.items,...second.items].map(x=>x.id)).size,17);assert.ok(!JSON.stringify(first).includes('foreign'));
+ assert.equal((await data('A',{q:'PRIVATE_B',category:'notes'})).groups[0].items.length,0);
+ assert.equal((await data('A',{q:'%',category:'notes'})).groups[0].items.length,15);
+ const lit=(await data('A',{q:'Hamlet',category:'literature',language:'en'})).groups[0];assert.ok(lit.items.some(x=>x.id==='world_en-hamlet'));
+ assert.equal((await data('A',{q:'Hamlet',category:'literature',language:'ja'})).groups[0].items.length,0);
+ const row={id:'ai-fixture-a',title:'BankFixture',subject:'英语',section:'reading',difficulty:'进阶',questions:[{stem:'A unique stem',tag:'Topic',answer:'PRIVATE_ANSWER',analysis:'PRIVATE_ANALYSIS'}]};
+ await db.prepare("INSERT INTO question_bank(id,owner_id,subject,section,difficulty,source,review_status,payload,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)").bind(row.id,'A',row.subject,row.section,row.difficulty,'ai','pending',JSON.stringify(row),1,now,now).run();
+ const bank=(await data('A',{q:'unique stem',category:'bank'})).groups[0];assert.equal(bank.items.length,1);assert.ok(!JSON.stringify(bank).includes('PRIVATE_ANSWER'));assert.ok(!JSON.stringify(bank).includes('PRIVATE_ANALYSIS'));assert.equal((await data('B',{q:'unique stem',category:'bank'})).groups[0].items.length,0);
+ assert.equal((await data('A',{q:'PRIVATE_ANSWER',category:'bank'})).groups[0].items.length,0);
+ const all=await data('A',{q:'SearchFixture'});assert.equal(all.groups.length,9);console.log('PASS: global search authentication, literal keyword, pagination, private note and question isolation, trash exclusion, metadata filters and no answer exposure.');
+}finally{await mf.dispose();}

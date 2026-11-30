@@ -13,7 +13,7 @@ const ResearchProjects={
   if(!PublicApp.session.authenticated){PublicApp.gate('登录后打开研究项目');return;}
   const screen=document.querySelector('#screen');
   screen.innerHTML='<section class="page-heading"><h1>研究项目</h1></section><section class="project-workspace"></section>';
-  this.open(screen.querySelector('.project-workspace'));
+  const url=new URL(location.href),id=url.searchParams.get('openProject');if(id){url.searchParams.delete('openProject');history.replaceState(null,'',url.pathname+url.search+url.hash);}this.open(screen.querySelector('.project-workspace'),id&&/^[a-f0-9-]{36}$/i.test(id)?id:'');
  },
  async open(root,id='',offset=0,search=''){
   root.innerHTML='<p role="status">正在读取项目…</p>';
