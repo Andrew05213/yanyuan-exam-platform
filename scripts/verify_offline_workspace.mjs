@@ -8,4 +8,9 @@ const response=await run('https://study.test/index.html');assert.equal(response.
 const map=new Map(),store={get length(){return map.size;},key:i=>[...map.keys()][i],getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
 const queue=vm.runInNewContext(readFileSync('public/offline-workspace.js','utf8')+'\nOfflineWorkspace',{localStorage:store,sessionStorage:store});
 queue.reconcile('A');const op={packet:'p',expectedOwner:'A',revision:0,requestId:'id',draft:{answers:{1:'A'}}};assert.equal(queue.write('p',op),true);assert.equal(queue.read('p').requestId,'id');queue.remove('p','different');assert.ok(queue.read('p'));queue.reconcile('B');assert.equal(queue.read('p'),null);assert.equal(map.has('hezhi-sync-v1:A:p'),false);assert.equal(queue.write('p',op),false);queue.reconcile(null);assert.equal(queue.owner,null);
+// An old tab cannot read or enqueue a snapshot after the active owner changes.
+queue.reconcile('A');assert.equal(queue.write('p',op),true);
+store.setItem(queue.marker,'B');assert.equal(queue.read('p'),null);assert.equal(queue.write('p',op),false);queue.remove('p');assert.ok(store.getItem('hezhi-sync-v1:A:p'));
+queue.reconcile('B');assert.equal(store.getItem('hezhi-sync-v1:A:p'),null);
+const special='owner@example.invalid';queue.reconcile(special);const encoded=encodeURIComponent(special);for(const key of ['yanyuan-draft-v1:'+encoded+':p','yanyuan-oral-draft-v1:'+encoded+':o','hezhi-worktabs-v1:'+encoded,'hezhi-ai-recovery-v1:'+encoded,'hezhi:note:'+encoded+':n'])store.setItem(key,'private fixture');store.setItem('hezhi-shell-nav-v1','collapsed');queue.reconcile(null);assert.equal([...map.keys()].filter(k=>k.includes(encoded)).length,0);assert.equal(store.getItem('hezhi-shell-nav-v1'),'collapsed');
 console.log('PASS: navigation-only offline fallback, no private cache interception, opt-in queue owner reconciliation.');

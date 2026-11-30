@@ -2,7 +2,7 @@
 // Explicit opt-in queue: only an exact user-clicked snapshot. No background AI or private HTTP caching.
 const OfflineWorkspace={
  owner:null,started:false,prefix:'hezhi-sync-v1:',marker:'hezhi-sync-owner-v1',
- key(id){return this.owner?this.prefix+encodeURIComponent(this.owner)+':'+id:null;},
+ key(id){if(!this.owner)return null;try{if(localStorage.getItem(this.marker)!==this.owner)return null;}catch{return null;}return this.prefix+encodeURIComponent(this.owner)+':'+id;},
  reconcile(owner){this.owner=owner||null;try{const previous=localStorage.getItem(this.marker),prefix=this.owner?this.prefix+encodeURIComponent(this.owner)+':':null;
  for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith(this.prefix)&&(!prefix||!k.startsWith(prefix)))localStorage.removeItem(k);}
  if(previous&&previous!==this.owner){for(const store of [localStorage,sessionStorage])for(let i=store.length-1;i>=0;i--){const k=store.key(i);if(k&&(k.startsWith('yanyuan-draft-v1:'+encodeURIComponent(previous)+':')||k.startsWith('yanyuan-oral-draft-v1:'+encodeURIComponent(previous)+':')||k==='hezhi-worktabs-v1:'+encodeURIComponent(previous)||k==='hezhi-ai-recovery-v1:'+encodeURIComponent(previous)||k.startsWith('hezhi:note:'+encodeURIComponent(previous)+':')))store.removeItem(k);}}

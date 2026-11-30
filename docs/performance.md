@@ -11,3 +11,5 @@ HTML、账户、私人档案、录音、原稿图片和所有 API 响应不进�
 反向代理应对现有 HTTPS 站点开启 HTTP/2，减少多份脚本及题库反复建立连接；无需新增公网端口或改变证书、上游地址。Nginx Proxy Manager 应保存站点的 HTTP/2 选项，而不只是临时修改生成文件。
 
 验证：`node scripts/verify_public_assets.mjs` 检查压缩、缓存失效、路径边界和 API 排除；`node scripts/verify_startup.mjs` 检查并行加载及超时处理。现有页面与登录测试继续适用。
+
+最终验收：首页直接引用的脚本和样式统一使用内容摘要。七种屏幕宽度记录本机 Chromium 页面就绪、FCP、截至就绪的 LCP 观察值及非输入布局偏移总和；LAB_METRICS 中未知项保留 null。这不是生产 p75 Core Web Vitals，不测 INP，不把布局偏移总和冒充规范 CLS。部署端独立采集真实用户数据。
