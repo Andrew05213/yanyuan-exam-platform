@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     const row = revision === 0
       ? await db.prepare("INSERT INTO exam_drafts(user_id,packet_id,revision,payload) VALUES(?,?,1,?) ON CONFLICT(user_id,packet_id) DO NOTHING RETURNING revision").bind(owner, packet, payload).first()
       : await db.prepare("UPDATE exam_drafts SET payload=?, revision=revision+1 WHERE user_id=? AND packet_id=? AND revision=? RETURNING revision").bind(payload, owner, packet, revision).first();
-    if(!row&&requestId){const current=await db.prepare('SELECT revision,payload FROM exam_drafts WHERE user_id=? AND packet_id=?').bind(owner,packet).first<{revision:number;payload:string}>();if(current?.revision===revision+1&&current.payload===payload)return reply({revision:current.revision,replayed:true});}
+    if(!row&&requestId){const current=await db.prepare('SELECT revision,payload FROM exam_drafts WHERE user_id=? AND packet_id=?').bind(owner,packet).first<{revision:number;payload:string}>();if(current&&current.revision===revision+1&&current.payload===payload)return reply({revision:current.revision,replayed:true});}
     if (!row) throw new AccessError("另一台设备已更新草稿。请先读取云端草稿，或导出当前作答。", 409);
     return reply(row);
   } catch (error) { return fail(error); }
