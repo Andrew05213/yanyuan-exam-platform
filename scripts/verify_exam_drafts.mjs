@@ -28,5 +28,14 @@ try {
   assert.deepEqual(saves.map(r=>r.status).sort(), [200,409]);
   assert.equal((await request('learner', {revision:0, draft})).status, 409);
   assert.equal((await request('learner', {revision:2, draft:{...draft,answers:[]}})).status, 400);
-  console.log('PASS: signed-in draft round trip, owner isolation and concurrent version checks.');
+  const op={revision:2,draft:{...draft,index:0},expectedOwner:'learner',requestId:crypto.randomUUID()};
+  assert.equal((await request('other',op)).status,409);
+  const wrongRead=await mf.dispatchFetch(url,{headers:{'oai-authenticated-user-id':'other','X-Exam-Draft-Owner':'learner'}});assert.equal(wrongRead.status,409);
+  assert.equal((await request('learner',op)).status,200);
+  const replay=await request('learner',op);assert.equal(replay.status,200);assert.deepEqual(await replay.json(),{revision:3,replayed:true});
+  assert.equal((await request('learner',{...op,draft:{...draft,index:2}})).status,409);
+  assert.deepEqual(await (await request('learner')).json(),{revision:3,draft:op.draft});
+  assert.equal((await request('learner',{revision:3,draft})).status,200);
+  assert.equal((await request('learner',op)).status,409);
+  console.log('PASS: signed-in draft round trip, owner isolation, CAS, exact replay and stale operation rejection.');
 } finally { await mf.dispose(); }

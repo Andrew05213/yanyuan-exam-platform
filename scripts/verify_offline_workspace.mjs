@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';import vm from 'node:vm';import {readFileSync} from 'node:fs';
+const code=readFileSync('public/hezhi-sw.js','utf8'),handlers={};let requests=0;
+const context={self:{location:{origin:'https://study.test'},addEventListener:(name,fn)=>handlers[name]=fn},URL,Response,fetch:async()=>{requests++;throw Error('offline');}};
+vm.runInNewContext(code,context);
+const run=(url,method='GET',mode='navigate')=>{let result;handlers.fetch({request:{url,method,mode},respondWith:v=>result=v});return result;};
+assert.equal(run('https://study.test/api/session'),undefined);assert.equal(run('https://study.test/api/exam-draft','POST','cors'),undefined);assert.equal(run('https://study.test/signout-with-chatgpt'),undefined);assert.equal(run('https://other.test/index.html'),undefined);assert.equal(run('https://study.test/assets/mark.svg','GET','cors'),undefined);
+const response=await run('https://study.test/index.html');assert.equal(response.status,503);assert.match(response.headers.get('cache-control'),/no-store/);assert.match(await response.text(),/未缓存私人资料/);assert.equal(requests,1);
+const map=new Map(),store={get length(){return map.size;},key:i=>[...map.keys()][i],getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+const queue=vm.runInNewContext(readFileSync('public/offline-workspace.js','utf8')+'\nOfflineWorkspace',{localStorage:store,sessionStorage:store});
+queue.reconcile('A');const op={packet:'p',expectedOwner:'A',revision:0,requestId:'id',draft:{answers:{1:'A'}}};assert.equal(queue.write('p',op),true);assert.equal(queue.read('p').requestId,'id');queue.remove('p','different');assert.ok(queue.read('p'));queue.reconcile('B');assert.equal(queue.read('p'),null);assert.equal(map.has('hezhi-sync-v1:A:p'),false);assert.equal(queue.write('p',op),false);queue.reconcile(null);assert.equal(queue.owner,null);
+console.log('PASS: navigation-only offline fallback, no private cache interception, opt-in queue owner reconciliation.');

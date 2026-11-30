@@ -96,7 +96,10 @@ const ExamTouch = {
     }
     save.textContent = '保存跨设备草稿';
     load.textContent = '读取跨设备草稿';
-    panel.append(save, load, status);
+    const permission=document.createElement('label'), opt=document.createElement('input');opt.type='checkbox';opt.checked=!!OfflineWorkspace.read(packet.id);permission.append(opt,' 允许本次保存失败时在本机保留待同步快照（共享设备勿选）');
+    const retry=document.createElement('button'),discard=document.createElement('button'),backup=document.createElement('button');for(const b of [retry,discard,backup]){b.type='button';b.className='btn secondary';}
+    retry.textContent='重试待同步';discard.textContent='取消待同步';
+    backup.textContent='导出待同步快照';panel.append(save,load,permission,retry,discard,backup,status);
     tools.append(panel);
     const url = '/api/exam-draft?packet=' + encodeURIComponent(packet.id);
     const versionKey = StudyFlow.draftKey(packet.id) + ':cloud-revision';
@@ -106,25 +109,35 @@ const ExamTouch = {
       revision = value;
       try { localStorage.setItem(versionKey, String(value)); } catch {}
     };
-    const current = () => panel.isConnected && Hub.packet === packet && !Hub.review && !Hub.writtenMeta;
-    async function sync(writing) {
-      load.disabled = save.disabled = true;
+    const owner=PublicApp.session.userId;
+    const current = () => panel.isConnected && Hub.packet === packet && !Hub.review && !Hub.writtenMeta && OfflineWorkspace.owner===owner;
+    let busy=false,conflicted=!!OfflineWorkspace.read(packet.id)?.blocked;
+    const pending=()=>OfflineWorkspace.read(packet.id);
+    const display=()=>{retry.disabled=discard.disabled=backup.disabled=busy||!pending();save.disabled=busy||!!pending();load.disabled=busy;opt.disabled=busy;};
+    if(pending())status.textContent=conflicted?'存在版本冲突的待同步快照，请导出备份后读取云端或取消。':'存在待同步快照，核对后重试或取消。';display();
+    backup.onclick=()=>{const op=pending();if(!op)return;const href=URL.createObjectURL(new Blob([JSON.stringify({packetId:packet.id,revision:op.revision,draft:op.draft},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=href;a.download='exam-draft-'+packet.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);};
+    opt.onchange=()=>{if(!opt.checked&&pending()){if(confirm('取消该待同步快照？当前本机作答仍保留。')){OfflineWorkspace.remove(packet.id);status.textContent='已取消待同步。';}else opt.checked=true;}display();};
+    discard.onclick=()=>{if(!busy&&confirm('取消待同步快照？不会删除当前本机作答。')){OfflineWorkspace.remove(packet.id);conflicted=false;status.textContent='已取消待同步。';display();}};
+    async function sync(writing,queued=false) {if(busy||!current())return;busy=true;display();
+      let operation=null;
       status.textContent = writing ? '正在保存…' : '正在读取…';
       try {
         const timer = Hub.writtenTimer;
         const elapsedSeconds = (timer?.elapsed || 0) + (timer?.running ? (Date.now() - timer.lastStart) / 1000 : 0);
         const draft = {answers: {...Hub.answers}, elapsedSeconds: Math.max(0, elapsedSeconds), index: ExamWorkspace.index};
-        const response = await fetch(url, writing ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({revision, draft})} : {cache:'no-store'});
+        if(writing){operation=queued?pending():{packet:packet.id,expectedOwner:owner,requestId:crypto.randomUUID(),revision,draft};if(!operation)return;if(!queued&&opt.checked&&!OfflineWorkspace.write(packet.id,operation)){status.textContent='本机空间不足，未建立待同步队列；请取消勾选后在线保存。';return;}}
+        const response = await fetch(url, writing ? {method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-Exam-Draft-Owner':encodeURIComponent(owner)},body:JSON.stringify(operation)} : {cache:'no-store',headers:{'X-Exam-Draft-Owner':encodeURIComponent(owner)}});
         const result = await response.json();
         if (!current()) return;
-        if (!response.ok) throw Error(result.error || '同步失败，请重试。');
+        if(!response.ok){if(response.status===409){conflicted=true;const queued=pending();if(queued&&operation&&queued.requestId===operation.requestId)OfflineWorkspace.write(packet.id,{...queued,blocked:true});}throw Error(result.error||'同步失败，请重试。');}
         if (writing) {
-          remember(result.revision);
+          remember(result.revision);OfflineWorkspace.remove(packet.id,operation.requestId);conflicted=false;
           status.textContent = '已保存本次点击时的作答。';
           return;
         }
         if (!result.draft) { remember(0); status.textContent = '此卷尚无跨设备草稿。'; return; }
         if (!confirm('用云端草稿替换当前页面的作答、题号与计时？')) { status.textContent = '已保留当前作答。'; return; }
+        OfflineWorkspace.remove(packet.id);conflicted=false;
         Hub.pauseTimer();
         const ids = new Set(ExamWorkspace.items(packet).map(item => item.id));
         Hub.answers = Object.fromEntries(Object.entries(result.draft.answers).filter(([id]) => ids.has(id)));
@@ -136,10 +149,12 @@ const ExamTouch = {
         StudyFlow.saveDraft();
         StudyFlow.renderMixed();
         toast('已恢复跨设备草稿。');
-      } catch (error) { if (current()) status.textContent = error.message || '网络暂不可用，作答仍在本机。'; }
-      finally { load.disabled = save.disabled = false; }
+      } catch (error) { if(current()){status.textContent=(error.message||'网络暂不可用。')+(pending()?' 待同步快照仍保留；'+(conflicted?'版本冲突，请读取云端或取消后另行备份。':'可重试，联网后仅在当前试卷打开时尝试一次。'):' 当前作答仍在本机。');} }
+      finally {busy=false;display();}
     }
     load.onclick = () => sync(false);
     save.onclick = () => sync(true);
+    retry.onclick=()=>sync(true,true);
+    const reconnect=()=>{if(!current()){window.removeEventListener('online',reconnect);return;}if(pending()&&opt.checked&&!conflicted&&!busy)void sync(true,true);};window.addEventListener('online',reconnect);
   }
 };
