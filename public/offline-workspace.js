@@ -5,7 +5,7 @@ const OfflineWorkspace={
  key(id){return this.owner?this.prefix+encodeURIComponent(this.owner)+':'+id:null;},
  reconcile(owner){this.owner=owner||null;try{const previous=localStorage.getItem(this.marker),prefix=this.owner?this.prefix+encodeURIComponent(this.owner)+':':null;
  for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith(this.prefix)&&(!prefix||!k.startsWith(prefix)))localStorage.removeItem(k);}
- if(previous&&previous!==this.owner){for(const store of [localStorage,sessionStorage])for(let i=store.length-1;i>=0;i--){const k=store.key(i);if(k&&(k.startsWith('yanyuan-draft-v1:'+encodeURIComponent(previous)+':')||k.startsWith('yanyuan-oral-draft-v1:'+encodeURIComponent(previous)+':')||k==='hezhi-worktabs-v1:'+encodeURIComponent(previous)||k==='hezhi-ai-recovery-v1:'+encodeURIComponent(previous)))store.removeItem(k);}}
+ if(previous&&previous!==this.owner){for(const store of [localStorage,sessionStorage])for(let i=store.length-1;i>=0;i--){const k=store.key(i);if(k&&(k.startsWith('yanyuan-draft-v1:'+encodeURIComponent(previous)+':')||k.startsWith('yanyuan-oral-draft-v1:'+encodeURIComponent(previous)+':')||k==='hezhi-worktabs-v1:'+encodeURIComponent(previous)||k==='hezhi-ai-recovery-v1:'+encodeURIComponent(previous)||k.startsWith('hezhi:note:'+encodeURIComponent(previous)+':')))store.removeItem(k);}}
  if(this.owner)localStorage.setItem(this.marker,this.owner);else localStorage.removeItem(this.marker);
  }catch{}},
  read(id){try{const key=this.key(id),v=key&&JSON.parse(localStorage.getItem(key)||'null');return v&&v.expectedOwner===this.owner&&v.packet===id&&typeof v.requestId==='string'&&Number.isSafeInteger(v.revision)&&v.draft?v:null;}catch{return null;}},
@@ -14,8 +14,11 @@ const OfflineWorkspace={
  init(session){this.reconcile(session?.authenticated?session.userId:null);if(this.started)return;this.started=true;
  const status=document.getElementById('offline-connection');const show=()=>{if(status)status.textContent=navigator.onLine?'在线 · 服务器操作仍需确认成功':'网络离线 · 已打开的作答可继续，本机草稿不会自动成为成绩';};
  show();window.addEventListener('online',show);window.addEventListener('offline',show);
- document.addEventListener('click',e=>{const a=e.target.closest?.('a[href]');if(!a)return;const u=new URL(a.href,location.href);if(u.origin===location.origin&&u.pathname==='/signout-with-chatgpt'){if(!window.confirm('退出登录将清除此设备当前账号的待同步队列及本机答题草稿；未同步内容请先备份。继续？')){e.preventDefault();return;}this.reconcile(null);}},true);
+ document.addEventListener('click',e=>{const a=e.target.closest?.('a[href]');if(!a)return;const u=new URL(a.href,location.href);if(u.origin===location.origin&&u.pathname==='/signout-with-chatgpt'){if(!window.confirm('退出登录将清除此设备当前账号的待同步队列及本机答题、笔记草稿；未同步内容请先备份。继续？')){e.preventDefault();return;}this.reconcile(null);}},true);
  window.addEventListener('storage',e=>{if(e.key===this.marker&&e.newValue!==this.owner){this.owner=null;location.reload();}});
  if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('/hezhi-sw.js',{scope:'/'}).catch(()=>{});
  }
 };
+
+// The literature SPA is independently bootstrapped; verify the live session before local cleanup.
+if(typeof location!=='undefined'&&/^\/(literature|reading-notes)\/?$/.test(location.pathname))fetch('/api/session',{cache:'no-store',credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('session');return r.json();}).then(s=>OfflineWorkspace.init(s)).catch(()=>{});

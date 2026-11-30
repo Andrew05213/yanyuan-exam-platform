@@ -6,6 +6,8 @@ const reply = (data: unknown) => Response.json(data, {headers: privateHeaders});
 
 function key(request: Request) {
   const owner = principal(request).id;
+  const expected=request.headers.get("X-Exam-Draft-Owner");
+  if(expected!==null&&expected!==encodeURIComponent(owner))throw new AccessError("登录账户已变化，未读取或同步草稿。",409);
   const packet = new URL(request.url).searchParams.get("packet");
   if (!packet || !/^[a-zA-Z0-9_-]{1,90}$/.test(packet)) throw new AccessError("无效的试卷编号。", 400);
   return [owner, packet] as const;

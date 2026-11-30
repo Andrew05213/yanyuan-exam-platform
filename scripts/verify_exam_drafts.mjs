@@ -30,6 +30,7 @@ try {
   assert.equal((await request('learner', {revision:2, draft:{...draft,answers:[]}})).status, 400);
   const op={revision:2,draft:{...draft,index:0},expectedOwner:'learner',requestId:crypto.randomUUID()};
   assert.equal((await request('other',op)).status,409);
+  const wrongRead=await mf.dispatchFetch(url,{headers:{'oai-authenticated-user-id':'other','X-Exam-Draft-Owner':'learner'}});assert.equal(wrongRead.status,409);
   assert.equal((await request('learner',op)).status,200);
   const replay=await request('learner',op);assert.equal(replay.status,200);assert.deepEqual(await replay.json(),{revision:3,replayed:true});
   assert.equal((await request('learner',{...op,draft:{...draft,index:2}})).status,409);
