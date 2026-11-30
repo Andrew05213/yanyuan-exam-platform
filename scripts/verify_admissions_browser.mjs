@@ -393,7 +393,8 @@ try{
   assert.equal(await js("document.querySelector('.flow-mixed-paper').dataset.examView"),width===390?'single':'split');
   await js("document.querySelector('.exam-active-question input[type=radio]').click()");
   const firstAnswer=await js("Hub.answers[Hub.packet.blocks[0].questions[0].id]");
-  assert.deepEqual(await js("(() => { const p=document.querySelector('#exam-answered');return [p.value,p.max] })()"),[1,2]);
+  const expectedQuestions=await js("Hub.packet.blocks.flatMap(block=>block.questions).length");
+  assert.deepEqual(await js("(() => { const p=document.querySelector('#exam-answered');return [p.value,p.max] })()"),[1,expectedQuestions]);
   await js("document.querySelector('[data-exam-action=next]').click()");
   assert.equal(await js("document.querySelectorAll('.exam-active-question:not(.exam-filter-hidden)').length"),1);
   await js("document.querySelector('[data-exam-mode=all]').click()");
