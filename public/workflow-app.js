@@ -84,8 +84,40 @@ const StudyFlow={
   else if(q.kind==='order')options=`<div class="flow-order-paragraphs">${Object.entries(q.paragraphs).map(([letter,text])=>`<p><b>${letter}</b>${this.e(text)}</p>`).join('')}</div><label class="flow-answer-label">${section==='gap-seven'?'依次填写五个选项':'排序答案'}<input data-flow-answer="${q.id}" type="text" maxlength="30" value="${this.e(val)}" placeholder="如CEADB" aria-label="第 ${q.id} 题排序答案"></label>`;
   else options=`${q.text?`<div class="flow-translation-source">${Hub.paragraphs(q.text)}</div>`:''}<label class="hub-field">第 ${q.id} 题作答<textarea rows="${q.kind==='writing'?9:7}" data-flow-answer="${q.id}" placeholder="写下你的原稿；也可在作文与翻译中上传照片。">${this.e(val)}</textarea></label><div class="flow-answer-bottom no-print"><span data-flow-wordcount="${q.id}">${WorkflowEngine.countWords(val)} words</span><button type="button" class="text-link" data-flow="to-essay" data-question-id="${q.id}">移入主观题档案 →</button></div>`;
   if(nonEnglishSubjective)options=`<label class="hub-field">第 ${q.id} 题作答<textarea rows="9" data-flow-answer="${q.id}" placeholder="写下完整答案或解题过程">${this.e(val)}</textarea></label><p class="hub-form-note">参照标准答案及采分点自行核对；本题暂不使用英语 AI 批改。</p>${review?`<label class="flow-answer-label">自评得分（满分 ${q.points}）<input data-flow-manual="${q.id}" type="number" min="0" max="${q.points}" step="0.5" value="${this.e(this.manualScores[q.id]??'')}"></label>`:''}`;
+  const outcome=review&&this.mixedResult?.details.find(item=>item.id===q.id);
+  const retry=outcome&&['待订正','未答'].includes(outcome.status)
+   ? `<button type="button" class="btn secondary no-print" data-flow="retry-question" data-question-id="${this.e(q.id)}">重做本题</button>` : '';
   const reference=['mc','multiple','indefinite'].includes(q.kind)?`${q.answer} · ${q.analysis}`:['fill','order'].includes(q.kind)?`${q.accepted.join(' / ')} · ${q.analysis}`:`${q.analysis||''}${q.reference?'\n\n'+(nonEnglishSubjective?'参考解答':q.kind==='writing'?'参考范文':'参考译文')+'：\n'+q.reference:''}${q.guide?'\n\n思路：\n'+q.guide.join('\n'):''}`;
-  return `<article class="question flow-mixed-question ${review?'review':''}"><div class="question-head"><span class="question-num">${q.id}</span><div class="question-stem en">${Hub.safeRich(q.stemHtml||this.e(q.stem))}</div><span class="question-points">${q.points}分</span></div>${typeof q.sourceId==='string'&&q.sourceId.startsWith('private-import:')&&typeof q.source==='string'?`<div class="hub-source-note" data-import-source>出处：${this.e(q.source)}</div>`:''}${options}${['writing','translation'].includes(q.kind)&&!nonEnglishSubjective?AIGrading.placeholder(q.kind,{score:this.manualScores[q.id]??null,maxScore:q.points,questionId:String(q.id),assessment:this.aiGrades[q.id]?.answer===val?this.aiGrades[q.id]:null}):''}${review?`<details class="analysis hub-reference" open><summary>${['writing','translation'].includes(q.kind)?'参考思路':'参考答案与依据'} · ${this.e(q.tag)}</summary><div class="hub-reference-answer">${Hub.paragraphs(reference)}</div>${Array.isArray(q.evidence)?`<div class="hub-source-note"><b>材料依据（生成时快照，待审核）</b>${q.evidence.map(e=>`<p>${this.e(e.title)} · ${this.e(e.version)} · 第${this.e(e.paragraph)}段：${this.e(e.quote)}</p>`).join('')}</div>`:''}${q.difficulty?`<div class="hub-source-note">难度：${this.e(q.difficulty.label)} · ${this.e(q.difficulty.status)}<br>${this.e(q.difficulty.reason)}</div>`:''}</details>`:''}</article>`;
+  return `<article class="question flow-mixed-question ${review?'review':''}"><div class="question-head"><span class="question-num">${q.id}</span><div class="question-stem en">${Hub.safeRich(q.stemHtml||this.e(q.stem))}</div><span class="question-points">${q.points}分</span></div>${typeof q.sourceId==='string'&&q.sourceId.startsWith('private-import:')&&typeof q.source==='string'?`<div class="hub-source-note" data-import-source>出处：${this.e(q.source)}</div>`:''}${options}${['writing','translation'].includes(q.kind)&&!nonEnglishSubjective?AIGrading.placeholder(q.kind,{score:this.manualScores[q.id]??null,maxScore:q.points,questionId:String(q.id),assessment:this.aiGrades[q.id]?.answer===val?this.aiGrades[q.id]:null}):''}${review?`<details class="analysis hub-reference" open><summary>${['writing','translation'].includes(q.kind)?'参考思路':'参考答案与依据'} · ${this.e(q.tag)}</summary><div class="hub-reference-answer">${Hub.paragraphs(reference)}</div>${Array.isArray(q.evidence)?`<div class="hub-source-note"><b>材料依据（生成时快照，待审核）</b>${q.evidence.map(e=>`<p>${this.e(e.title)} · ${this.e(e.version)} · 第${this.e(e.paragraph)}段：${this.e(e.quote)}</p>`).join('')}</div>`:''}${q.difficulty?`<div class="hub-source-note">难度：${this.e(q.difficulty.label)} · ${this.e(q.difficulty.status)}<br>${this.e(q.difficulty.reason)}</div>`:''}${retry}</details>`:''}</article>`;
+ },
+ retryQuestion(button){
+  const packet=Hub.packet;
+  const block=packet.blocks.find(block=>block.questions.some(q=>String(q.id)===button.dataset.questionId));
+  const q=block?.questions.find(q=>String(q.id)===button.dataset.questionId);
+  if(!q||!Hub.review)return;
+  const dialog=document.createElement('dialog');
+  dialog.setAttribute('aria-label','重做第 '+q.id+' 题');
+  const choices=Array.isArray(q.options)?q.options.map((option,i)=>
+   `<label class="option"><input name="choice" type="${q.kind==='mc'?'radio':'checkbox'}" value="${'ABCD'[i]}">${'ABCD'[i]}　${Hub.safeRich(q.optionsHtml?.[i]||this.e(option))}</label>`).join(''):'';
+  dialog.innerHTML=`<form><h2>重做第 ${this.e(q.id)} 题</h2>${block.text?'<details><summary>查看材料</summary>'+Hub.paragraphs(block.text)+'</details>':''}
+   <div class="question-stem">${Hub.safeRich(q.stemHtml||this.e(q.stem))}</div>
+   ${q.paragraphs?Object.entries(q.paragraphs).map(([key,text])=>'<p>'+this.e(key)+'　'+this.e(text)+'</p>').join(''):''}
+   ${choices||'<label>答案<input name="answer" required autocomplete="off"></label>'}
+   <p role="status"></p><button class="btn primary">核对本次作答</button>
+   <button type="button" class="btn secondary" data-return>返回原题</button></form>`;
+  button.after(dialog);
+  const form=dialog.querySelector('form'),status=form.querySelector('[role=status]');
+  form.oninput=()=>{status.textContent='';};
+  form.onsubmit=event=>{
+   event.preventDefault();
+   const data=new FormData(form),answer=choices?data.getAll('choice').join(''):String(data.get('answer')||'').trim();
+   if(!answer){status.textContent='请先作答。';return;}
+   const score=WorkflowEngine.grade({subject:packet.subject,blocks:[{questions:[q]}],count:1},{[q.id]:answer});
+   status.textContent=score.correct?'本次作答正确。':'本次作答有误，可再试一次或返回原题查看解析。';
+  };
+  dialog.querySelector('[data-return]').onclick=()=>dialog.close();
+  dialog.onclose=()=>{dialog.remove();button.focus();};
+  dialog.showModal();
  },
  async submitMixed(){
   if(Hub.busy)return;if(!Object.values(Hub.answers).some(a=>String(a).trim())){toast('请先填写至少一题。');return;}
@@ -120,6 +152,7 @@ const StudyFlow={
  async click(event){
   const chip=event.target.closest('[data-flow-request]');if(chip){$('#flow-adjustment').value=chip.dataset.flowRequest;this.invalidatePreview();return;}
   const b=event.target.closest('[data-flow]');if(!b)return;const action=b.dataset.flow;
+  if(action==='retry-question'){this.retryQuestion(b);return;}
   if(action==='archive-more'){await this.loadArchive(false);return;}
   if(action==='advanced-studio'){this.renderStudio();return;}if(action==='base-studio'){this.baseStudio();$('#screen').insertAdjacentHTML('afterbegin',this.tabs('base'));return;}
   if(action==='generate-reviewed')await this.generateReviewed();if(action==='save-preset')await this.savePreset();
