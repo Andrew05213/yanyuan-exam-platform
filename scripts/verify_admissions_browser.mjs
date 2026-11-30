@@ -494,7 +494,7 @@ try{
   await until("document.querySelector('.reading-workbench')?.innerText.includes('无未保存修改')");
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
   console.log('PASS: real literature SPA aligned reading, cloud position, stale annotation and no-charge AI preview at width '+width);
-  await until("!!document.querySelector('script[data-global-search]')");
+  await until("window.__hezhiSearchReady===true");
   await js("document.querySelector('[data-global-search-open]').click()");
   await until("document.querySelector('#global-search-dialog')?.open===true");
   await js("document.querySelector('#gs-form input[name=q]').value='Hamlet';document.querySelector('#gs-form select[name=category]').value='literature';document.querySelector('#gs-form').requestSubmit()");

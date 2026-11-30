@@ -3,6 +3,7 @@ import {principal,AccessError,fail,privateHeaders} from "../../../lib/user-acces
 import {mergeMaterials,type MaterialRow} from "../../literature/materials";
 import {searchLiterature,metadataFor,literatureLanguages,languageName,normalizeSearch} from "../../literature/world-literature";
 import {readLibrary} from "../../../lib/references/store";
+import {membershipScope,scopeArgs} from "../../../lib/research-projects/visibility";
 import difficulty from "../../../public/difficulty.json";
 import schools from "../../../public/schools.json";
 
@@ -58,12 +59,11 @@ export async function GET(request:Request){try{
   }
   if(c==="projects"){
    // Same current visibility predicate as the project API; invited users see title only.
-   const scope="p.owner_id=? OR (p.status='active' AND EXISTS(SELECT 1 FROM json_each(p.payload,'$.members') m WHERE json_extract(m.value,'$.userId')=? AND json_extract(m.value,'$.state') IN ('active','pending')) AND EXISTS(SELECT 1 FROM research_memberships WHERE user_id=p.owner_id AND state='active' AND role IN ('member','moderator')) AND EXISTS(SELECT 1 FROM research_memberships WHERE user_id=? AND state='active' AND role IN ('member','moderator')) AND NOT EXISTS(SELECT 1 FROM research_blocks WHERE (blocker_id=p.owner_id AND blocked_id=?) OR (blocker_id=? AND blocked_id=p.owner_id)))";
-   const rows=(await db.prepare("SELECT p.id,json_extract(p.payload,'$.title') AS title,p.status AS description FROM research_projects p WHERE ("+scope+") AND instr(lower(json_extract(p.payload,'$.title')),lower(?))>0 ORDER BY p.updated_at DESC,p.id LIMIT 16 OFFSET ?").bind(user.id,user.id,user.id,user.id,user.id,q,offset).all<Row>()).results;
+   const rows=(await db.prepare("SELECT p.id,json_extract(p.payload,'$.title') AS title,p.status AS description FROM research_projects p WHERE ("+membershipScope+") AND instr(lower(json_extract(p.payload,'$.title')),lower(?))>0 ORDER BY p.updated_at DESC,p.id LIMIT 16 OFFSET ?").bind(...scopeArgs(user.id),q,offset).all<Row>()).results;
    return sqlPage(c,rows.map(x=>({id:x.id,title:x.title,description:"有权查看的研究项目",href:"/?openProject="+esc(x.id)+"#projects"})),offset);
   }
   const rows=(await db.prepare("SELECT id,filename AS title,source AS description FROM private_exam_imports WHERE owner_id=? AND (instr(lower(filename),lower(?))>0 OR instr(lower(source),lower(?))>0) ORDER BY updated_at DESC,id LIMIT 16 OFFSET ?").bind(user.id,q,q,offset).all<Row>()).results;
-  return sqlPage(c,rows.map(x=>({id:x.id,title:x.title,description:cut(x.description)||"私人导入试卷",href:"/#exam-imports",action:"前往试卷导入"})),offset);
+  return sqlPage(c,rows.map(x=>({id:x.id,title:x.title,description:cut(x.description)||"私人导入试卷",href:"/?openImport="+esc(x.id)+"#exam-imports",action:"打开原始导入记录"})),offset);
  }));
  return Response.json({groups:groups.map(g=>({...g,items:g.items.filter(x=>idok(x.id)).map(x=>({...x,title:cut(x.title,200),description:cut(x.description,240)}))})),pageSize:PAGE},{headers:privateHeaders});
 }catch(e){return fail(e,"全站检索暂不可用，请重试。");}}
