@@ -287,6 +287,12 @@ try{
   await js("document.querySelector('[data-ei-preview]').click()");
   await until("document.querySelector('[data-ei-original-canvas]')?.hidden===false");
   assert.ok(await js("document.querySelector('[data-ei-original-canvas]').width>0"));
+  await js("document.querySelector('[data-crop=left]').value='99';document.querySelector('[data-ei-crop-ocr]').click()");
+  assert.match(await js("document.querySelector('[data-ei-review-status]').textContent"),/裁剪范围无效/);
+  await js("document.querySelector('[data-crop=left]').value='0';document.querySelector('[data-ei-rotate]').click()");
+  await until("document.querySelector('[data-ei-rotate]')?.disabled===false");
+  await js("document.querySelector('[data-ei-use-page]').click()");
+  assert.equal(await js("document.querySelector('[data-ei-text]').dataset.sourcePage"),'1');
   await js("document.querySelector('[data-ei-revised-text]').value+='\\nQA revised';document.querySelector('[data-ei-revised-text]').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-ei-save]').click()");
   await until("document.querySelector('[data-ei-msg]')?.innerText.includes('已保存待审核') && document.querySelector('[data-ei-revised-text]')?.value.includes('QA revised')");
   assert.equal(await js("document.querySelector('[data-ei-original-text]').value.includes('QA revised')"),false);
@@ -326,7 +332,15 @@ try{
   socket.addEventListener('message',function handler({data}){const msg=JSON.parse(data);if(msg.method==='Page.javascriptDialogOpening'){socket.removeEventListener('message',handler);void send('Page.handleJavaScriptDialog',{accept:true});}});
   await js("document.querySelector('[data-ei-delete]').click()");
   await until("document.querySelector('[data-ei-msg]')?.innerText.includes('已删除') && !document.querySelector('[data-ei-file]')");
-  console.log('PASS: cross-page PDF text, real scan OCR and immediate visible stock refresh at width '+width);
+  await js("(()=>{const f=document.querySelector('[data-ei-upload]'),dt=new DataTransfer();dt.items.add(new File(['Queue fixture A'],'queue-a.txt'));dt.items.add(new File(['Queue fixture B'],'queue-b.txt'));dt.items.add(new File(['Queue fixture A'],'queue-duplicate.txt'));f.elements.file.files=dt.files;f.elements.source.value='Synthetic queue';f.elements.confirm.checked=true;f.requestSubmit();})()");
+  await until("document.querySelector('[data-ei-msg]')?.textContent.includes('2/3 已保存原件')");
+  assert.equal(await js("document.querySelectorAll('[data-ei-file]').length"),2);
+  assert.equal(await js("!!document.querySelector('[data-ei-edit]')"),false);
+  for(const item of (await db.prepare("SELECT id,object_key FROM private_exam_imports WHERE owner_id=?").bind('browser-fixture').all()).results){
+   const response=await mf.dispatchFetch('https://study.test/api/exam-imports',{method:'POST',headers:{'oai-authenticated-user-id':'browser-fixture','oai-authenticated-user-email':'browser-fixture@qa.invalid','Content-Type':'application/json'},body:JSON.stringify({action:'delete',id:item.id,revision:1})});
+   assert.equal(response.status,200,await response.text());
+  }
+  console.log('PASS: cross-page PDF text, real scan OCR, preview, crop validation and upload queue at width '+width);
   await db.prepare("DELETE FROM private_reference_libraries WHERE user_id=?").bind('browser-fixture').run();
   await db.prepare("DELETE FROM private_knowledge_graphs WHERE user_id=?").bind('browser-fixture').run();
   if (width === 390) {
