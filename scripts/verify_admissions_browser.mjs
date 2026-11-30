@@ -494,6 +494,22 @@ try{
   await until("document.querySelector('.reading-workbench')?.innerText.includes('无未保存修改')");
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
   console.log('PASS: real literature SPA aligned reading, cloud position, stale annotation and no-charge AI preview at width '+width);
+  await until("window.__hezhiSearchReady===true");
+  await js("document.querySelector('[data-global-search-open]').click()");
+  await until("document.querySelector('#global-search-dialog')?.open===true");
+  await js("document.querySelector('#gs-form input[name=q]').value='Hamlet';document.querySelector('#gs-form select[name=category]').value='literature';document.querySelector('#gs-form').requestSubmit()");
+  await until("!!document.querySelector('#gs-results a[href*=world_en-hamlet]')");
+  assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+  await js("document.querySelector('#global-search-dialog').close()");
+  await send('Page.navigate',{url:base+'/index.html#today'});
+  await until("!!document.querySelector('[data-global-search-open]') && !document.querySelector('.topbar').inert");
+  await js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}))");
+  await until("document.querySelector('#global-search-dialog')?.open===true");
+  await js("document.querySelector('#gs-form input[name=q]').value='fixture 物哀';document.querySelector('#gs-form select[name=category]').value='notes';document.querySelector('#gs-form').requestSubmit()");
+  await until("!!document.querySelector('#gs-results a[href*=research-fixture]')");
+  await js("document.querySelector('#global-search-dialog').close()");
+  await until("!document.querySelector('#gs-results').textContent");
+  console.log('PASS: global search from real literature and learning workspace at width '+width);
 
 
 

@@ -1,6 +1,7 @@
 import {storage} from '../../../db/store';
 import {AccessError,fail,principal,privateHeaders,readLimitedText,sameOrigin} from '../../../lib/user-access';
 import {noteId} from '../../literature/notes';
+import {membershipScope,scopeArgs} from '../../../lib/research-projects/visibility';
 import {
   addMilestone,createProject,invite,linkPrivateNote,respond,revoke,role,setMilestone,
   transition,unlinkPrivateNote,updateProject,viewProject,
@@ -21,12 +22,6 @@ type LinkedNote=Note&{folder:string};
 type Store=ReturnType<typeof storage>;
 
 // Visibility is scoped in the database, including invitations and current membership.
-const membershipScope="p.owner_id=? OR (p.status='active'"+
-  " AND EXISTS(SELECT 1 FROM json_each(p.payload,'$.members') m WHERE json_extract(m.value,'$.userId')=? AND json_extract(m.value,'$.state') IN ('active','pending'))"+
-  " AND EXISTS(SELECT 1 FROM research_memberships WHERE user_id=p.owner_id AND state='active' AND role IN ('member','moderator'))"+
-  " AND EXISTS(SELECT 1 FROM research_memberships WHERE user_id=? AND state='active' AND role IN ('member','moderator'))"+
-  " AND NOT EXISTS(SELECT 1 FROM research_blocks WHERE (blocker_id=p.owner_id AND blocked_id=?) OR (blocker_id=? AND blocked_id=p.owner_id)))";
-const scopeArgs=(actor:string)=>[actor,actor,actor,actor,actor];
 const safeId=(value:unknown)=>{if(typeof value!=='string'||!uuid.test(value))throw missing();return value;};
 const readProject=(row:Row)=>JSON.parse(row.payload) as Project;
 
