@@ -25,7 +25,7 @@ export async function runStudyAI<T>(
 ) {
   const {provider,responses,url} = target;
   const event:UsageEvent = {requestId,task,status:'unknown',counts:reportedUsage(null)};
-  const reservation = await recordAIUsage(user,provider,event,quota);
+  const reservation = await recordAIUsage(user,provider,event,quota,'reserve');
   if (reservation.duplicate) throw new AccessError('请求已提交。',409);
   const start = Date.now();
   try {
