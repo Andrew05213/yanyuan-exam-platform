@@ -2,6 +2,7 @@ import {env} from "cloudflare:workers";
 import {storage} from "../../../db/store";
 import {principal,sameOrigin,AccessError,fail,privateHeaders,readLimitedText} from "../../../lib/user-access";
 import {field,origin,fileType,groups,units} from "../../../lib/exam-import";
+import {recognitionSnapshot} from "../../../lib/exam-import-recognition";
 export const dynamic="force-dynamic";
 type Row={id:string;owner_id:string;sha256:string;filename:string;mime:string;size:number;object_key:string;source:string;source_url:string;rights:string;payload:string;revision:number;created_at:string;updated_at:string};
 type Db=ReturnType<typeof storage>;
@@ -34,6 +35,9 @@ export async function POST(req:Request){try{const {id}=principal(req);sameOrigin
  // Drafts may retain unclassified text/questions (bounded) but never enter the catalog.
  const gs=approved?checked(()=>groups(body.groups,src)):body.groups;if(!Array.isArray(gs)||gs.length>10||gs.some((g:any)=>!g||typeof g!=="object"||Array.isArray(g)||!Array.isArray(g.questions)||g.questions.length>50||g.questions.some((q:any)=>!q||typeof q!=="object"||Array.isArray(q))))throw new AccessError("题组格式无效。",400);
  if(approved&&(!gs.length||body.reviewConfirmed!==true))throw new AccessError("请逐题核对原卷、答案、位置及难度后确认。",400);
- const payload=JSON.stringify({approved,groups:gs});if(new TextEncoder().encode(payload).length>600000)throw new AccessError("题组内容超过600KB。",413);
+ const snapshot=checked(()=>recognitionSnapshot(body.groups,JSON.parse(r.payload).groups,body.reextract===true&&!approved));
+ const stored=gs.map((g:any)=>{const {pdfPages,pdfRevised,pdfWarnings,...rest}=g;return rest;});
+ if(snapshot){if(!stored.length)throw new AccessError("保留至少一个题组以保存识别记录。",400);Object.assign(stored[0],snapshot);}
+ const payload=JSON.stringify({approved,groups:stored});if(new TextEncoder().encode(payload).length>600000)throw new AccessError("题组内容超过600KB。",413);
  const q=await db.prepare("UPDATE private_exam_imports SET source=?,source_url=?,rights=?,payload=?,revision=revision+1,updated_at=? WHERE id=? AND owner_id=? AND revision=?").bind(src.source,src.sourceUrl,src.rights,payload,new Date().toISOString(),r.id,id,r.revision).run();if(!q.meta.changes)throw new AccessError("试卷版本已变化。",409);return reply({ok:true,id:r.id,revision:r.revision+1});
 }catch(e){return fail(e instanceof SyntaxError?new AccessError("请求格式无效。",400):e,"导入未完成，请保留原件重试。");}}
