@@ -66,3 +66,22 @@
 .exam-retry-dialog form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .exam-retry-dialog form > :not(button) { width: 100%; min-width: 0; overflow-wrap: anywhere; }
 .exam-retry-dialog [hidden] { display: none !important; }
+
+/* Reading material and answering remain separate surfaces. */
+@media screen {
+ .exam-mode-tools { background: #faf7f0; border-color: #e7dfd1; }
+ .exam-mode-tools .exam-pagination { padding-block: 10px 4px; }
+ #screen .flow-mixed-question:not(.review), #screen[data-workspace-view="paper"] .question:not(.review) {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: clamp(12px, 2.6vw, 24px);
+  background: var(--surface-raised);
+ }
+ #screen .question:not(.review) .option:has(input:checked) {
+  border-color: #94713e;
+  background: #f3e8d4;
+ }
+ #screen .question :is(input[type="radio"],input[type="checkbox"]) { accent-color: #84612d; }
+ #screen .question .analysis { border-inline-start: 3px solid var(--hezhi-gold); }
+ #screen .reading { background-color: #faf7f0; }
+}

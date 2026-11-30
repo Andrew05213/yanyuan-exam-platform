@@ -187,3 +187,52 @@ dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto
  .shell-control, .shell-context, .dashboard-search { display: none !important; }
  .shell-context-open .workspace { display: block; }
 }
+
+/* Workspace layouts use the same visual language for different kinds of work. */
+@media screen {
+ #screen :is(.page-heading, .exam-header) {
+  padding-block: 13px 15px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+ }
+ #screen :is(.page-heading, .exam-header) h1 {
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--hezhi-gold);
+  color: var(--hezhi-navy);
+ }
+ #screen[data-workspace-view="schools"] .wash-hero {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+ }
+ #screen[data-workspace-view="studio"] #tier-preview,
+ #screen[data-workspace-view="exam-imports"] :is(.ref-panel,.ei-review),
+ #screen[data-workspace-view="admissions"] .hub-panel {
+  border-top: 3px solid var(--hezhi-gold);
+ }
+ #screen[data-workspace-view="oral"] :is(.hub-oral-rail,.hub-prompt),
+ #screen[data-workspace-view="writing"] :is(.flow-photo-panel,.hub-panel) {
+  background-color: #faf7f0;
+  border-color: var(--line);
+ }
+ #screen[data-workspace-view="saved"] .record-row,
+ #screen[data-workspace-view="mistakes"] .flow-error-card {
+  border-inline-start: 3px solid var(--hezhi-gold);
+ }
+ #screen[data-workspace-view="mistakes"] :is(.mistake-entry,.mistake-archive) {
+  border-top: 3px solid var(--hezhi-gold);
+ }
+ #screen[data-workspace-view="knowledge-graph"] .kg-panel {
+  background: #faf7f0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+ }
+ #screen:is([data-workspace-view="projects"],[data-workspace-view="references"],[data-workspace-view="deep-research"],[data-workspace-view="research-results"]) .ref-panel {
+  border-top: 3px solid var(--hezhi-gold);
+  border-radius: 10px;
+ }
+ #screen:is([data-workspace-view="library"],[data-workspace-view="standards"],[data-workspace-view="sources"],[data-workspace-view="blueprint"]) :is(.paper-card,.info-card,.source-row,.blueprint-card) {
+  border-color: var(--line);
+  border-radius: 8px;
+ }
+ #screen :is(button, a):focus-visible { outline-color: #8d682f; }
+}

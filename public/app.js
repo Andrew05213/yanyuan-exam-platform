@@ -112,6 +112,7 @@ function openPaper(id,question,resetReview=false){
   currentPaper=p;currentView='paper';if(changed||resetReview){showAnswers=false;wrongOnly=false}
   history.replaceState(null,'','#paper/'+id);
   document.querySelectorAll('[data-view]').forEach(el=>{el.classList.toggle('active',el.dataset.view==='library');el.setAttribute('aria-current','false')});
+  $('#screen').dataset.workspaceView='paper';
   $('#breadcrumb').innerHTML='试卷资料库 <i>/</i> '+p.title;
   renderPaper();
   if(question){requestAnimationFrame(()=>document.getElementById('q-'+id+'-'+question)?.scrollIntoView({behavior:'instant',block:'start'}))}else if(changed)window.scrollTo({top:0,behavior:'instant'});
@@ -215,6 +216,7 @@ function handleAction(e){
   if(action==='submit')submit();if(action==='reset')reset();if(action==='export')exportBackup();if(action==='import')$('#import-file').click();
 }
 function setBreadcrumb(view,title){
+  $('#screen').dataset.workspaceView=view;
   if(typeof WorkspaceShell!=='undefined')WorkspaceShell.update(view,title);
   const parent=names[view]||title;
   $('#breadcrumb').innerHTML='<a href="#schools">备考空间</a><i aria-hidden="true">/</i>'+(title!==parent?'<a href="#'+escapeHTML(view)+'">'+escapeHTML(parent)+'</a><i aria-hidden="true">/</i>':'')+'<span aria-current="page">'+escapeHTML(title)+'</span>';
