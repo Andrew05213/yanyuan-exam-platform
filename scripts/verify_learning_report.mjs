@@ -16,3 +16,9 @@ assert.equal(m.tags.find(t=>t.tag==='函数').sources[0].id,'a');assert.equal(m.
 assert.equal(buildLearningReport([records[0],records[0]]).objective.answered,2);
 assert.equal(buildLearningReport([{...records[1],payload:{...records[1].payload,aiGrades:{4:{...ai,answer:'stale'}}}}]).subjective.ai.count,0);
 console.log('PASS: multi-select, math fill, chronological first/repeat, separate manual and verified AI scores, real source links and deduped records.');
+
+const rating=[20,20,15,10,8],review={total:75,dimensions:[20,25,15,20,15,5].map((max,i)=>({max,score:[15,20,10,15,10,5][i]})),reviewer:'导入批改'};
+const extraRecords=[{id:'oral1',kind:'oral-attempt',updatedAt:'2026-11-01',payload:{item:{type:'speech',language:'English'},ratings:rating,total:73,reviewer:'self',answer:'actual',aiAssessment:{answer:'actual',assessment:{score:80}}}},{id:'oral2',kind:'oral-attempt',updatedAt:'2026-11-02',payload:{ratings:['',0,0,0,0],total:0,answer:'new',aiAssessment:{answer:'old',assessment:{score:90}}}},{id:'essay1',kind:'essay',updatedAt:'2026-11-03',payload:{textConfirmed:true,firstReview:review,latestReview:review,reviews:[review,review]}},{id:'essay2',kind:'essay',updatedAt:'2026-11-04',payload:{textConfirmed:false,firstReview:review}}];
+const perf=buildLearningReport(extraRecords).performance;
+assert.equal(perf.oralRecords,2);assert.equal(perf.oralRated,1);assert.equal(perf.oralAIRated,1);assert.equal(perf.oral[0].score,73);assert.equal(perf.oralAI[1].score,null);assert.equal(perf.essayRecords,2);assert.equal(perf.essayRated,1);assert.equal(perf.essay[0].score,75);assert.equal(perf.essay[0].latest,75);assert.equal(perf.essay[1].score,null);assert.equal(buildLearningReport([...extraRecords,...extraRecords]).performance.essayRecords,2);
+assert.ok(!JSON.stringify(perf).includes('"answer"'));console.log('PASS: distinct oral rubric and transcript AI, locked essay first and latest review, missing grades and metadata-only report.');
