@@ -662,7 +662,7 @@ const AIStudio = {
     const box = document.getElementById('ai-error');
     if (!box) return;
     box.hidden = !message;
-    const retry = retryGeneration ? '<button class="text-link" type="button" data-ai-action="retry">重试</button>' : '';
+    const retry = retryGeneration ? '<button class="text-link" type="button" data-ai-action="retry">按原配置重试</button>' : '';
     box.innerHTML = message ? `${this.escape(message)} ${retry} <button class="text-link" type="button" data-ai-action="dismiss">关闭</button>` : '';
   },
 

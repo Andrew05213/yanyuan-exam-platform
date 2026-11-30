@@ -391,6 +391,16 @@ try{
   await until("!!document.querySelector('.exam-mode-tools') && !Hub.busy");
   assert.equal(await js("document.querySelectorAll('.flow-mixed-paper .hub-reference').length"),0);
   assert.equal(await js("document.querySelector('.flow-mixed-paper').dataset.examView"),width===390?'single':'split');
+  // Review an unanswered objective item, retry it, then return to the same analysis.
+  await js("StudyFlow.mixedResult=WorkflowEngine.grade(Hub.packet,Hub.answers);Hub.review=true;StudyFlow.renderMixed()");
+  await js("document.querySelector('.exam-active-question [data-flow=retry-question]').click()");
+  await until("!!document.querySelector('.exam-active-question dialog[open]')");
+  await js("(()=>{const dialog=document.querySelector('dialog[open]'),q=Hub.packet.blocks[0].questions[0];dialog.querySelector('input[value='+q.answer+']').click();dialog.querySelector('form').requestSubmit()})()");
+  assert.equal(await js("document.querySelector('dialog[open] [role=status]').textContent"),'本次作答正确。');
+  assert.equal(await js("Object.keys(Hub.answers).length"),0);
+  await js("document.querySelector('dialog[open] [data-return]').click()");
+  await until("document.activeElement.matches('[data-flow=retry-question]')");
+  await js("Hub.review=false;StudyFlow.mixedResult=null;StudyFlow.renderMixed()");
   await js("document.querySelector('.exam-active-question input[type=radio]').click()");
   const firstAnswer=await js("Hub.answers[Hub.packet.blocks[0].questions[0].id]");
   const expectedQuestions=await js("Hub.packet.blocks.flatMap(block=>block.questions).length");
