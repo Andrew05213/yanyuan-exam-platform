@@ -15,13 +15,14 @@ const hash=async (s:string)=>Array.from(new Uint8Array(await crypto.subtle.diges
 async function sources(db:Db,uid:string){
  // Every private source is read through the authenticated owner id. Only metadata enters the graph;
  // answers, essay bodies, note content, audio IDs and source documents remain in their own modules.
- const [builtins,custom,notes,projects,records,trainingRows,plans,extras,examImports,questionSets,researchRuns,library]=await Promise.all([
+ const [builtins,custom,notes,projects,records,trainingRows,importSourceRows,plans,extras,examImports,questionSets,researchRuns,library]=await Promise.all([
   db.prepare("SELECT id,data,deleted FROM materials WHERE user_id=? AND id IN (SELECT value FROM json_each(?))").bind(uid,JSON.stringify(works.map(w=>w.id))).all<MaterialRow>(),
   db.prepare("SELECT id,data,deleted FROM materials WHERE user_id=? AND deleted=0 AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY id LIMIT 201").bind(uid,JSON.stringify(works.map(w=>w.id))).all<MaterialRow>(),
   db.prepare("SELECT id,title,work_id AS workId,tags,discipline,revision FROM entries WHERE user_id=? AND folder='active' ORDER BY updated_at DESC,id LIMIT 501").bind(uid).all<Input["notes"][number]>(),
   db.prepare("SELECT id,payload,revision FROM research_projects WHERE owner_id=? AND status='active' ORDER BY updated_at DESC,id LIMIT 201").bind(uid).all<{id:string;payload:string;revision:number}>(),
   db.prepare("SELECT id,length(cast(payload AS blob)) AS size FROM archive_records WHERE owner_id=? AND kind IN ('error-set','written-attempt') ORDER BY updated_at DESC,id LIMIT 2001").bind(uid).all<{id:string;size:number}>(),
   db.prepare("SELECT id,kind,title,school_id AS schoolId,revision,updated_at AS updatedAt,json_extract(payload,'$.literatureWorkId') AS literatureWorkId,json_extract(payload,'$.packetId') AS packetId,json_extract(payload,'$.packet.id') AS nestedPacketId,json_extract(payload,'$.parentId') AS parentId FROM archive_records WHERE owner_id=? AND kind IN ('packet','oral-attempt','written-attempt','review-attempt','essay','error-set') ORDER BY updated_at DESC,id LIMIT 201").bind(uid).all<{id:string;kind:string;title:string;schoolId:string;revision:number;updatedAt:string;literatureWorkId:string|null;packetId:string|null;nestedPacketId:string|null;parentId:string|null}>(),
+  db.prepare("SELECT r.id AS recordId,json_extract(q.value,'$.sourceId') AS sourceId FROM archive_records r,json_each(CASE WHEN r.kind='written-attempt' THEN json_extract(r.payload,'$.packet.blocks') ELSE json_extract(r.payload,'$.blocks') END) b,json_each(json_extract(b.value,'$.questions')) q WHERE r.owner_id=? AND r.kind IN ('packet','written-attempt') AND json_extract(q.value,'$.sourceId') LIKE 'private-import:%' ORDER BY r.updated_at DESC,r.id LIMIT 2001").bind(uid).all<{recordId:string;sourceId:string}>(),
   db.prepare("SELECT p.day,json_extract(t.value,'$.id') AS id,json_extract(t.value,'$.kind') AS kind,json_extract(t.value,'$.sourceId') AS sourceId,json_extract(t.value,'$.title') AS title,json_extract(t.value,'$.status') AS status,json_extract(t.value,'$.minutes') AS minutes,json_extract(t.value,'$.evidence.id') AS evidenceId FROM study_day_plans p,json_each(p.payload,'$.tasks') t WHERE p.user_id=? AND p.day>=? AND p.day<=? ORDER BY p.day DESC,CAST(t.key AS INTEGER) LIMIT 601").bind(uid,shift(today(),-45),shift(today(),90)).all<{day:string;id:string;kind:string;sourceId:string;title:string;status:string;minutes:number|null;evidenceId:string|null}>(),
   db.prepare("SELECT p.day,json_extract(t.value,'$.id') AS id,json_extract(t.value,'$.title') AS title,json_extract(t.value,'$.actualMinutes') AS minutes FROM study_day_plans p,json_each(p.payload,'$.extra') t WHERE p.user_id=? AND p.day>=? AND p.day<=? ORDER BY p.day DESC,CAST(t.key AS INTEGER) LIMIT 101").bind(uid,shift(today(),-45),shift(today(),90)).all<{day:string;id:string;title:string;minutes:number|null}>(),
   db.prepare("SELECT id,filename,source,revision,updated_at AS updatedAt,json_extract(payload,'$.approved') AS approved,COALESCE((SELECT SUM(json_array_length(json_extract(g.value,'$.questions'))) FROM json_each(private_exam_imports.payload,'$.groups') g),0) AS questionCount FROM private_exam_imports WHERE owner_id=? ORDER BY updated_at DESC,id LIMIT 31").bind(uid).all<{id:string;filename:string;source:string;revision:number;updatedAt:string;approved:number;questionCount:number}>(),
@@ -51,6 +52,8 @@ async function sources(db:Db,uid:string){
   packetId:safe(r.packetId)?r.packetId:null,nestedPacketId:safe(r.nestedPacketId)?r.nestedPacketId:null,
   parentId:safe(r.parentId)?r.parentId:null,
  }));
+ const importLinks:NonNullable<Input["importLinks"]>=[];
+ for(const x of importSourceRows.results){const match=typeof x.sourceId==="string"?/^private-import:([A-Za-z0-9_-]{1,100}):/.exec(x.sourceId):null;if(safe(x.recordId)&&match&&safe(match[1]))importLinks.push({recordId:x.recordId,examId:match[1]});}
  const taskKinds:Record<string,string>={"note-review":"笔记复习","error-review":"错题复习","target-training":"目标训练","project":"项目里程碑","manual":"自定义任务"};
  const taskStatuses:Record<string,string>={planned:"待完成",done:"已完成",partial:"部分完成",skipped:"已跳过"};
  const studyTasks:NonNullable<Input["studyTasks"]>=plans.results.filter(t=>safe(t.id)&&safe(t.sourceId)&&/^\d{4}-\d{2}-\d{2}$/.test(t.day)&&typeof t.title==="string").map(t=>({
@@ -77,12 +80,12 @@ async function sources(db:Db,uid:string){
  const input:Input={
   resources,notes:safeNotes,projects:inputProjects,weaknesses:report.tags,
   references:library.state.items.map(r=>({id:r.id,title:r.title,revision:r.revision,authors:r.authors,year:r.year,tags:r.tags,noteIds:r.noteIds,projectIds:r.projectIds})),
-  records:graphRecords,studyTasks,examSources,questionSets:questionGroups,researchRuns:research,
+  records:graphRecords,studyTasks,examSources,questionSets:questionGroups,researchRuns:research,importLinks,
  };
  return {input,limits:{
   notes:notes.results.length>500,projects:projects.results.length>200,resources:custom.results.length>200,
   wrongRecords:records.results.length>2000||ids.length<Math.min(2000,records.results.length),wrongTags:report.tags.length>=30,
-  trainingRecords:trainingRows.results.length>200,studyTasks:plans.results.length>600||extras.results.length>100,
+  trainingRecords:trainingRows.results.length>200,trainingImports:importSourceRows.results.length>2000,studyTasks:plans.results.length>600||extras.results.length>100,
   examImports:examImports.results.length>30,questionSets:questionSets.results.length>100,researchRuns:researchRuns.results.length>20,
  }};
 }
