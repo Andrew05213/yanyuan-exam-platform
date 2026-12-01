@@ -194,4 +194,18 @@ for(const fail of [false,true]){
  f.ctx.location.href='https://site.test/?reviewError=error-123#today';planner.mount({});check(planner.tab,'review');check(planner.reviewSource,'error-123');
  f.ctx.location.href='https://site.test/?reviewError=%3Cscript%3E#today';planner.mount({});check(planner.tab,'tasks');check(planner.reviewSource,'');
 }
+// A literature task opens in its explicitly linked language and retains its work context.
+{
+ const f=setup();f.Hub.languageFor=()=> 'en';f.ctx.location.href='https://site.test/?readingPractice=ja&readingWork=genji&readingTask=jp-mono#task/pku/jp-mono';f.ctx.location.hash='#task/pku/jp-mono';f.Hub.page=()=>{};let task=null;f.Hub.renderTask=(...v)=>{task=v;};
+ check(f.Hub.route('task/pku/jp-mono'),true);check(task[0].id,'jp-mono');check(task[4].workId,'genji');check(task[4].languageId,'ja');
+}
+{
+ const f=setup(),item=schools.oralItems.find(x=>x.id==='jp-mono');f.Hub.languageFor=()=> 'en';f.Hub.renderTask(item,'pku',null,null,{workId:'genji',languageId:'ja'});check(f.Hub.draft.literatureWorkId,'genji');check(f.screen.innerHTML.includes('/literature?work=genji#reader'),true);check(f.screen.innerHTML.includes('/reading-notes'),true);
+}
+// Work association is saved with the oral attempt and its recording.
+{
+ const f=setup(),item=schools.oralItems.find(x=>x.id==='jp-mono');f.PublicApp.session.authenticated=true;f.PublicApp.session.userId='A';f.Hub.languageFor=()=> 'ja';
+ for(const id of ['#hub-save-attempt','#hub-save-status','#hub-draft-state'])f.nodes.set(id,{textContent:'',className:'',disabled:false});
+ f.Hub.renderTask(item,'pku',null,null,{workId:'genji',languageId:'ja'});f.Hub.draft.answer='A saved response';let payload=null;f.Hub.store=async(_kind,_school,_title,p)=>{payload=p;return {id:'attempt-saved',revision:1};};await f.Hub.saveAttempt();check(payload.literatureWorkId,'genji');check(payload.targetLanguageId,'ja');
+}
 console.log('PASS: '+checks+' frontend grading, save failure, delayed request, essay edit, backup and template checks.');
