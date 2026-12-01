@@ -32,6 +32,16 @@ try{
  assert.ok(!JSON.stringify(a.body).includes('PRIVATE_'));assert.ok(!JSON.stringify(a.body).includes('Title B'));assert.ok(!JSON.stringify(a.body).includes('Archive B'));
  const b=await call('B');assert.equal(b.body.due[0].title,'Title B');assert.equal(b.body.latestPacket.id,'packet-B');
  const empty=await call('C');assert.equal(empty.body.dueCount,0);assert.deepEqual(empty.body.recentNotes,[]);
+ for(const user of ['A','B']){
+  const essay={originalText:'PRIVATE_FULL_ESSAY_'+user,firstReview:{priorities:['Fix logic '+user]}};
+  const oral={item:{language:'English',prompt:'PRIVATE_PROMPT_'+user},nextStep:'Practice speaking '+user,answer:'PRIVATE_ANSWER_'+user};
+  for(const [kind,payload] of [['essay',essay],['oral-attempt',oral]])await db.prepare('INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').bind(kind+'-'+user,user,kind,'pku','Review '+user,JSON.stringify(payload),now,now).run();
+ }
+ const subjective=async user=>{const r=await mf.dispatchFetch('https://study.test/api/subjective-review',{headers:user?{'oai-authenticated-user-id':user}:{}});return {status:r.status,body:await r.json(),cache:r.headers.get('cache-control')};};
+ assert.equal((await subjective(null)).status,401);
+ const reviewA=await subjective('A');assert.equal(reviewA.status,200);assert.match(reviewA.cache,/no-store/);assert.equal(reviewA.body.items.length,2);assert.deepEqual(new Set(reviewA.body.items.map(x=>x.focus)),new Set(['Fix logic A','Practice speaking A']));assert.ok(!JSON.stringify(reviewA.body).includes('PRIVATE_'));assert.ok(!JSON.stringify(reviewA.body).includes('Review B'));
+ const reviewB=await subjective('B');assert.equal(reviewB.body.items.length,2);assert.ok(!JSON.stringify(reviewB.body).includes('Fix logic A'));
+ assert.match(read('lan/gateway.mjs'),/'\/api\/subjective-review'/);
  const html=read('public/index.html'),app=read('public/app.js'),study=read('app/literature/study.tsx'),gateway=read('lan/gateway.mjs');
  assert.match(html,/data-view="today"/);assert.match(html,/today\.js\?v=[a-f0-9]{12}/);assert.match(html,/href="\/reading-notes"/);
  assert.match(html,/academic-mobile-dock/);assert.match(app,/view==='today'/);assert.ok(study.includes('location.replace("/reading-notes"'));assert.match(gateway,/'\/api\/today'/);

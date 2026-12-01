@@ -22,6 +22,7 @@ const AIStudio = {
     progressTimer: null,
     progress: null,
     formDraft: null,
+    formOwner: null,
     busy: false,
     error: '',
     notice: '',
@@ -63,6 +64,8 @@ const AIStudio = {
   },
 
   attach() {
+    const owner=typeof PublicApp!=='undefined'?PublicApp.session?.userId||'':'';
+    if(this.state.formOwner!==null&&this.state.formOwner!==owner){this.state.formDraft=null;this.state.formOwner=null;this.state.notice='';}
     const screen = document.getElementById('screen');
     const form = document.getElementById('tier-form');
     if (!screen || !form) return;
@@ -158,7 +161,7 @@ const AIStudio = {
   captureForm() {
     const form=document.getElementById('ai-form');
     if(!form)return;
-    this.state.formDraft=Object.fromEntries(new FormData(form).entries());
+    this.state.formDraft=Object.fromEntries(new FormData(form).entries());this.state.formOwner=typeof PublicApp!=='undefined'?PublicApp.session?.userId||'':'';
   },
 
   restoreForm() {
@@ -167,6 +170,16 @@ const AIStudio = {
     const set=(name,value)=>{const field=form.elements.namedItem(name);if(field&&value!==undefined)field.value=value;};
     set('subject',draft.subject);this.renderTypeOptions();set('type',draft.type);this.renderCountOptions();
     for(const name of ['topic','difficulty','count','focus','words','minutes'])set(name,draft[name]);
+  },
+
+  prepareReview({focus,topic,type='correction'}) {
+    if(this.state.busy){toast('出题任务正在进行，请完成后再新建专项。');return false;}
+    const suggestion=String(focus||'').trim();if(!suggestion){toast('没有可用于练习的文字建议。');return false;}
+    if(this.state.formDraft&&(this.state.formDraft.topic||this.state.formDraft.focus)&&!confirm('当前 AI 出题配置会被新的专项草稿替换。继续？'))return false;
+    this.state.formDraft={subject:'英语',type: type==='writing'?'writing':'correction',topic:String(topic||'语言表达专项').trim().slice(0,60),focus:suggestion.slice(0,100),difficulty:'进阶',count:'1',minutes:'15'};
+    this.state.formOwner=typeof PublicApp!=='undefined'?PublicApp.session?.userId||'':'';
+    this.state.active=true;this.state.notice='已带入一条改进建议，请核对或删除涉及隐私的内容；只有点击生成后才会发送给出题服务。';
+    navigate('studio');return true;
   },
 
   readyPayload() {
