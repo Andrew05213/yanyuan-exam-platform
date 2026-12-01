@@ -236,3 +236,10 @@ dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto
  }
  #screen :is(button, a):focus-visible { outline-color: #8d682f; }
 }
+
+.flow-photo-list:has(.essay-page) { grid-template-columns: minmax(0,1fr); }
+.essay-page { min-width: 0; }
+.essay-page-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; }
+.essay-page-tools .btn { min-height: 44px; }
+.essay-page-text { white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px; }
+.essay-page summary { padding: 8px; cursor: pointer; }
