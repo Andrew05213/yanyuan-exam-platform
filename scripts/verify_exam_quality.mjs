@@ -36,3 +36,9 @@ assert.deepEqual(audit.items[0].questions[0].followups,oral.followups);
 assert.deepEqual(audit.items[0].questions[0].guide,oral.guide);
 const mathPool=['x²','x2'].map((stem,i)=>({...a,subject:'数学',questions:[{...a.questions[0],stem,sourceId:'math-'+i}]}));
 assert.equal(ctx.DifficultyEngine.available({...data,items:mathPool},{...c,subject:'数学'},c.rows[0]).length,2);
+
+const summaryItem=(section,answer,analysis)=>({...item,section,questions:[{...q,answer,analysis}]});
+assert.doesNotThrow(()=>checkExamQuality([summaryItem('math-multiple','AC','正确答案：C、A。')]));
+assert.throws(()=>checkExamQuality([summaryItem('math-multiple','AC','正确答案：AB。')]),/冲突/);
+assert.throws(()=>checkExamQuality([summaryItem('gap-seven','ABCDE','最终答案：BACDE。')]),/冲突/);
+assert.throws(()=>checkAudit(JSON.stringify({reviews:[{...review.reviews[0],answer:'B'}]}),[item]),/第 1 小题.*不一致/);
