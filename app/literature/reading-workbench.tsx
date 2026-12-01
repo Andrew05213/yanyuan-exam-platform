@@ -28,9 +28,10 @@ export function ReadingWorkbench({materials,enabled,initialWork,onDirty}:{materi
  const [question,setQuestion]=useState(""),[preview,setPreview]=useState<{body:{scope:string;task:string;question:string;language:string;excerpt:string};data:Preview}|null>(null),[result,setResult]=useState<ResearchResult|null>(null),[aiBusy,setAiBusy]=useState(false);
  const serial=useRef(0),aiSerial=useRef(0),compareSerial=useRef(0),saveLock=useRef(false),aiLock=useRef(false);
  const work=materials.find(w=>w.id===workId),other=materials.find(w=>w.id===comparison?.work),current=desk.passages.find(p=>p.id===desk.position),otherPassage=comparison?.desk.passages.find(p=>p.id===comparePos),matches=searchLiterature(materials,{query,language:lang});
+ const passageMatches=findPassages(desk,passageQuery);
  const passageIndex=desk.passages.findIndex(p=>p.id===desk.position);
  function goToPassage(id:string){
-  replace({...desk,position:id});
+  if(id!==desk.position) replace({...desk,position:id});
   setEditing(false);
   setMessage("");
  }
@@ -65,7 +66,7 @@ export function ReadingWorkbench({materials,enabled,initialWork,onDirty}:{materi
  <button type="button" onClick={()=>download("语料模板_"+work.id+".json",JSON.stringify({workId:work.id,passages:[{id:"p1",original:"",originalSource:"",translation:"",translationSource:"",annotation:""}]},null,2))}>下载本作品导入模板</button>
  <button type="button" disabled={busy||!importText.trim()} onClick={importDraft}>合并到当前草稿</button></details>
  <label>检索本作品选段<input value={passageQuery} maxLength={200} placeholder="原文、译文、来源、批注或段落编号" onChange={e=>setPassageQuery(e.target.value)}/></label>
- {passageQuery.trim()&&<ul>{findPassages(desk,passageQuery).map(p=><li key={p.id}><button type="button" disabled={busy} onClick={()=>goToPassage(p.id)}>第 {desk.passages.indexOf(p)+1} 段 · {(p.original||p.translation||p.originalSource||p.id).slice(0,60)}</button></li>)}{!findPassages(desk,passageQuery).length&&<li>未找到匹配选段</li>}</ul>}
+ {passageQuery.trim()&&<ul>{passageMatches.map(p=><li key={p.id}><button type="button" disabled={busy} onClick={()=>goToPassage(p.id)}>第 {desk.passages.indexOf(p)+1} 段 · {(p.original||p.translation||p.originalSource||p.id).slice(0,60)}</button></li>)}{!passageMatches.length&&<li>未找到匹配选段</li>}</ul>}
  {current&&<button type="button" disabled={busy||dirty} onClick={()=>download("文献引用_"+work.id+".txt",[work.author,work.title,languageName(metadataFor(work).languageId),work.source,"作品编号 "+work.id,"段落编号 "+current.id,"研习记录修订 "+revision,citationText(work.title,{...current,annotation:""})].filter(Boolean).join("\n"))}>导出已保存选段引用</button>}
  {loaded&&desk.passages.length>0&&<nav className="reader-pagination" aria-label="段落翻页">
  <button type="button" disabled={busy||passageIndex<=0} onClick={()=>goToPassage(desk.passages[passageIndex-1].id)}>上一段</button>
