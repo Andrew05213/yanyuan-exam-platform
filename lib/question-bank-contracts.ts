@@ -129,7 +129,7 @@ export function normaliseQuestion(raw: unknown, index: number, section: string):
   const seven=section==="gap-seven",size=seven?7:4;
   const options=stringList(entry.options,size,`第 ${index+1} 题选项`,MAX_OPTION,{required:true});
   if(options.length!==size)throw new BankContractError(`第 ${index+1} 题必须正好 ${size} 个选项。`);
-  if(new Set(options.map(option=>option.toLowerCase())).size!==size)throw new BankContractError(`第 ${index+1} 题选项重复。`);
+  if(new Set(options.map(option=>section.startsWith("math-")?option.normalize("NFC"):option.toLowerCase())).size!==size)throw new BankContractError(`第 ${index+1} 题选项重复。`);
   let answer=typeof entry.answer==="string"?entry.answer.trim().toUpperCase():"";
   if(seven){
     if(!/^[A-G]{5}$/.test(answer)||new Set(answer).size!==5)throw new BankContractError("七选五答案须有五个互不重复的 A–G 字母。");

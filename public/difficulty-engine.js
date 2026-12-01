@@ -5,7 +5,7 @@ const englishSections=['reading','cloze','gap-seven','literary','writing','corre
 const cjk=['modern','classical','poem'];
 const norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/\s+/gu,'').replace(/(?<=[\p{L}])[。.!?！？，,;；]+$/u,'');
 function passageKey(x){return ['modern','classical','poem','reading','cloze','gap-seven'].includes(x.section)&&x.text?'text:'+norm(x.text):x.materialId||null;}
-function keys(x){const key=x.subject==='数学'?s=>String(s||'').normalize('NFKC').replace(/\s+/gu,''):norm;return [...x.questions.flatMap(q=>[q.sourceId,JSON.stringify([norm(x.text||q.text),key(q.stem),(q.options||[]).map(key).sort()])]),...(passageKey(x)?['material:'+passageKey(x)]:[])];}
+function keys(x){const key=x.subject==='数学'?s=>String(s||'').normalize('NFC').trim():norm;return [...x.questions.flatMap(q=>[q.sourceId,JSON.stringify([key(x.text||q.text),key(q.stem),(q.options||[]).map(key).sort()])]),...(passageKey(x)?['material:'+passageKey(x)]:[])];}
 function uniquePool(pool,used=new Set()){const seen=new Set(used);return pool.filter(x=>{const k=keys(x);if(k.some(v=>seen.has(v)))return false;k.forEach(v=>seen.add(v));return true;});}
 function validate(c,data){
  if(!c||c.schema!=='tiers-v1'||!data.sections[c.subject]||!Array.isArray(c.rows)||!c.rows.length||c.rows.length>30)throw Error('分部分难度配置不完整。');

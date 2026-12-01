@@ -494,6 +494,15 @@ try{
   const reportFixture=await js("(()=>{const u=TierStudio.data.items.find(x=>x.subject==='英语'&&x.section==='mc'&&(!x.schoolIds||x.schoolIds.includes('pku'))&&x.questions[0].tag&&/^[A-D]$/.test(x.questions[0].answer));const c={schema:'tiers-v1',schoolId:'pku',subject:'英语',minutes:15,name:'Report fixture',topics:[],fullReadingSets:false,excludeAttempted:false,excludeGenerated:false,excludeMaterials:false,rows:[{section:'mc',tier:u.tier,count:1}]};const p=DifficultyEngine.makePacket({...TierStudio.data,items:[u]},c,Hub.data,{},()=>0.5);p.id='report-fixture-packet';const q=p.blocks[0].questions[0];return {tag:q.tag,packet:p,answers:{[q.id]:q.answer==='A'?'B':'A'}};})()");
   const reportRecord='report-fixture-'+width,reportTime=new Date().toISOString();
   await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind(reportRecord,'browser-fixture','written-attempt','pku','Report fixture',JSON.stringify({schema:2,packet:reportFixture.packet,answers:reportFixture.answers,completedAt:reportTime}),reportTime,reportTime).run();
+  // Reopen a saved attempt and follow the same archive action a student uses.
+  await js("location.hash="+JSON.stringify('#attempt/'+reportRecord));
+  await until("!!document.querySelector('[data-flow=archive-attempt-errors]')");
+  await js("document.querySelector('[data-flow=archive-attempt-errors]').click()");
+  await until("location.hash.startsWith('#mistake/') && !!document.querySelector('a[href*=reviewError]')");
+  const archivedId=await js("location.hash.slice('#mistake/'.length)");
+  const archived=await db.prepare("SELECT payload FROM archive_records WHERE owner_id=? AND id=? AND kind='error-set'").bind('browser-fixture',archivedId).first();
+  assert.equal(JSON.parse(archived.payload).sourceAttemptId,reportRecord);
+  assert.equal(await js("new URL(document.querySelector('a[href*=reviewError]').href).searchParams.get('reviewError')"),archivedId);
   await js("location.hash='#report'");
   await until("!!document.querySelector('#report-breakdown h2') && !!document.querySelector('[data-report-action=practice]')");
   assert.ok(await js("!!document.querySelector('#report-performance')"));

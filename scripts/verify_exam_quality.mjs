@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {checkExamQuality,checkAudit} from '../lib/exam-quality.ts';
+import {auditInput,checkExamQuality,checkAudit} from '../lib/exam-quality.ts';
 const q={stem:'Which result follows?',options:['A. one','two','three','four'],answer:'A',analysis:'故选 A。'};
 const item={text:'',questions:[q]};
 assert.equal(checkExamQuality([item]).length,1);
@@ -24,3 +24,15 @@ assert.ok(ctx.DifficultyEngine.preview(data,c).error);
 const catalog=JSON.parse(read('public/difficulty.json'));
 for(const [section,min] of [['gap-seven',4],['writing',11],['correction',8],['reading',17]])assert.ok(catalog.items.filter(x=>x.section===section).length>=min,section);
 console.log('PASS: deterministic quality checks, independent reviewer contract, content deduplication and expanded stock');
+
+// Superscripts and variable case can change a mathematical answer.
+const mathItem={...item,subject:'数学',questions:[{...q,options:['x²','x2','X','x']}]};
+assert.doesNotThrow(()=>checkExamQuality([mathItem]));
+const {normaliseQuestion}=await import('../lib/question-bank-contracts.ts');
+assert.doesNotThrow(()=>normaliseQuestion(mathItem.questions[0],0,'math-mc'));
+const oral={...q,guide:['按时间组织回答'],followups:['依据是什么？']};
+const audit=JSON.parse(auditInput([{...item,subject:'日语',section:'oral-interview',questions:[oral]}]));
+assert.deepEqual(audit.items[0].questions[0].followups,oral.followups);
+assert.deepEqual(audit.items[0].questions[0].guide,oral.guide);
+const mathPool=['x²','x2'].map((stem,i)=>({...a,subject:'数学',questions:[{...a.questions[0],stem,sourceId:'math-'+i}]}));
+assert.equal(ctx.DifficultyEngine.available({...data,items:mathPool},{...c,subject:'数学'},c.rows[0]).length,2);
