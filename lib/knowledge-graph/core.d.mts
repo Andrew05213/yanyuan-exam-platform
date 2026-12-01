@@ -1,6 +1,17 @@
 export type Node={id:string;kind:string;title:string;version:string;source:string;detail:string;href:string};
 export type State={concepts:{id:string;title:string;description:string;revision:number;createdAt:string;updatedAt:string}[];links:{id:string;from:string;to:string;relation:string;note:string;fromVersion:string;toVersion:string;createdAt:string;updatedAt:string;suggestion:boolean;suggestionId:string|null}[];dismissed:string[]};
-export type Input={resources:{id:string;title:string;author:string;era:string;theme:string;version:string}[];notes:{id:string;title:string;workId:string|null;tags:string|null;discipline:string|null;revision:number}[];projects:{id:string;title:string;revision:number;noteIds:string[]}[];weaknesses:{subject:string;tag:string;uniqueWrong:number;lastSeen:string}[];references?:{id:string;title:string;revision:number;authors:string[];year:string;tags:string[];noteIds:string[];projectIds:string[]}[]};
+export type Input={
+ resources:{id:string;title:string;author:string;era:string;theme:string;version:string}[];
+ notes:{id:string;title:string;workId:string|null;tags:string|null;discipline:string|null;revision:number}[];
+ projects:{id:string;title:string;revision:number;noteIds:string[]}[];
+ weaknesses:{subject:string;tag:string;uniqueWrong:number;lastSeen:string}[];
+ references?:{id:string;title:string;revision:number;authors:string[];year:string;tags:string[];noteIds:string[];projectIds:string[]}[];
+ records?:{id:string;kind:string;title:string;revision:number;schoolId:string;packetId?:string|null;sourceAttemptId?:string|null;parentId?:string|null;parentPacketId?:string|null;workId?:string|null}[];
+ questionSets?:{id:string;title:string;revision:number;subject:string;section:string;difficulty:string;reviewStatus:string}[];
+ imports?:{id:string;filename:string;revision:number;approved:boolean;questionCount:number}[];
+ plans?:{day:string;version:string;taskRefs:{kind:string;sourceId:string;evidenceId:string}[]}[];
+ researchRuns?:{id:string;title:string;version:string;projectId:string;task:string;selection:{kind:string;id:string}[]}[];
+};
 export const types:string[],relations:string[],derivedRelations:string[];
 export function blank():State;
 export function key(kind:string,...parts:string[]):string;
