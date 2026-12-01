@@ -12,13 +12,20 @@ const row=(db:Db,uid:string)=>db.prepare("SELECT version,payload FROM private_kn
 const safe=(v:unknown):v is string=>typeof v==="string"&&/^[A-Za-z0-9_-]{1,100}$/.test(v);
 const hash=async (s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))).map(x=>x.toString(16).padStart(2,"0")).join("");
 async function sources(db:Db,uid:string){
- // Load every override/deletion of a built-in resource so truncation never resurrects one.
- const [builtins,custom,notes,projects,records,library]=await Promise.all([
+ // Every private source is read through the authenticated owner id. Only metadata enters the graph;
+ // answers, essay bodies, note content, audio IDs and source documents remain in their own modules.
+ const [builtins,custom,notes,projects,records,trainingRows,plans,extras,examImports,questionSets,researchRuns,library]=await Promise.all([
   db.prepare("SELECT id,data,deleted FROM materials WHERE user_id=? AND id IN (SELECT value FROM json_each(?))").bind(uid,JSON.stringify(works.map(w=>w.id))).all<MaterialRow>(),
   db.prepare("SELECT id,data,deleted FROM materials WHERE user_id=? AND deleted=0 AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY id LIMIT 201").bind(uid,JSON.stringify(works.map(w=>w.id))).all<MaterialRow>(),
   db.prepare("SELECT id,title,work_id AS workId,tags,discipline,revision FROM entries WHERE user_id=? AND folder='active' ORDER BY updated_at DESC,id LIMIT 501").bind(uid).all<Input["notes"][number]>(),
   db.prepare("SELECT id,payload,revision FROM research_projects WHERE owner_id=? AND status='active' ORDER BY updated_at DESC,id LIMIT 201").bind(uid).all<{id:string;payload:string;revision:number}>(),
   db.prepare("SELECT id,length(cast(payload AS blob)) AS size FROM archive_records WHERE owner_id=? AND kind IN ('error-set','written-attempt') ORDER BY updated_at DESC,id LIMIT 2001").bind(uid).all<{id:string;size:number}>(),
+  db.prepare("SELECT id,kind,title,school_id AS schoolId,revision,updated_at AS updatedAt,json_extract(payload,'$.literatureWorkId') AS literatureWorkId,json_extract(payload,'$.packetId') AS packetId,json_extract(payload,'$.packet.id') AS nestedPacketId,json_extract(payload,'$.parentId') AS parentId FROM archive_records WHERE owner_id=? AND kind IN ('packet','oral-attempt','written-attempt','review-attempt','essay','error-set') ORDER BY updated_at DESC,id LIMIT 201").bind(uid).all<{id:string;kind:string;title:string;schoolId:string;revision:number;updatedAt:string;literatureWorkId:string|null;packetId:string|null;nestedPacketId:string|null;parentId:string|null}>(),
+  db.prepare("SELECT p.day,json_extract(t.value,'$.id') AS id,json_extract(t.value,'$.kind') AS kind,json_extract(t.value,'$.sourceId') AS sourceId,json_extract(t.value,'$.title') AS title,json_extract(t.value,'$.status') AS status,json_extract(t.value,'$.minutes') AS minutes,json_extract(t.value,'$.evidence.id') AS evidenceId FROM study_day_plans p,json_each(p.payload,'$.tasks') t WHERE p.user_id=? AND p.day>=? AND p.day<=? ORDER BY p.day DESC,CAST(t.key AS INTEGER) LIMIT 601").bind(uid,shift(today(),-45),shift(today(),90)).all<{day:string;id:string;kind:string;sourceId:string;title:string;status:string;minutes:number|null;evidenceId:string|null}>(),
+  db.prepare("SELECT p.day,json_extract(t.value,'$.id') AS id,json_extract(t.value,'$.title') AS title,json_extract(t.value,'$.actualMinutes') AS minutes FROM study_day_plans p,json_each(p.payload,'$.extra') t WHERE p.user_id=? AND p.day>=? AND p.day<=? ORDER BY p.day DESC,CAST(t.key AS INTEGER) LIMIT 101").bind(uid,shift(today(),-45),shift(today(),90)).all<{day:string;id:string;title:string;minutes:number|null}>(),
+  db.prepare("SELECT id,filename,source,revision,updated_at AS updatedAt,json_extract(payload,'$.approved') AS approved,COALESCE((SELECT SUM(json_array_length(json_extract(g.value,'$.questions'))) FROM json_each(private_exam_imports.payload,'$.groups') g),0) AS questionCount FROM private_exam_imports WHERE owner_id=? ORDER BY updated_at DESC,id LIMIT 31").bind(uid).all<{id:string;filename:string;source:string;revision:number;updatedAt:string;approved:number;questionCount:number}>(),
+  db.prepare("SELECT id,subject,section,difficulty,review_status AS reviewStatus,revision,updated_at AS updatedAt,json_extract(payload,'$.title') AS title,COALESCE(json_array_length(json_extract(payload,'$.questions')),0) AS questionCount FROM question_bank WHERE owner_id=? ORDER BY updated_at DESC,id LIMIT 101").bind(uid).all<{id:string;subject:string;section:string;difficulty:string;reviewStatus:string;revision:number;updatedAt:string;title:string|null;questionCount:number}>(),
+  db.prepare("SELECT id,version,updated_at AS updatedAt,json_extract(payload,'$.title') AS title,json_extract(payload,'$.projectId') AS projectId,json_extract(payload,'$.selection') AS selection,json_type(payload,'$.analysis') AS analysisType FROM private_research_runs WHERE user_id=? ORDER BY updated_at DESC,id LIMIT 21").bind(uid).all<{id:string;version:string;updatedAt:string;title:string;projectId:string;selection:string|null;analysisType:string|null}>(),
   readLibrary(db,uid),
  ]);
  const resources=await Promise.all(mergeMaterials([...builtins.results,...custom.results.slice(0,200)]).map(async r=>({id:r.id,title:r.title,author:r.author,era:r.era,theme:r.theme,version:await hash(JSON.stringify([r.title,r.author,r.era,r.theme,r.source]))})));
@@ -35,8 +42,48 @@ async function sources(db:Db,uid:string){
   rows.push(...r.results.map(v=>({...v,payload:JSON.parse(v.payload)})));
  }
  const report=buildLearningReport(rows);
- const input:Input={resources,notes:safeNotes,projects:inputProjects,weaknesses:report.tags,references:library.state.items.map(r=>({id:r.id,title:r.title,revision:r.revision,authors:r.authors,year:r.year,tags:r.tags,noteIds:r.noteIds,projectIds:r.projectIds}))};
- return {input,limits:{notes:notes.results.length>500,projects:projects.results.length>200,resources:custom.results.length>200,wrongRecords:records.results.length>2000||ids.length<Math.min(2000,records.results.length),wrongTags:report.tags.length>=30}};
+ const recordNames:Record<string,string>={"packet":"训练卷","oral-attempt":"口试作答","written-attempt":"笔试作答","review-attempt":"错题复习","essay":"作文与翻译","error-set":"错题档案"};
+ const recordHref=(kind:string,id:string)=>"#"+({packet:"packet/","essay":"essay/","error-set":"mistake/"}[kind]||"attempt/")+encodeURIComponent(id);
+ const graphRecords:NonNullable<Input["records"]>=trainingRows.results.filter(r=>safe(r.id)&&typeof r.title==="string").slice(0,200).map(r=>({
+  id:r.id,kindLabel:recordNames[r.kind]??"学习档案",title:r.title,revision:r.revision,updatedAt:r.updatedAt,schoolId:r.schoolId,
+  href:recordHref(r.kind,r.id),literatureWorkId:safe(r.literatureWorkId)?r.literatureWorkId:null,
+  packetId:safe(r.packetId)?r.packetId:null,nestedPacketId:safe(r.nestedPacketId)?r.nestedPacketId:null,
+  parentId:safe(r.parentId)?r.parentId:null,
+ }));
+ const taskKinds:Record<string,string>={"note-review":"笔记复习","error-review":"错题复习","target-training":"目标训练","project":"项目里程碑","manual":"自定义任务"};
+ const taskStatuses:Record<string,string>={planned:"待完成",done:"已完成",partial:"部分完成",skipped:"已跳过"};
+ const studyTasks:NonNullable<Input["studyTasks"]>=plans.results.filter(t=>safe(t.id)&&safe(t.sourceId)&&/^\d{4}-\d{2}-\d{2}$/.test(t.day)&&typeof t.title==="string").map(t=>({
+  id:t.id,day:t.day,title:t.title,kind:t.kind,kindLabel:taskKinds[t.kind]??"学习任务",status:t.status,
+  statusLabel:taskStatuses[t.status]??"已记录",sourceId:t.sourceId,minutes:Number.isSafeInteger(t.minutes)?t.minutes:null,
+  evidenceId:safe(t.evidenceId)?t.evidenceId:null,
+ }));
+ for(const t of extras.results)if(safe(t.id)&&/^\d{4}-\d{2}-\d{2}$/.test(t.day)&&typeof t.title==="string")studyTasks.push({
+  id:t.id,day:t.day,title:t.title,kind:"extra",kindLabel:"补充记录",status:"extra",statusLabel:"补充记录",sourceId:t.id,minutes:Number.isSafeInteger(t.minutes)?t.minutes:null,
+ });
+ const examSources:NonNullable<Input["examSources"]>=examImports.results.filter(x=>safe(x.id)).map(x=>({
+  id:x.id,filename:x.filename,revision:x.revision,updatedAt:x.updatedAt,approved:x.approved===1||x.approved===true,
+  questionCount:Number.isSafeInteger(x.questionCount)?x.questionCount:0,source:x.source,
+ }));
+ const questionGroups:NonNullable<Input["questionSets"]>=questionSets.results.filter(x=>safe(x.id)).map(x=>({
+  id:x.id,title:typeof x.title==="string"&&x.title.trim()?x.title:x.subject+" · "+x.section,
+  revision:x.revision,updatedAt:x.updatedAt,subject:x.subject,section:x.section,difficulty:x.difficulty,
+  reviewStatus:x.reviewStatus==="approved"?"已审核":"待审核",questionCount:Number.isSafeInteger(x.questionCount)?x.questionCount:0,
+ }));
+ const research:NonNullable<Input["researchRuns"]>=researchRuns.results.filter(x=>safe(x.id)&&typeof x.title==="string").map(x=>{
+  let selection:any[]=[];try{const value=x.selection?JSON.parse(x.selection):[];if(Array.isArray(value))selection=value.filter(s=>s&&["private","reference"].includes(s.kind)&&safe(s.id)).slice(0,4);}catch{}
+  return {id:x.id,title:x.title,version:x.version,updatedAt:x.updatedAt,projectId:safe(x.projectId)?x.projectId:"",analysis:x.analysisType==="object",selection};
+ });
+ const input:Input={
+  resources,notes:safeNotes,projects:inputProjects,weaknesses:report.tags,
+  references:library.state.items.map(r=>({id:r.id,title:r.title,revision:r.revision,authors:r.authors,year:r.year,tags:r.tags,noteIds:r.noteIds,projectIds:r.projectIds})),
+  records:graphRecords,studyTasks,examSources,questionSets:questionGroups,researchRuns:research,
+ };
+ return {input,limits:{
+  notes:notes.results.length>500,projects:projects.results.length>200,resources:custom.results.length>200,
+  wrongRecords:records.results.length>2000||ids.length<Math.min(2000,records.results.length),wrongTags:report.tags.length>=30,
+  trainingRecords:trainingRows.results.length>200,studyTasks:plans.results.length>600||extras.results.length>100,
+  examImports:examImports.results.length>30,questionSets:questionSets.results.length>100,researchRuns:researchRuns.results.length>20,
+ }};
 }
 function error(e:unknown){
  if(e instanceof AccessError)return fail(e);
