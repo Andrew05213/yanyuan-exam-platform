@@ -50,6 +50,7 @@ function performanceTrends(ordered:RecordRow[]){
 
 export function buildLearningReport(records:RecordRow[]){
  const ordered=[...new Map(records.map(r=>[r.id,r])).values()].sort((a,b)=>time(a).localeCompare(time(b))||a.id.localeCompare(b.id));
+ const visibleAttempts=new Set(ordered.filter(r=>r.kind==='written-attempt').map(r=>r.id));
  const wrong=new Map<string,{tag:string;subject:string;observations:number;lastSeen:string;source:string;sources:{id:string;kind:string}[]}>(),answered=new Set<string>();
  const errorSets=new Map<string,any>(),firstSeen=new Set<string>(),byTag=new Map<string,{subject:string;tag:string;first:{answered:number;correct:number};repeat:{answered:number;correct:number}}>();
  const first=bucket(),repeat=bucket(),all=bucket();let objectiveObservations=0,correctObservations=0,manualErrorObservations=0,unanswered=0;
@@ -64,7 +65,7 @@ export function buildLearningReport(records:RecordRow[]){
  };
  for(const r of ordered){const p=r.payload||{},occurred=time(r);
   if(r.kind==='error-set'&&Array.isArray(p.entries)){
-   errorSets.set(r.id,p);for(const e of p.entries){if(!e?.question)continue;const a=letters(e.selected),b=letters(e.correct),kind=e.question.kind||'mc';if(!a||!b||a===b||(kind==='mc'&&(a.length!==1||b.length!==1))||!['mc','multiple','indefinite'].includes(kind))continue;manualErrorObservations++;note(e.question,p.packet||{},occurred,r,e.context||{});}
+   errorSets.set(r.id,p);if(typeof p.sourceAttemptId==='string'&&visibleAttempts.has(p.sourceAttemptId))continue;for(const e of p.entries){if(!e?.question)continue;const a=letters(e.selected),b=letters(e.correct),kind=e.question.kind||'mc';if(!a||!b||a===b||(kind==='mc'&&(a.length!==1||b.length!==1))||!['mc','multiple','indefinite'].includes(kind))continue;manualErrorObservations++;note(e.question,p.packet||{},occurred,r,e.context||{});}
   }
   if(r.kind!=='written-attempt'||!p.packet||!p.answers||typeof p.answers!=='object')continue;
   for(const b of Array.isArray(p.packet.blocks)?p.packet.blocks:[])for(const q of Array.isArray(b?.questions)?b.questions:[]){
@@ -88,7 +89,7 @@ export function buildLearningReport(records:RecordRow[]){
  const tags=new Map<string,{tag:string;subject:string;uniqueWrong:number;observations:number;lastSeen:string;sources:{id:string;kind:string}[]}>();
  for(const w of wrong.values()){const k=JSON.stringify([w.subject,w.tag]),t=tags.get(k)||{tag:w.tag,subject:w.subject,uniqueWrong:0,observations:0,lastSeen:'',sources:[]};t.uniqueWrong++;t.observations+=w.observations;if(w.lastSeen>t.lastSeen)t.lastSeen=w.lastSeen;t.sources=[...new Map([...w.sources,...t.sources].map(s=>[s.id,s])).values()].slice(0,5);tags.set(k,t);}
  const latestReviews=new Map<string,RecordRow>();for(const r of ordered)if(r.kind==='review-attempt'&&errorSets.has(r.payload?.parentId)){const old=latestReviews.get(r.payload.parentId);if(!old||r.updatedAt>old.updatedAt||r.updatedAt===old.updatedAt&&r.id>old.id)latestReviews.set(r.payload.parentId,r);}
- let reviewAnswered=0,reviewCorrect=0;for(const [id,r] of latestReviews){const p=errorSets.get(id);for(const e of p.entries){if(!e)continue;const a=letters(r.payload.answers?.[e.qid]),b=letters(e.correct),kind=e.question?.kind||'mc';if(!a||!b||(kind==='mc'&&(a.length!==1||b.length!==1)))continue;reviewAnswered++;if(a===b)reviewCorrect++;}}
+ let reviewAnswered=0,reviewCorrect=0;for(const [id,r] of latestReviews){const p=errorSets.get(id);for(const e of p.entries){if(!e)continue;const a=letters(r.payload.answers?.[e.qid]),b=letters(e.correct),kind=e.question?.kind||'mc';if(!['mc','multiple','indefinite'].includes(kind)||!a||!b||(kind==='mc'&&(a.length!==1||b.length!==1)))continue;reviewAnswered++;if(a===b)reviewCorrect++;}}
  return {uniqueWrong:wrong.size,repeatWrong:[...wrong.values()].filter(w=>w.observations>1).length,objectiveObservations,correctObservations,uniqueAnswered:answered.size,reviewAnswered,reviewCorrect,reviewedSets:latestReviews.size,
   objective:{...all,first,repeat,byKind,unanswered},subjective,manualErrorObservations,performance:performanceTrends(ordered),
   tags:[...tags.values()].map(t=>({...t,...(byTag.get(JSON.stringify([t.subject,t.tag]))||{first:bucket(),repeat:bucket()})})).sort((a,b)=>b.uniqueWrong-a.uniqueWrong||b.observations-a.observations||a.tag.localeCompare(b.tag)).slice(0,30),
