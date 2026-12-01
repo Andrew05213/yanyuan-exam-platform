@@ -39,7 +39,7 @@ const KnowledgeGraph={
   root.querySelectorAll('[data-kg-node]').forEach(b=>{b.onclick=()=>this.load({focus:b.dataset.kgNode,edgeOffset:0,relation:''});});
  },
  href(n){
-  return /^(\/literature|\/reading-notes#note\/[A-Za-z0-9_-]+|#projects|#mistakes|#references|#today|#exam-imports|#studio|#deep-research|#(?:packet|attempt|essay|mistake)\/[A-Za-z0-9_-]{1,100})$/.test(n.href)?n.href:'';
+  return /^(\/literature|\/reading-notes#note\/[A-Za-z0-9_-]+|#projects|#mistakes|#references|#today|#exam-imports|#studio|#deep-research|\/?\?open(?:Import|Research)=[A-Za-z0-9_-]{1,100}#(?:exam-imports|deep-research)|#(?:packet|attempt|essay|mistake)\/[A-Za-z0-9_-]{1,100})$/.test(n.href)?n.href:'';
  },
  detail(root){
   const d=this.data,q=this.query,f=d.focus,e=v=>this.e(v);
