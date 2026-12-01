@@ -50,6 +50,7 @@ try{
   call('A',{focus:noteTask.id}),call('A',{focus:oral.id}),call('A',{focus:packet.id}),
   call('A',{focus:review.id}),call('A',{focus:researchTask.id})
  ]);
+ console.log('GRAPH ORAL EDGES',oralFocus.body.focus.edges);
  assert.ok(taskFocus.body.focus.edges.some(e=>e.relation==='task_source'&&e.to==='note:["same"]'));
  assert.ok(taskFocus.body.focus.edges.some(e=>e.relation==='task_evidence'&&e.to==='training:["graph-oral"]'));
  assert.ok(oralFocus.body.focus.edges.some(e=>e.relation==='training_resource'&&e.to==='resource:'+JSON.stringify([rid2])));
