@@ -55,5 +55,8 @@ try{
  assert.equal((await call('A',{action:'set-budget',version:reduced.body.version,budgetMinutes:-5})).status,400);
  assert.equal((await call('A')).body.plan.budgetMinutes,0);
  assert.equal((await call('B')).body.plan.tasks.length,0);
+ const now=new Date().toISOString();await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind('error-fixture','A','error-set','pku','Review mistakes','{}',now,now).run();
+ const candidate=(await call('A')).body.candidates.find(x=>x.kind==='error-review'&&x.sourceId==='error-fixture');assert.ok(candidate);assert.equal(candidate.href,'#mistake/error-fixture');assert.ok(!(await call('B')).body.candidates.some(x=>x.sourceId==='error-fixture'));
+ const later=new Date(Date.parse(date+'T00:00:00Z')+3*86400000).toISOString().slice(0,10);const schedule=await call('A',{action:'reschedule',taskId:candidate.id,due:later,rescheduleVersion:null});assert.equal(schedule.status,200,JSON.stringify(schedule.body));assert.equal((await call('A')).body.candidates.find(x=>x.id===candidate.id).due,later);assert.equal((await call('B',{action:'reschedule',taskId:candidate.id,due:later,rescheduleVersion:null})).status,404);
  console.log('PASS: private study planner, real source, preview, budget/rest, revision race, review schedule, weekly stats, extra records, reflection and deletion.');
 }finally{await mf.dispose();}

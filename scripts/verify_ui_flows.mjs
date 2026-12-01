@@ -180,4 +180,18 @@ for(const fail of [false,true]){
  await f.MistakeUI.loadSubjective();check(box.innerHTML.includes('&lt;advice&gt;'),true);check(box.innerHTML.includes('<advice>'),false);check(box.innerHTML.includes('#essay/essay-1'),true);
  const pending=deferred();f.ctx.fetch=()=>pending.promise;const task=f.MistakeUI.loadSubjective();f.PublicApp.session.userId='B';pending.resolve({ok:true,json:async()=>({items:[{id:'private',kind:'essay',title:'PRIVATE',focus:'PRIVATE'}]})});await task;check(box.innerHTML.includes('PRIVATE'),false);
 }
+// Archive only answered incorrect choice questions from a saved attempt, idempotently.
+{
+ const f=setup();f.PublicApp.session.authenticated=true;f.PublicApp.session.userId='A';const packet={id:'packet-test',schema:2,kind:'written',schoolId:'pku',title:'Exam',subject:'英语',count:5,blocks:[{title:'Part',text:'source',questions:[{id:1,kind:'mc',answer:'A',options:['a','b','c','d'],points:25,tag:'x'},{id:2,kind:'mc',answer:'B',options:['a','b','c','d'],points:25,tag:'x'},{id:3,kind:'mc',answer:'C',options:['a','b','c','d'],points:25,tag:'x'},{id:4,kind:'writing',points:25},{id:5,kind:'fill',accepted:['right'],points:25,tag:'grammar',stem:'Fill the blank',analysis:'Use right'}]}]};
+ const record={id:'attempt-1',kind:'written-attempt',schoolId:'pku',payload:{packet,answers:{1:'B',2:'B',4:'draft',5:'wrong'}}};let saved=null,calls=0;
+ f.Hub.api=async()=>{if(saved)return saved;throw Error('档案不存在');};f.Hub.store=async(kind,school,title,payload,meta)=>{calls++;saved={id:meta.id,payload};return saved;};
+ await f.MistakeUI.fromAttempt(record);check(calls,1);check(saved.payload.entries.length,2);check(saved.payload.entries[1].qid,5);check(saved.payload.entries[1].correct,'right');check(saved.payload.entries[0].qid,1);check(saved.payload.entries[0].selected,'B');check(saved.payload.sourceAttemptId,'attempt-1');check(saved.payload.entries[0].context.text,'source');f.Hub.paragraphs=s=>String(s);f.Hub.safeRich=s=>s;check(f.MistakeUI.redoHTML(saved.payload).includes('data-redo-answer="5"'),true);check(f.MistakeUI.markdown(saved.payload).includes('wrong'),true);
+ await f.MistakeUI.fromAttempt(record);check(calls,1);check(f.Hub.busy,false);
+}
+// A mistake link opens the planner review queue without accepting arbitrary route data.
+{
+ const f=setup();vm.runInContext(read('public/study-planner.js'),f.ctx);const planner=vm.runInContext('StudyPlanner',f.ctx);planner.load=()=>{};
+ f.ctx.location.href='https://site.test/?reviewError=error-123#today';planner.mount({});check(planner.tab,'review');check(planner.reviewSource,'error-123');
+ f.ctx.location.href='https://site.test/?reviewError=%3Cscript%3E#today';planner.mount({});check(planner.tab,'tasks');check(planner.reviewSource,'');
+}
 console.log('PASS: '+checks+' frontend grading, save failure, delayed request, essay edit, backup and template checks.');
