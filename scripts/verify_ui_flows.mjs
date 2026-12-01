@@ -198,6 +198,7 @@ for(const fail of [false,true]){
 {
  const f=setup();f.Hub.languageFor=()=> 'en';f.ctx.location.href='https://site.test/?readingPractice=ja&readingWork=genji&readingTask=jp-mono#task/pku/jp-mono';f.ctx.location.hash='#task/pku/jp-mono';f.Hub.page=()=>{};let task=null;f.Hub.renderTask=(...v)=>{task=v;};
  check(f.Hub.route('task/pku/jp-mono'),true);check(task[0].id,'jp-mono');check(task[4].workId,'genji');check(task[4].languageId,'ja');
+ f.Hub.languageFor=()=> 'de';f.ctx.location.href='https://site.test/?readingPractice=ja&readingWork=genji&readingTask=jp-borrow#task/pku/jp-mono';task=null;check(f.Hub.route('task/pku/jp-mono'),false);check(task,null);
 }
 {
  const f=setup(),item=schools.oralItems.find(x=>x.id==='jp-mono');f.Hub.languageFor=()=> 'en';f.Hub.renderTask(item,'pku',null,null,{workId:'genji',languageId:'ja'});check(f.Hub.draft.literatureWorkId,'genji');check(f.screen.innerHTML.includes('/literature?work=genji#reader'),true);check(f.screen.innerHTML.includes('/reading-notes'),true);
