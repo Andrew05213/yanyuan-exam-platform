@@ -21,7 +21,7 @@ try{
  const error={packet:{subject:'国别'},entries:[{question:{id:'test-question',stem:'test',answer:'A',tag:'actual-error-fixture'},selected:'B',correct:'A'}]};
  await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind('graph-error','A','error-set','pku','Actual error',JSON.stringify(error),stamp,stamp).run();
   const remainingResource=catalog.body.nodes.find(n=>n.id!==resource.id);assert.ok(remainingResource);const rid2=JSON.parse(remainingResource.id.slice(remainingResource.id.indexOf(':')+1))[0];
- await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at,revision) VALUES(?,?,?,?,?,?,?,?,?)").bind('graph-packet','A','packet','pku','Private training packet',JSON.stringify({kind:'oral'}),stamp,stamp,1).run();
+ await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at,revision) VALUES(?,?,?,?,?,?,?,?,?)").bind('graph-packet','A','packet','pku','Private training packet',JSON.stringify({kind:'written',blocks:[{questions:[{sourceId:'private-import:exam-graph-fixture:g1:q1'}]}]}),stamp,stamp,1).run();
  await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at,revision) VALUES(?,?,?,?,?,?,?,?,?)").bind('graph-oral','A','oral-attempt','pku','Private oral attempt',JSON.stringify({literatureWorkId:rid2,packetId:'graph-packet',answer:'PRIVATE ANSWER MUST NOT LEAK'}),stamp,stamp,2).run();
  await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at,revision) VALUES(?,?,?,?,?,?,?,?,?)").bind('graph-review','A','review-attempt','pku','Private review attempt',JSON.stringify({parentId:'graph-error',answers:{}}),stamp,stamp,1).run();
  const planDay=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
@@ -41,6 +41,7 @@ try{
  assert.ok(unified.body.edges.some(e=>e.relation==='task_evidence'&&e.to==='training:["graph-oral"]'));
  assert.ok(unified.body.edges.some(e=>e.relation==='training_resource'&&e.to==='resource:'+JSON.stringify([rid2])));
  assert.ok(unified.body.edges.some(e=>e.relation==='training_packet'&&e.to==='training:["graph-packet"]'));
+ assert.ok(unified.body.edges.some(e=>e.relation==='training_import'&&e.from==='training:["graph-packet"]'&&e.to==='exam_source:["exam-graph-fixture"]'));
  assert.ok(unified.body.edges.some(e=>e.relation==='review_parent'&&e.to==='training:["graph-error"]'));
  assert.ok(unified.body.edges.some(e=>e.relation==='research_project'&&e.to==='project:["own-project"]'));
  assert.ok(unified.body.edges.some(e=>e.relation==='research_note'&&e.to==='note:["same"]'));
