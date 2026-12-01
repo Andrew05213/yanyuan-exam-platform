@@ -70,7 +70,7 @@ async function sources(db:Db,uid:string){
   reviewStatus:x.reviewStatus==="approved"?"已审核":"待审核",questionCount:Number.isSafeInteger(x.questionCount)?x.questionCount:0,
  }));
  const research:NonNullable<Input["researchRuns"]>=researchRuns.results.filter(x=>safe(x.id)&&typeof x.title==="string").map(x=>{
-  let selection:any[]=[];try{const value=x.selection?JSON.parse(x.selection):[];if(Array.isArray(value))selection=value.filter(s=>s&&["private","reference"].includes(s.kind)&&safe(s.id)).slice(0,4);}catch{}
+  let selection:any[]=[];try{const value=x.selection?JSON.parse(x.selection):[];if(Array.isArray(value))selection=value.filter(s=>s&&(s.kind==="private"?safe(s.id):s.kind==="reference"&&typeof s.id==="string"&&s.id.length>0&&s.id.length<=1600)).slice(0,4);}catch{}
   return {id:x.id,title:x.title,version:x.version,updatedAt:x.updatedAt,projectId:safe(x.projectId)?x.projectId:"",analysis:x.analysisType==="object",selection};
  });
  const input:Input={
