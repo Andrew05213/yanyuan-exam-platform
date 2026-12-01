@@ -16,9 +16,10 @@ async function candidateId(kind:string,sourceId:string){
 }
 async function sources(db:Db,uid:string,date:string):Promise<{items:Source[];truncated:boolean}>{
  // Strict owner scope for new planner, no legacy-owner fallback or shared project body.
- const [notes,errors,admissions,projects,reviews,overrides]=await Promise.all([
+ const [notes,errors,training,admissions,projects,reviews,overrides]=await Promise.all([
   db.prepare("SELECT id,title,review_on AS due FROM entries WHERE user_id=? AND folder='active' AND length(trim(content))>0 AND review_on IS NOT NULL AND review_on<>'' ORDER BY review_on,id LIMIT 61").bind(uid).all<{id:string;title:string;due:string}>(),
   db.prepare("SELECT id,title FROM archive_records WHERE owner_id=? AND kind='error-set' ORDER BY updated_at DESC,id LIMIT 41").bind(uid).all<{id:string;title:string}>(),
+  db.prepare("SELECT id,kind,title FROM archive_records WHERE owner_id=? AND kind IN ('essay','oral-attempt','packet') ORDER BY updated_at DESC,id LIMIT 31").bind(uid).all<{id:string;kind:string;title:string}>(),
   db.prepare("SELECT payload FROM admissions_plans WHERE user_id=?").bind(uid).first<{payload:string}>(),
   db.prepare("SELECT p.id AS projectId,json_extract(p.payload,'$.title') AS projectTitle,json_extract(m.value,'$.id') AS milestoneId,json_extract(m.value,'$.title') AS title FROM research_projects p,json_each(p.payload,'$.milestones') m WHERE p.owner_id=? AND p.status='active' AND json_extract(m.value,'$.done')=0 ORDER BY p.updated_at DESC,p.id,m.key LIMIT 31").bind(uid).all<{projectId:string;projectTitle:string;milestoneId:string;title:string}>(),
   db.prepare("SELECT e.task_id AS id,e.level,e.due,e.occurred_at AS at FROM study_review_events e WHERE e.user_id=? AND e.day<=? AND e.day=(SELECT max(r.day) FROM study_review_events r WHERE r.user_id=e.user_id AND r.task_id=e.task_id AND r.day<=?) ORDER BY e.day DESC,e.task_id LIMIT 2001").bind(uid,date,date).all<{id:string;level:number;due:string;at:string}>(),
@@ -34,7 +35,12 @@ async function sources(db:Db,uid:string,date:string):Promise<{items:Source[];tru
   out.push({id,kind,sourceId,title:title.trim().slice(0,200)||"未命名任务",due:override&&(!saved||override.at>=saved.at)?override.due:saved?.due??due,subject,track:track.slice(0,80),href,sourceLabel,priority,minutes,level:saved?.level??0,rescheduleVersion:override?.version??null});
  }
  for(const n of notes.results.slice(0,60))await add("note-review",n.id,n.title,n.due,"研究","阅读研究","/reading-notes#note/"+encodeURIComponent(n.id),"到期笔记",2,15);
- for(const e of errors.results.slice(0,40))await add("error-review",e.id,e.title,date,"其他","通用训练","#mistakes","已保存错题组",1,20);
+ for(const e of errors.results.slice(0,40))await add("error-review",e.id,e.title,date,"其他","通用训练","#mistake/"+encodeURIComponent(e.id),"已保存错题组",1,20);
+ for(const item of training.results.slice(0,30)){
+  const isEssay=item.kind==="essay",isOral=item.kind==="oral-attempt";
+  const href=(isEssay?"#essay/":isOral?"#attempt/":"#packet/")+encodeURIComponent(item.id);
+  await add("target-training",item.id,item.title,null,"其他",isEssay?"作文与翻译":isOral?"口试训练":"笔试训练",href,isEssay?"作文原稿与批改":isOral?"口试录音与反馈":"已保存训练卷",1,20);
+ }
  if(admissions){
   const plan=admissionPlan(JSON.parse(admissions.payload)),a=assessAdmissions(plan);
   for(const s of a.results.filter(x=>x.status!=="excluded").slice(0,10)){
@@ -43,7 +49,7 @@ async function sources(db:Db,uid:string,date:string):Promise<{items:Source[];tru
   }
  }
  for(const p of projects.results.slice(0,30))await add("project",p.projectId+"_"+p.milestoneId,p.title,null,"研究",p.projectTitle,"#projects","本人研究里程碑",1,25);
- return {items:out,truncated:notes.results.length>60||errors.results.length>40||projects.results.length>30||reviews.results.length>2000||overrides.results.length>2000};
+ return {items:out,truncated:notes.results.length>60||errors.results.length>40||projects.results.length>30||training.results.length>30||reviews.results.length>2000||overrides.results.length>2000};
 }
 async function reschedule(db:Db,uid:string,date:string,b:any){
  if(date!==today()||!safeId(b.taskId))throw bad();
