@@ -29,26 +29,37 @@ try{
   {id:'note-task',kind:'note-review',sourceId:'same',title:'Private note review task',status:'done',minutes:15,evidence:{id:'graph-oral',kind:'oral-attempt'}},
   {id:'oral-task',kind:'target-training',sourceId:'graph-oral',title:'Private oral practice task',status:'partial',minutes:20}
  ],extra:[]};
- await db.prepare("INSERT INTO study_day_plans(user_id,day,version,payload,updated_at) VALUES(?,?,?,?,?)").bind('A',planDay,'plan-v1',JSON.stringify(plan),stamp).run();
- const planProbe=await db.prepare("SELECT p.day,json_extract(t.value,'$.id') AS id,json_extract(t.value,'$.sourceId') AS sourceId,json_extract(t.value,'$.title') AS title FROM (SELECT user_id,day,payload FROM study_day_plans WHERE user_id=? ORDER BY day DESC LIMIT 120) p,json_each(p.payload,'$.tasks') t").bind('A').all();console.log('GRAPH PLAN PROBE',planDay,planProbe.results);
- await db.prepare("INSERT INTO private_exam_imports(id,owner_id,sha256,filename,mime,size,object_key,source,source_url,rights,payload,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind('exam-graph-fixture','A','a'.repeat(64),'private-paper.pdf','application/pdf',123,'private-exam/fixture','School paper 2026','https://example.test/paper','private-use',JSON.stringify({approved:true,groups:[{questions:[{},{}]}]}),2,stamp,stamp).run();
+ await db.prepare("INSERT INTO study_day_plans(user_id,day,version,payload,updated_at) VALUES(?,?,?,?,?)").bind('A',planDay,'plan-v1',JSON.stringify(plan),stamp).run(); await db.prepare("INSERT INTO private_exam_imports(id,owner_id,sha256,filename,mime,size,object_key,source,source_url,rights,payload,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind('exam-graph-fixture','A','a'.repeat(64),'private-paper.pdf','application/pdf',123,'private-exam/fixture','School paper 2026','https://example.test/paper','private-use',JSON.stringify({approved:true,groups:[{questions:[{},{}]}]}),2,stamp,stamp).run();
  await db.prepare("INSERT INTO question_bank(id,owner_id,subject,section,difficulty,source,review_status,payload,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)").bind('ai-graph-fixture','A','英语','reading','进阶','ai','approved',JSON.stringify({title:'Private reading question set',questions:[{},{}]}),1,stamp,stamp).run();
  const researchRun={title:'Private deep research task',question:'PRIVATE RESEARCH QUESTION',projectId:'own-project',selection:[{kind:'private',id:'same',version:'a'.repeat(64)}],analysis:null};
  await db.prepare("INSERT INTO private_research_runs(user_id,id,version,payload,updated_at) VALUES(?,?,?,?,?)").bind('A','research-graph-fixture','run-v1',JSON.stringify(researchRun),stamp).run();
  const unified=await call('A');assert.equal(unified.status,200,JSON.stringify(unified.body));
- const kinds=new Set(unified.body.nodes.map(n=>n.kind));
- for(const kind of ['study_task','training','exam_source','question_set','research_run'])assert.ok(kinds.has(kind),'missing '+kind+'; limits='+JSON.stringify(unified.body.limits));
- assert.ok(unified.body.edges.some(e=>e.relation==='task_source'&&e.from.includes('note-task')&&e.to==='note:["same"]'));
- assert.ok(unified.body.edges.some(e=>e.relation==='task_evidence'&&e.to==='training:["graph-oral"]'));
- assert.ok(unified.body.edges.some(e=>e.relation==='training_resource'&&e.to==='resource:'+JSON.stringify([rid2])));
- assert.ok(unified.body.edges.some(e=>e.relation==='training_packet'&&e.to==='training:["graph-packet"]'));
- assert.ok(unified.body.edges.some(e=>e.relation==='training_import'&&e.from==='training:["graph-packet"]'&&e.to==='exam_source:["exam-graph-fixture"]'));
- assert.ok(unified.body.edges.some(e=>e.relation==='review_parent'&&e.to==='training:["graph-error"]'));
- assert.ok(unified.body.edges.some(e=>e.relation==='research_project'&&e.to==='project:["own-project"]'));
- assert.ok(unified.body.edges.some(e=>e.relation==='research_note'&&e.to==='note:["same"]'));
- assert.ok(!JSON.stringify(unified.body).includes('PRIVATE ANSWER MUST NOT LEAK'));
- assert.ok(!JSON.stringify(unified.body).includes('PRIVATE RESEARCH QUESTION'));
- assert.equal((await call('B')).body.nodes.some(n=>n.kind==='training'),false);
+ const [tasks,training,imports,questionSets,research]=await Promise.all([
+  call('A',{kind:'study_task'}),call('A',{kind:'training'}),call('A',{kind:'exam_source'}),
+  call('A',{kind:'question_set'}),call('A',{kind:'research_run'})
+ ]);
+ for(const [kind,result] of [['study_task',tasks],['training',training],['exam_source',imports],['question_set',questionSets],['research_run',research]])assert.ok(result.body.nodes.length>0,'missing '+kind);
+ const noteTask=tasks.body.nodes.find(n=>n.title==='Private note review task');
+ const oral=training.body.nodes.find(n=>n.id==='training:["graph-oral"]');
+ const packet=training.body.nodes.find(n=>n.id==='training:["graph-packet"]');
+ const review=training.body.nodes.find(n=>n.id==='training:["graph-review"]');
+ const researchTask=research.body.nodes.find(n=>n.id==='research_run:["research-graph-fixture"]');
+ assert.ok(noteTask&&oral&&packet&&review&&researchTask);
+ const [taskFocus,oralFocus,packetFocus,reviewFocus,researchFocus]=await Promise.all([
+  call('A',{focus:noteTask.id}),call('A',{focus:oral.id}),call('A',{focus:packet.id}),
+  call('A',{focus:review.id}),call('A',{focus:researchTask.id})
+ ]);
+ assert.ok(taskFocus.body.focus.edges.some(e=>e.relation==='task_source'&&e.to==='note:["same"]'));
+ assert.ok(taskFocus.body.focus.edges.some(e=>e.relation==='task_evidence'&&e.to==='training:["graph-oral"]'));
+ assert.ok(oralFocus.body.focus.edges.some(e=>e.relation==='training_resource'&&e.to==='resource:'+JSON.stringify([rid2])));
+ assert.ok(oralFocus.body.focus.edges.some(e=>e.relation==='training_packet'&&e.to==='training:["graph-packet"]'));
+ assert.ok(packetFocus.body.focus.edges.some(e=>e.relation==='training_import'&&e.to==='exam_source:["exam-graph-fixture"]'));
+ assert.ok(reviewFocus.body.focus.edges.some(e=>e.relation==='review_parent'&&e.to==='training:["graph-error"]'));
+ assert.ok(researchFocus.body.focus.edges.some(e=>e.relation==='research_project'&&e.to==='project:["own-project"]'));
+ assert.ok(researchFocus.body.focus.edges.some(e=>e.relation==='research_note'&&e.to==='note:["same"]'));
+ assert.ok(!JSON.stringify([unified.body,tasks.body,training.body,imports.body,questionSets.body,research.body,taskFocus.body,oralFocus.body,packetFocus.body,reviewFocus.body,researchFocus.body]).includes('PRIVATE ANSWER MUST NOT LEAK'));
+ assert.ok(!JSON.stringify([unified.body,tasks.body,training.body,imports.body,questionSets.body,research.body]).includes('PRIVATE RESEARCH QUESTION'));
+ assert.equal((await call('B',{kind:'training'})).body.nodes.length,0);
 
  const projects=await call('A',{kind:'project'});assert.equal(projects.body.total,1);assert.equal((await call('B',{kind:'project'})).body.total,0);const pf=(await call('A',{focus:projects.body.nodes[0].id})).body.focus;assert.equal(pf.edges.filter(e=>e.relation==='project_note').length,1);
 
