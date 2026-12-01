@@ -2,7 +2,7 @@
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Shared classic-script global.
 const OralAudioAnalysis={
  busy:false,loading:false,config:null,boundSource:null,mountVersion:0,requests:new Map(),
- init(){document.addEventListener('click',event=>{if(event.target.closest('[data-audio-analyze]'))this.analyze();if(event.target.closest('[data-audio-refresh]'))this.mount(Hub.draft);if(event.target.closest('[data-audio-use-transcript]'))this.useTranscript();const seek=event.target.closest('[data-audio-seek]');if(seek)this.seek(Number(seek.dataset.audioSeek));if(event.target.closest('[data-audio-use-practice]'))this.usePractice();});},
+ init(){document.addEventListener('click',event=>{if(event.target.closest('[data-audio-analyze]'))this.analyze();if(event.target.closest('[data-audio-refresh]'))this.mount(Hub.draft);if(event.target.closest('[data-audio-use-transcript]'))this.useTranscript();const seek=event.target.closest('[data-audio-seek]');if(seek)this.seek(Number(seek.dataset.audioSeek));if(event.target.closest('[data-audio-use-practice]'))this.usePractice();if(event.target.closest('[data-audio-plan]'))this.planPractice();});},
  html(){return '<section class="hub-panel flow-space" aria-label="原音口语分析"><h3>原音口语分析</h3><p>发音、语调和流利度的独立训练参考，不计入总分。限5分钟、10 MB以内的PCM WAV；不兼容格式仍能保存播放。</p><p id="oral-analysis-config" role="status">正在读取音频配置…</p><label class="hub-check"><input type="checkbox" id="oral-analysis-consent">我同意将本段录音和口试题目发送给上述服务商分析，可能产生API费用。</label><div class="toolbar"><button class="btn secondary" type="button" data-audio-analyze disabled>分析原始录音</button><button class="btn secondary" type="button" data-audio-refresh>刷新配置 / 已有结果</button></div><div id="oral-analysis-result" aria-live="polite"></div></section>';},
  async json(url,options={}){const r=await fetch(url,{credentials:'same-origin',cache:'no-store',...options}),data=await r.json();if(!r.ok)throw Error(data.error||'原音分析请求失败。');return data;},
  fingerprint(d){return JSON.stringify([PublicApp.session.userId||'',d?.audioId||'',d?.item||null]);},
@@ -19,6 +19,7 @@ const OralAudioAnalysis={
  },
  seek(seconds){const player=document.querySelector('#hub-oral-player');if(!player||!Number.isFinite(seconds)||seconds<0)return;player.currentTime=seconds;player.play().catch(()=>toast('请点击播放器继续播放。'));},
  usePractice(){const field=document.querySelector('[data-hub-field="nextStep"]'),result=this.transcript;if(!field||!result||result.source!==this.fingerprint(Hub.draft))return;const text=result.practice.join('\n');if(!text)return;if(field.value.trim()&&!confirm('将用模型建议替换现有下次改进内容。继续？'))return;field.value=text.slice(0,40000);field.dispatchEvent(new Event('input',{bubbles:true}));field.focus();toast('已填入建议，核对后请保存作答与复盘。');},
+ planPractice(){const d=Hub.draft,result=this.transcript;if(!d?.meta||d.dirty){toast('请先保存当前口语作答和复盘。');return;}if(!result||result.source!==this.fingerprint(d)||!result.practice[0])return;ReportPractice.suggestion={title:('口语训练 · '+result.practice[0]).slice(0,200),minutes:15};navigate('today');},
  useTranscript(){
   const draft=Hub.draft,field=document.querySelector('#hub-answer');
   if(!draft||!field||!this.transcript||this.transcript.source!==this.fingerprint(draft))return;

@@ -162,4 +162,15 @@ for(const fail of [false,true]){
  checkbox.closest=()=>({querySelectorAll:()=>[]});f.MistakeUI.change({target:checkbox});check(Object.hasOwn(f.MistakeUI.redoAnswers,1),false);
 }
 
+// OCR line coordinates render as an escaped, selectable overlay on the actual page.
+{
+ const f=setup(),w=f.WritingUI;w.draft={images:[{id:'asset-test',filename:'page.jpg',ocrText:'line',ocrLines:[{text:'<line>',bbox:{x0:10,y0:20,x1:60,y1:40}}]}]};
+ const html=w.imagesHTML();check(html.includes('data-flow="essay-crop-select"'),true);check(html.includes('&lt;line&gt;'),true);
+ const img={naturalWidth:100,naturalHeight:100,scrollIntoView(){}},mark={style:{},hidden:true};f.nodes.set('#essay-page-image',img);f.nodes.set('.essay-ocr-highlight',mark);w.highlightLine(0);check(mark.hidden,false);check(mark.style.left,'10%');check(mark.style.height,'20%');
+}
+// Suggestions are only offered from an already-saved, unmodified review.
+{
+ const f=setup();f.ctx.ReportPractice={suggestion:null};let destination='';f.ctx.navigate=x=>{destination=x;};f.WritingUI.draft={latestReview:{priorities:['Revise grammar']}};f.WritingUI.record={id:'essay'};f.WritingUI.dirty=false;
+ await f.WritingUI.click('essay-plan',{});check(destination,'today');check(f.ctx.ReportPractice.suggestion.title,'作文复习 · Revise grammar');f.WritingUI.dirty=true;destination='';await f.WritingUI.click('essay-plan',{});check(destination,'');
+}
 console.log('PASS: '+checks+' frontend grading, save failure, delayed request, essay edit, backup and template checks.');
