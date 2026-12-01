@@ -417,4 +417,14 @@ for(const [subject,type,label,counts] of [["语文","cn-mc","语文单项选择"
  }
 }
 
+{
+ let destination='',requests=0,approve=false;
+ const ctx={document:{getElementById:()=>null},Hub:{},PublicApp:{session:{userId:'A'}},navigate:x=>{destination=x;},toast:()=>{},confirm:()=>approve,fetch:()=>{requests++;}};
+ const target=runInNewContext(readFileSync(new URL('../public/ai-questions.js',import.meta.url),'utf8')+'\nAIStudio',ctx);
+ ok('review suggestion opens editable AI draft without requesting a model',()=>{assert.equal(target.prepareReview({focus:'Improve argument',topic:'Writing',type:'writing'}),true);assert.equal(target.state.formDraft.focus,'Improve argument');assert.equal(target.state.formDraft.type,'writing');assert.equal(destination,'studio');assert.equal(requests,0);assert.equal(target.state.formOwner,'A');});
+ ok('declining replacement preserves the existing AI draft',()=>{assert.equal(target.prepareReview({focus:'Other',topic:'Other'}),false);assert.equal(target.state.formDraft.focus,'Improve argument');});
+ approve=true;target.state.busy=true;
+ ok('busy generation cannot be replaced',()=>{assert.equal(target.prepareReview({focus:'Other'}),false);assert.equal(target.state.formDraft.focus,'Improve argument');});
+}
+
 console.log(`\n${passed} checks passed${process.exitCode ? ", with failures" : ""}.`);
