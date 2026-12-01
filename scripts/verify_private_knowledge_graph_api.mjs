@@ -37,7 +37,7 @@ try{
  await db.prepare("INSERT INTO private_research_runs(user_id,id,version,payload,updated_at) VALUES(?,?,?,?,?)").bind('A','research-graph-fixture','run-v1',JSON.stringify(researchRun),stamp).run();
  const unified=await call('A');assert.equal(unified.status,200,JSON.stringify(unified.body));
  const kinds=new Set(unified.body.nodes.map(n=>n.kind));
- for(const kind of ['study_task','training','exam_source','question_set','research_run'])assert.ok(kinds.has(kind),'missing '+kind);
+ for(const kind of ['study_task','training','exam_source','question_set','research_run'])assert.ok(kinds.has(kind),'missing '+kind+'; limits='+JSON.stringify(unified.body.limits));
  assert.ok(unified.body.edges.some(e=>e.relation==='task_source'&&e.from.includes('note-task')&&e.to==='note:["same"]'));
  assert.ok(unified.body.edges.some(e=>e.relation==='task_evidence'&&e.to==='training:["graph-oral"]'));
  assert.ok(unified.body.edges.some(e=>e.relation==='training_resource'&&e.to==='resource:'+JSON.stringify([rid2])));
