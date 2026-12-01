@@ -173,4 +173,11 @@ for(const fail of [false,true]){
  const f=setup();f.ctx.ReportPractice={suggestion:null};let destination='';f.ctx.navigate=x=>{destination=x;};f.WritingUI.draft={latestReview:{priorities:['Revise grammar']}};f.WritingUI.record={id:'essay'};f.WritingUI.dirty=false;
  await f.WritingUI.click('essay-plan',{});check(destination,'today');check(f.ctx.ReportPractice.suggestion.title,'作文复习 · Revise grammar');f.WritingUI.dirty=true;destination='';await f.WritingUI.click('essay-plan',{});check(destination,'');
 }
+// Subjective review displays only escaped data and drops a response for a changed account.
+{
+ const f=setup(),box={innerHTML:'',textContent:''};f.nodes.set('#subjective-review-list',box);f.PublicApp.session.userId='A';f.Hub.routeToken=2;
+ f.ctx.fetch=async()=>({ok:true,json:async()=>({items:[{id:'essay-1',kind:'essay',title:'<title>',focus:'<advice>'}],truncated:false})});
+ await f.MistakeUI.loadSubjective();check(box.innerHTML.includes('&lt;advice&gt;'),true);check(box.innerHTML.includes('<advice>'),false);check(box.innerHTML.includes('#essay/essay-1'),true);
+ const pending=deferred();f.ctx.fetch=()=>pending.promise;const task=f.MistakeUI.loadSubjective();f.PublicApp.session.userId='B';pending.resolve({ok:true,json:async()=>({items:[{id:'private',kind:'essay',title:'PRIVATE',focus:'PRIVATE'}]})});await task;check(box.innerHTML.includes('PRIVATE'),false);
+}
 console.log('PASS: '+checks+' frontend grading, save failure, delayed request, essay edit, backup and template checks.');
