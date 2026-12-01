@@ -45,12 +45,10 @@ try{
  const review=training.body.nodes.find(n=>n.id==='training:["graph-review"]');
  const researchTask=research.body.nodes.find(n=>n.id==='research_run:["research-graph-fixture"]');
  assert.ok(noteTask&&oral&&packet&&review&&researchTask);
- const packetProbe=await db.prepare("SELECT json_extract(payload,'$.packetId') AS packetId,kind FROM archive_records WHERE id='graph-oral'").first();console.log('GRAPH PACKET PROBE',packetProbe);
  const [taskFocus,oralFocus,packetFocus,reviewFocus,researchFocus]=await Promise.all([
   call('A',{focus:noteTask.id}),call('A',{focus:oral.id}),call('A',{focus:packet.id}),
   call('A',{focus:review.id}),call('A',{focus:researchTask.id})
  ]);
- console.log('GRAPH ORAL EDGES',oralFocus.body.focus.edges);
  assert.ok(taskFocus.body.focus.edges.some(e=>e.relation==='task_source'&&e.to==='note:["same"]'));
  assert.ok(taskFocus.body.focus.edges.some(e=>e.relation==='task_evidence'&&e.to==='training:["graph-oral"]'));
  assert.ok(oralFocus.body.focus.edges.some(e=>e.relation==='training_resource'&&e.to==='resource:'+JSON.stringify([rid2])));
