@@ -31,6 +31,7 @@ const linkedFixture={
   {id:'training-task',day:'2026-11-30',title:'完成口试复盘',kind:'target-training',kindLabel:'目标训练',status:'partial',statusLabel:'部分完成',sourceId:'oral-1',minutes:20}
  ],
  examSources:[{id:'exam-1',filename:'原始试卷.pdf',revision:2,updatedAt:'2026-11-30T04:00:00.000Z',approved:true,questionCount:20,source:'校内预测卷'}],
+ importLinks:[{recordId:'packet-1',examId:'exam-1'}],
  questionSets:[{id:'qset-1',title:'英语阅读题组',revision:1,updatedAt:'2026-11-30T05:00:00.000Z',subject:'英语',section:'阅读',difficulty:'进阶',reviewStatus:'已审核',questionCount:8}],
  researchRuns:[{id:'research-1',title:'日本文学审美研究',version:'v1',updatedAt:'2026-11-30T06:00:00.000Z',projectId:'p',analysis:true,selection:[{kind:'private',id:'n'},{kind:'reference',id:'https://example.test/paper'}]}]
 };
@@ -45,6 +46,7 @@ assert.ok(linked.edges.some(e=>e.relation==='task_evidence'&&e.to===key('trainin
 assert.ok(linked.edges.some(e=>e.relation==='training_resource'&&e.from===key('training','oral-1')&&e.to===key('resource','r')));
 assert.ok(linked.edges.some(e=>e.relation==='training_packet'&&e.from===key('training','oral-1')&&e.to===key('training','packet-1')));
 assert.ok(linked.edges.some(e=>e.relation==='review_parent'&&e.from===key('training','review-1')&&e.to===key('training','error-1')));
+assert.ok(linked.edges.some(e=>e.relation==='training_import'&&e.from===key('training','packet-1')&&e.to===key('exam_source','exam-1')));
 assert.ok(linked.edges.some(e=>e.relation==='research_project'&&e.from===key('research_run','research-1')&&e.to===key('project','p')));
 assert.ok(linked.edges.some(e=>e.relation==='research_note'&&e.to===key('note','n')));
 assert.ok(linked.edges.some(e=>e.relation==='research_reference'&&e.to===key('reference','https://example.test/paper')));
