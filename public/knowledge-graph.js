@@ -2,7 +2,7 @@
 const KnowledgeGraph={
  serial:0,controller:null,root:null,data:null,busy:false,query:null,zoom:1,
  kinds:{resource:'资料',author:'署名',era:'时代',topic:'主题标签',note:'笔记',project:'研究项目',weakness:'历史错题知识点',concept:'自定义概念',reference:'学术文献',study_task:'每日学习任务',training:'训练与学习档案',exam_source:'原始试卷',question_set:'个人题库',research_run:'深度研究任务'},
- relations:{related_to:'相关',supports:'支持',contrasts:'对照或反驳',cites:'引用',defines:'定义',authored_by:'署名',classified_in:'时代分类',has_theme:'资料主题',note_on:'笔记对应资料',tagged_with:'笔记标签',project_note:'项目关联笔记',observed_wrong_tag:'实际错题标签',reference_note:'文献关联笔记',reference_project:'文献关联项目',task_source:'任务来源',task_evidence:'完成凭据',training_resource:'训练关联作品',training_packet:'关联训练卷',review_parent:'复习对应错题',research_project:'研究项目',research_note:'研究笔记',research_reference:'研究文献'},
+ relations:{related_to:'相关',supports:'支持',contrasts:'对照或反驳',cites:'引用',defines:'定义',authored_by:'署名',classified_in:'时代分类',has_theme:'资料主题',note_on:'笔记对应资料',tagged_with:'笔记标签',project_note:'项目关联笔记',observed_wrong_tag:'实际错题标签',reference_note:'文献关联笔记',reference_project:'文献关联项目',task_source:'任务来源',task_evidence:'完成凭据',training_resource:'训练关联作品',training_packet:'关联训练卷',review_parent:'复习对应错题',research_project:'研究项目',research_note:'研究笔记',research_reference:'研究文献',training_import:'原始试卷来源'},
  manual:['related_to','supports','contrasts','cites','defines'],
  colors:{resource:'#426D9B',author:'#8769A7',era:'#8A7650',topic:'#B28C45',note:'#42957E',project:'#B76C4F',weakness:'#6D8197',concept:'#244A75',reference:'#8B6742',study_task:'#4C8A91',training:'#B56B54',exam_source:'#7D718F',question_set:'#9B8152',research_run:'#557B9D'},
  e(v){return escapeHTML(String(v??''));},
