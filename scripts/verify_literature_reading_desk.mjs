@@ -8,7 +8,7 @@ const {Miniflare}=require(createRequire(require.resolve('wrangler')).resolve('mi
 const root=path.resolve('dist/server');
 const paths=readdirSync(root,{recursive:true}).filter(f=>/\.m?js$/.test(f)&&f!=='index.js');
 const mf=new Miniflare({modules:['index.js',...paths].map(f=>({type:'ESModule',path:path.join(root,f)})),modulesRoot:root,compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],d1Databases:['DB'],r2Buckets:['BUCKET']});
-import {blankPassage,validateDesk,passageAnchor,annotationStale,citationText} from '../lib/literature-reading-desk.ts';
+import {importCorpus,findPassages,blankPassage,validateDesk,passageAnchor,annotationStale,citationText} from '../lib/literature-reading-desk.ts';
 const url='https://study.test/api/literature/reading-desk?work=world_en-hamlet';
 function call(user,b,origin){return mf.dispatchFetch(url,{method:b?'PUT':'GET',headers:{...(user?{'oai-authenticated-user-id':user,'oai-authenticated-user-email':user+'@qa.invalid'}:{}),...(b?{'Content-Type':'application/json'}:{}),...(origin?{Origin:origin}:{})},body:b?JSON.stringify(b):undefined});}
 try{
@@ -16,6 +16,19 @@ try{
  const p={...blankPassage('p1'),original:'Synthetic original',translation:'合成测试译文',originalSource:'QA original p.1',translationSource:'QA translation p.2',annotation:'QA note'};p.anchor=passageAnchor(p);
  const desk={schema:1,position:p.id,passages:[p]};assert.deepEqual(validateDesk(desk),desk);assert.equal(annotationStale(p),false);assert.equal(annotationStale({...p,original:'changed'}),true);assert.ok(citationText('QA',{...p,original:'changed'}).includes('旧选段版本'));
  assert.equal(validateDesk({...desk,position:'missing'}),null);assert.equal(validateDesk({...desk,passages:[p,p]}),null);assert.equal(validateDesk({...desk,passages:[{...p,originalSource:''}]}),null);
+ const bundle=JSON.stringify({workId:"test",desk});
+ assert.equal(importCorpus("test",desk,bundle),desk);
+ assert.throws(()=>importCorpus("other",desk,bundle),/作品/);
+ assert.throws(()=>importCorpus("test",{...desk,passages:[{...p,annotation:"different"}]},bundle),/同编号/);
+ const imported=importCorpus("test",{schema:1,position:"",passages:[]},bundle);
+ assert.deepEqual(imported,desk);
+ const external={id:"paragraph",original:"Corpus example",originalSource:"Fixture p.2",annotation:"Note"};
+ const merged=importCorpus("test",desk,JSON.stringify({workId:"test",passages:[external]}));
+ assert.equal(merged.passages.length,2);
+ assert.equal(annotationStale(merged.passages[1]),false);
+ assert.throws(()=>importCorpus("test",desk,JSON.stringify({workId:"test",passages:[{...external,originalSource:""}]})),/来源/);
+ assert.deepEqual(findPassages(imported,"Ｓynthetic"),[p]);
+ assert.deepEqual(findPassages(imported,"合成"),[p]);
  assert.equal((await call(null)).status,401);assert.equal((await call('A',{revision:0,desk})).status,400);
  assert.equal((await call('A',{revision:0,desk,rightsConfirmed:true},'https://other.invalid')).status,403);
  assert.equal((await call('A',{revision:0,desk,rightsConfirmed:true})).status,200);
