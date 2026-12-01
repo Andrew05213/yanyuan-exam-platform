@@ -41,7 +41,7 @@ function makePacket(data,c,hub,state={},rng=Math.random){
  b.kind=b.section;b.title=(data.sections[c.subject].find(s=>s.id===b.section).label)+' · '+label(data,c.subject,b.tier)+' · '+b.title;return b;});
  if(sequence<1||sequence>100)throw Error('本版每卷须为1至100小题；完整材料不可拆散。');
  const all=blocks.flatMap(b=>b.questions),counts={};for(const b of blocks)counts[b.section]=(counts[b.section]||0)+b.questions.length;
- const pku=c.subject==='英语'&&sequence===50&&counts.mc===20&&counts.cloze===15&&counts.reading===15;
+ const pku=c.schoolId==='pku'&&c.subject==='英语'&&sequence===50&&counts.mc===20&&counts.cloze===15&&counts.reading===15;
  let n=0;for(const b of blocks)for(const q of b.questions)q.points=pku?{mc:2,cloze:1,reading:3}[b.section]:Math.floor(100/sequence)+(++n<=100%sequence?1:0);
  const packet={schema:2,kind:'written',subject:c.subject,schoolId:c.schoolId,schoolName:school.name+' · '+school.track,title:school.short+' · '+(c.name||c.subject+'分部分模拟卷'),createdAt:new Date().toISOString(),minutes:c.minutes,count:sequence,totalPoints:100,config:clone(c),difficultyVersion:data.version,blocks,note:(school.examStandardStatus==='pending'?'考试标准待补充；当前为通用练习，不代表该校正式考试。':'')+'各部分独立按已标注档位抽取；混合已标级不代表固定难度。分级为编辑暂定，尚未经群体实测等值。'+(pku?'本卷采用20道词汇语法×2分、15道完形×1分、15道阅读×3分。':'本卷按题量均分折合100分，分值属于训练设置。')+'主观题待实际批改。'};
  root.WorkflowEngine.validatePacket(packet);return packet;
