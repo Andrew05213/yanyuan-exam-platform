@@ -18,6 +18,7 @@ try{
  assert.equal((await call('A',{focus:resource.id})).status,404);assert.equal((await call('B',{focus:resource.id})).status,200);
  const project={id:'own-project',title:'Own project fixture',links:[{ownerId:'A',noteId:'same'},{ownerId:'B',noteId:'same'}]};
  await db.prepare("INSERT INTO research_projects(id,owner_id,payload,status,revision,updated_at) VALUES(?,?,?,?,?,?)").bind('own-project','A',JSON.stringify(project),'active',1,stamp).run();
+ const remainingResource=catalog.body.nodes.find(n=>n.id!==resource.id);assert.ok(remainingResource);const rid2=JSON.parse(remainingResource.id.slice(remainingResource.id.indexOf(':')+1))[0];
  await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at,revision) VALUES(?,?,?,?,?,?,?,?,?)").bind('graph-packet','A','packet','pku','Private training packet',JSON.stringify({kind:'oral'}),stamp,stamp,1).run();
  await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at,revision) VALUES(?,?,?,?,?,?,?,?,?)").bind('graph-oral','A','oral-attempt','pku','Private oral attempt',JSON.stringify({literatureWorkId:rid2,packetId:'graph-packet',answer:'PRIVATE ANSWER MUST NOT LEAK'}),stamp,stamp,2).run();
  await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at,revision) VALUES(?,?,?,?,?,?,?,?,?)").bind('graph-review','A','review-attempt','pku','Private review attempt',JSON.stringify({parentId:'graph-error',answers:{}}),stamp,stamp,1).run();
