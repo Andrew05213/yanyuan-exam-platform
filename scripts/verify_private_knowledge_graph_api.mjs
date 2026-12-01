@@ -19,9 +19,31 @@ try{
  const project={id:'own-project',title:'Own project fixture',links:[{ownerId:'A',noteId:'same'},{ownerId:'B',noteId:'same'}]};
  await db.prepare("INSERT INTO research_projects(id,owner_id,payload,status,revision,updated_at) VALUES(?,?,?,?,?,?)").bind('own-project','A',JSON.stringify(project),'active',1,stamp).run();
  const projects=await call('A',{kind:'project'});assert.equal(projects.body.total,1);assert.equal((await call('B',{kind:'project'})).body.total,0);const pf=(await call('A',{focus:projects.body.nodes[0].id})).body.focus;assert.equal(pf.edges.filter(e=>e.relation==='project_note').length,1);
- const error={packet:{subject:'国别'},entries:[{question:{id:'test-question',stem:'test',answer:'A',tag:'actual-error-fixture'},selected:'B',correct:'A'}]};
- await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind('graph-error','A','error-set','pku','Actual error',JSON.stringify(error),stamp,stamp).run();
+  const packet={schema:1,kind:'written',title:'Graph packet',id:'graph-packet'};
+  const archiveRows=[
+   ['graph-packet','packet','Graph packet',packet],
+   ['graph-written','written-attempt','Graph written attempt',{packet:{...packet},answers:{1:'A'}}],
+   ['graph-oral','oral-attempt','Graph oral attempt',{packetId:'graph-packet',literatureWorkId:rid,item:{title:'Oral'}}],
+   ['graph-essay','essay','Graph essay',{parentPacketId:'graph-packet',originalText:'private essay text'}],
+   ['graph-review','review-attempt','Graph review',{parentId:'graph-error',answers:{1:'A'}}]
+  ];
+  for(const [id,kind,title,payload] of archiveRows)await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind(id,'A',kind,'pku',title,JSON.stringify(payload),stamp,stamp).run();
+  const error={packet:{...packet},sourceAttemptId:'graph-written',entries:[{question:{id:'test-question',stem:'test',answer:'A',tag:'actual-error-fixture'},selected:'B',correct:'A'}]};
+  await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind('graph-error','A','error-set','pku','Actual error',JSON.stringify(error),stamp,stamp).run();
+  await db.prepare("INSERT INTO question_bank(id,owner_id,subject,section,difficulty,source,review_status,payload,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)").bind('graph-qset','A','英语','reading','进阶','ai','approved',JSON.stringify({title:'Saved reading unit',questions:[]}),1,stamp,stamp).run();
+  await db.prepare("INSERT INTO private_exam_imports(id,owner_id,sha256,filename,mime,size,object_key,source,source_url,rights,payload,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind('graph-import','A','sha-graph-import','source.pdf','application/pdf',1,'private-exam/graph-import','学校模拟卷','','private-use',JSON.stringify({approved:true,groups:[{questions:[{}]}]}),1,stamp,stamp).run();
+  await db.prepare("INSERT INTO study_day_plans(user_id,day,version,payload,updated_at) VALUES(?,?,?,?,?)").bind('A','2026-12-01','plan-v1',JSON.stringify({date:'2026-12-01',tasks:[{id:'task-1',kind:'error-review',sourceId:'graph-error',evidence:{id:'graph-review'}}]}),stamp).run();
+  await db.prepare("INSERT INTO private_research_runs(user_id,id,version,payload,updated_at) VALUES(?,?,?,?,?)").bind('A','graph-run','run-v1',JSON.stringify({title:'Graph research run',task:'synthesis',projectId:'own-project',selection:[{kind:'private',id:'same'}]}),stamp).run();
  const wrong=await call('A',{kind:'weakness'});assert.equal(wrong.body.total,1);assert.match(wrong.body.nodes[0].title,/actual-error-fixture/);assert.equal((await call('B',{kind:'weakness'})).body.total,0);
+  const all=await call('A');assert.equal(all.status,200,JSON.stringify(all.body));const kinds=new Set(all.body.nodes.map(n=>n.kind));for(const kind of ['packet','written','oral','essay','mistake','review','question_set','import','study_day','research_run'])assert.ok(kinds.has(kind),'missing graph kind '+kind);
+  assert.ok(!JSON.stringify(all.body).includes('private essay text'));
+  const nodeId=(kind,id)=>kind+':'+JSON.stringify([id]);
+  const packetFocus=(await call('A',{focus:nodeId('packet','graph-packet')})).body.focus;assert.ok(packetFocus.edges.some(e=>e.relation==='attempt_from'));assert.ok(packetFocus.edges.some(e=>e.relation==='essay_from'));
+  const mistakeFocus=(await call('A',{focus:nodeId('mistake','graph-error')})).body.focus;assert.ok(mistakeFocus.edges.some(e=>e.relation==='review_of'));
+  const planFocus=(await call('A',{focus:nodeId('study_day','2026-12-01')})).body.focus;assert.ok(planFocus.edges.some(e=>e.relation==='planned_from'));assert.ok(planFocus.edges.some(e=>e.relation==='plan_evidence'));
+  const runFocus=(await call('A',{focus:nodeId('research_run','graph-run')})).body.focus;assert.ok(runFocus.edges.some(e=>e.relation==='research_project'));assert.ok(runFocus.edges.some(e=>e.relation==='research_source'));
+  const otherGraph=await call('B');assert.ok(!otherGraph.body.nodes.some(n=>['packet','written','oral','essay','mistake','review','question_set','import','study_day','research_run'].includes(n.kind)));
+
  const s=a.body.suggestions.find(x=>x.reason.includes('fixture_unique_tag'));assert.ok(s);const v=a.body.version;
  assert.equal((await call('A',{}, {version:v,action:'concept-create',title:'x'},{Origin:'https://other.invalid'})).status,403);
  const cr=await call('A',{}, {version:v,action:'concept-create',title:'<script>Concept</script>',description:'fixture'});assert.equal(cr.status,200,JSON.stringify(cr.body));let version=cr.body.version;
