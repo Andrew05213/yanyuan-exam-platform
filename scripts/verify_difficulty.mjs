@@ -26,3 +26,11 @@ for(const school of hub.schools.filter(s=>s.subjects.includes('英语')&&!s.outl
 console.log('PASS: per-section exact tiers, all six school defaults, independent cloze/reading, mixed-tier allocation, no silent fallback, deduplication, intact paired Chinese texts, PKU weights and preset migration.');
 
 const shortage=structuredClone(c);shortage.rows=[{section:'mc',tier:'tem8plus',count:1},{section:'reading',tier:'any',count:1}];const shortagePreview=E.preview(data,shortage);assert.match(shortagePreview.error,/第 1 行/);assert.equal(shortagePreview.stocks[0],0);assert.equal(shortagePreview.stocks[1],null);
+
+// A custom paper at another school may happen to match the PKU section counts.
+const sameFormat=E.defaults('英语','pku',data,wf.profiles);
+sameFormat.schoolId='speit';
+const otherSchool=E.makePacket(data,sameFormat,hub);
+assert.equal(otherSchool.count,50);
+assert.ok(otherSchool.blocks.every(block=>block.questions.every(question=>question.points===2)));
+assert.ok(otherSchool.note.includes('均分'));
