@@ -3,7 +3,7 @@ import {useState,useEffect,useRef} from "react";
 import type {Material} from "./materials";
 import {oralLinks} from "./oral-links";
 import {metadataFor,languageName,searchLiterature,literatureLanguages} from "./world-literature";
-import {blankPassage,emptyDesk,validateDesk,passageAnchor,annotationStale,citationText,type ReadingDesk,type Passage} from "../../lib/literature-reading-desk";
+import {findPassages,importCorpus,blankPassage,emptyDesk,validateDesk,passageAnchor,annotationStale,citationText,type ReadingDesk,type Passage} from "../../lib/literature-reading-desk";
 import type {ResearchResult} from "../../lib/research-assistant-contract";
 type Preview={fingerprint:string;nonce:string;destination:{host:string;model:string};sources:{key:string;text:string}[];question:string};
 type Snapshot={revision:number;desk:ReadingDesk|null};
@@ -15,6 +15,15 @@ const url=(id:string)=>"/api/literature/reading-desk?work="+encodeURIComponent(i
 const download=(name:string,text:string)=>{const href=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"})),a=document.createElement("a");a.href=href;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);};
 export function ReadingWorkbench({materials,enabled,initialWork,onDirty}:{materials:Material[];enabled:boolean;initialWork:string;onDirty:(v:boolean)=>void}){
  const [query,setQuery]=useState(""),[lang,setLang]=useState(""),[workId,setWorkId]=useState(initialWork),[desk,setDesk]=useState<ReadingDesk>(emptyDesk),[revision,setRevision]=useState(0),[dirty,setDirty]=useState(false),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[rights,setRights]=useState(false),[mode,setMode]=useState("parallel"),[focus,setFocus]=useState(false),[editing,setEditing]=useState(false),[reload,setReload]=useState(0);
+ const [importText,setImportText]=useState(""),[passageQuery,setPassageQuery]=useState("");
+ function importDraft(){
+  try {
+   const next=importCorpus(workId,desk,importText);
+   if(next===desk){setMessage("这些段落已存在。");return;}
+   replace(next);setRights(false);setImportText("");setEditing(false);
+   setMessage(`已加入 ${next.passages.length-desk.passages.length} 段，请核对来源后保存。`);
+  } catch(error){setMessage(error instanceof Error?error.message:"导入失败");}
+ }
  const [compareId,setCompareId]=useState(""),[comparison,setComparison]=useState<{work:string;desk:ReadingDesk}|null>(null),[comparePos,setComparePos]=useState(""),[compareBusy,setCompareBusy]=useState(false);
  const [question,setQuestion]=useState(""),[preview,setPreview]=useState<{body:{scope:string;task:string;question:string;language:string;excerpt:string};data:Preview}|null>(null),[result,setResult]=useState<ResearchResult|null>(null),[aiBusy,setAiBusy]=useState(false);
  const serial=useRef(0),aiSerial=useRef(0),compareSerial=useRef(0),saveLock=useRef(false),aiLock=useRef(false);
@@ -29,7 +38,7 @@ export function ReadingWorkbench({materials,enabled,initialWork,onDirty}:{materi
  function clearAI(){aiSerial.current++;setPreview(null);setResult(null);}
  function replace(next:ReadingDesk){if(saveLock.current)return;setDesk(next);mark(true);clearAI();}
  function change(patch:Partial<Passage>){if(current)replace({...desk,passages:desk.passages.map(p=>p.id===current.id?{...p,...patch}:p)});}
- useEffect(()=>{const ticket=++serial.current,controller=new AbortController();compareSerial.current++;setLoaded(false);setDesk(emptyDesk());setRevision(0);setRights(false);mark(false);setComparison(null);setCompareId("");setMessage("");clearAI();setEditing(false);setBusy(false);if(!enabled||!workId)return()=>controller.abort();
+ useEffect(()=>{const ticket=++serial.current,controller=new AbortController();compareSerial.current++;setImportText("");setPassageQuery("");setLoaded(false);setDesk(emptyDesk());setRevision(0);setRights(false);mark(false);setComparison(null);setCompareId("");setMessage("");clearAI();setEditing(false);setBusy(false);if(!enabled||!workId)return()=>controller.abort();
  setBusy(true);request<Snapshot>(url(workId),undefined,"GET",controller.signal).then(d=>{if(ticket===serial.current){setDesk(d.desk||emptyDesk());setRevision(d.revision);setLoaded(true);}}).catch(e=>{if(!controller.signal.aborted&&ticket===serial.current)setMessage(e.message);}).finally(()=>{if(ticket===serial.current)setBusy(false);});return()=>{controller.abort();serial.current++;};},[workId,enabled,reload]);
  useEffect(()=>{if(!dirty)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue="";};window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn);},[dirty]);
  useEffect(()=>()=>{aiSerial.current++;compareSerial.current++;onDirty(false);},[]);
@@ -51,6 +60,13 @@ export function ReadingWorkbench({materials,enabled,initialWork,onDirty}:{materi
  <header className="section-heading"><div><h2>专业研习工作台</h2><p>原译对读、段落批注与跨作品比较。仅保存主动录入且有权使用的选段；站内导读并非作品全文。</p></div><button type="button" onClick={()=>setFocus(!focus)} aria-pressed={focus}>{focus?"退出沉浸阅读":"沉浸阅读"}</button></header>
  {!enabled?<p>登录并加载资料后使用私人研习记录。</p>:<><div className="reader-tools"><label>语种<select value={lang} onChange={e=>setLang(e.target.value)}><option value="">全部语种</option>{literatureLanguages.map(l=><option key={l.id} value={l.id}>{l.label}</option>)}</select></label><label>作品 / 作者<input value={query} maxLength={200} onChange={e=>setQuery(e.target.value)} placeholder="原文书名、作者或主题"/></label><label>打开作品<select aria-label="研习作品" value={workId} disabled={busy} onChange={e=>choose(e.target.value)}><option value="">请选择</option>{work&&!matches.some(w=>w.id===work.id)&&<option value={work.id}>{work.title}（当前）</option>}{matches.map(w=><option value={w.id} key={w.id}>{languageName(metadataFor(w).languageId)} · {w.title} · {w.author}</option>)}</select></label></div>
  {work&&<div className="reader-work"><h3>{work.title} · {work.author}</h3>{oralLinks.filter(t=>t.works.includes(work.id)).length>0&&<details><summary>围绕此作品练习口试</summary><p>当前阅读位置会在保存后保留；跳转不会自动携带私人选段或笔记。</p>{oralLinks.filter(t=>t.works.includes(work.id)).map(t=><p key={t.id}><a href={"/?readingPractice=ja&readingWork="+encodeURIComponent(work.id)+"&readingTask="+encodeURIComponent(t.id)+"#task/pku/"+t.id} onClick={e=>{if(dirty&&!window.confirm("研习记录尚未保存，跳转会放弃当前草稿。继续？"))e.preventDefault();}}>{t.title} →</a></p>)}</details>}<p dir="auto">{metadataFor(work).originalTitle} {metadataFor(work).originalAuthor}</p>{work.source&&<a href={work.source} rel="noreferrer" target="_blank">{work.sourceName||"核对版本来源"}</a>}{!busy&&<button type="button" onClick={()=>{if(!dirty||window.confirm("重新读取将放弃当前草稿，继续？"))setReload(x=>x+1);}}>重新读取云端</button>}{loaded&&<><div className="reader-tools"><button type="button" disabled={busy||desk.passages.length>=40} onClick={()=>{const p=blankPassage(crypto.randomUUID());replace({...desk,passages:[...desk.passages,p],position:p.id});setEditing(true);}}>新增对照段落</button><label>阅读位置<select aria-label="阅读位置" value={desk.position} disabled={busy} onChange={e=>goToPassage(e.target.value)}><option value="">请选择段落</option>{desk.passages.map((p,i)=><option key={p.id} value={p.id}>第 {i+1} 段 · {(p.originalSource||p.translationSource||"未标注").slice(0,40)}</option>)}</select></label><label>阅读方式<select value={mode} onChange={e=>setMode(e.target.value)}><option value="parallel">原译对照</option><option value="original">仅原文</option><option value="translation">仅译文</option></select></label></div>
+ <details className="reader-edit"><summary>导入作品语料</summary>
+ <label>粘贴语料 JSON 或本作品的研习备份<textarea rows={4} maxLength={500001} disabled={busy} value={importText} onChange={e=>setImportText(e.target.value)}/></label>
+ <button type="button" onClick={()=>download("语料模板_"+work.id+".json",JSON.stringify({workId:work.id,passages:[{id:"p1",original:"",originalSource:"",translation:"",translationSource:"",annotation:""}]},null,2))}>下载本作品导入模板</button>
+ <button type="button" disabled={busy||!importText.trim()} onClick={importDraft}>合并到当前草稿</button></details>
+ <label>检索本作品选段<input value={passageQuery} maxLength={200} placeholder="原文、译文、来源、批注或段落编号" onChange={e=>setPassageQuery(e.target.value)}/></label>
+ {passageQuery.trim()&&<ul>{findPassages(desk,passageQuery).map(p=><li key={p.id}><button type="button" disabled={busy} onClick={()=>goToPassage(p.id)}>第 {desk.passages.indexOf(p)+1} 段 · {(p.original||p.translation||p.originalSource||p.id).slice(0,60)}</button></li>)}{!findPassages(desk,passageQuery).length&&<li>未找到匹配选段</li>}</ul>}
+ {current&&<button type="button" disabled={busy||dirty} onClick={()=>download("文献引用_"+work.id+".txt",[work.author,work.title,languageName(metadataFor(work).languageId),work.source,"作品编号 "+work.id,"段落编号 "+current.id,"研习记录修订 "+revision,citationText(work.title,{...current,annotation:""})].filter(Boolean).join("\n"))}>导出已保存选段引用</button>}
  {loaded&&desk.passages.length>0&&<nav className="reader-pagination" aria-label="段落翻页">
  <button type="button" disabled={busy||passageIndex<=0} onClick={()=>goToPassage(desk.passages[passageIndex-1].id)}>上一段</button>
  <span aria-live="polite">{passageIndex<0?"尚未选择段落":`第 ${passageIndex+1} / ${desk.passages.length} 段`}</span>
