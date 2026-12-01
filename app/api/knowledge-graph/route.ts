@@ -85,7 +85,7 @@ async function sources(db:Db,uid:string){
  return {input,limits:{
   notes:notes.results.length>500,projects:projects.results.length>200,resources:custom.results.length>200,
   wrongRecords:records.results.length>2000||ids.length<Math.min(2000,records.results.length),wrongTags:report.tags.length>=30,
-  trainingRecords:trainingRows.results.length>200,trainingImports:importSourceRows.results.length>2000,studyPlanDays:(planDayCount?.count??0)>120,studyTasks:plans.results.length>600||extras.results.length>100,studyTaskRows:plans.results.length,studyTaskNodes:studyTasks.length,
+  trainingRecords:trainingRows.results.length>200,trainingImports:importSourceRows.results.length>2000,studyPlanDays:(planDayCount?.count??0)>120,studyTasks:plans.results.length>600||extras.results.length>100,
   examImports:examImports.results.length>30,questionSets:questionSets.results.length>100,researchRuns:researchRuns.results.length>20,
  }};
 }
