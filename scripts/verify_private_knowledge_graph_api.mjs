@@ -18,6 +18,33 @@ try{
  assert.equal((await call('A',{focus:resource.id})).status,404);assert.equal((await call('B',{focus:resource.id})).status,200);
  const project={id:'own-project',title:'Own project fixture',links:[{ownerId:'A',noteId:'same'},{ownerId:'B',noteId:'same'}]};
  await db.prepare("INSERT INTO research_projects(id,owner_id,payload,status,revision,updated_at) VALUES(?,?,?,?,?,?)").bind('own-project','A',JSON.stringify(project),'active',1,stamp).run();
+ await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at,revision) VALUES(?,?,?,?,?,?,?,?,?)").bind('graph-packet','A','packet','pku','Private training packet',JSON.stringify({kind:'oral'}),stamp,stamp,1).run();
+ await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at,revision) VALUES(?,?,?,?,?,?,?,?,?)").bind('graph-oral','A','oral-attempt','pku','Private oral attempt',JSON.stringify({literatureWorkId:rid2,packetId:'graph-packet',answer:'PRIVATE ANSWER MUST NOT LEAK'}),stamp,stamp,2).run();
+ await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at,revision) VALUES(?,?,?,?,?,?,?,?,?)").bind('graph-review','A','review-attempt','pku','Private review attempt',JSON.stringify({parentId:'graph-error',answers:{}}),stamp,stamp,1).run();
+ const planDay=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+ const plan={date:planDay,budgetMinutes:60,tasks:[
+  {id:'note-task',kind:'note-review',sourceId:'same',title:'Private note review task',status:'done',minutes:15,evidence:{id:'graph-oral',kind:'oral-attempt'}},
+  {id:'oral-task',kind:'target-training',sourceId:'graph-oral',title:'Private oral practice task',status:'partial',minutes:20}
+ ],extra:[]};
+ await db.prepare("INSERT INTO study_day_plans(user_id,day,version,payload,updated_at) VALUES(?,?,?,?,?)").bind('A',planDay,'plan-v1',JSON.stringify(plan),stamp).run();
+ await db.prepare("INSERT INTO private_exam_imports(id,owner_id,sha256,filename,mime,size,object_key,source,source_url,rights,payload,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind('exam-graph-fixture','A','a'.repeat(64),'private-paper.pdf','application/pdf',123,'private-exam/fixture','School paper 2026','https://example.test/paper','private-use',JSON.stringify({approved:true,groups:[{questions:[{},{}]}]}),2,stamp,stamp).run();
+ await db.prepare("INSERT INTO question_bank(id,owner_id,subject,section,difficulty,source,review_status,payload,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)").bind('ai-graph-fixture','A','英语','reading','进阶','ai','approved',JSON.stringify({title:'Private reading question set',questions:[{},{}]}),1,stamp,stamp).run();
+ const researchRun={title:'Private deep research task',question:'PRIVATE RESEARCH QUESTION',projectId:'own-project',selection:[{kind:'private',id:'same',version:'a'.repeat(64)}],analysis:null};
+ await db.prepare("INSERT INTO private_research_runs(user_id,id,version,payload,updated_at) VALUES(?,?,?,?,?)").bind('A','research-graph-fixture','run-v1',JSON.stringify(researchRun),stamp).run();
+ const unified=await call('A');assert.equal(unified.status,200,JSON.stringify(unified.body));
+ const kinds=new Set(unified.body.nodes.map(n=>n.kind));
+ for(const kind of ['study_task','training','exam_source','question_set','research_run'])assert.ok(kinds.has(kind),'missing '+kind);
+ assert.ok(unified.body.edges.some(e=>e.relation==='task_source'&&e.from.includes('note-task')&&e.to==='note:["same"]'));
+ assert.ok(unified.body.edges.some(e=>e.relation==='task_evidence'&&e.to==='training:["graph-oral"]'));
+ assert.ok(unified.body.edges.some(e=>e.relation==='training_resource'&&e.to==='resource:'+JSON.stringify([rid2])));
+ assert.ok(unified.body.edges.some(e=>e.relation==='training_packet'&&e.to==='training:["graph-packet"]'));
+ assert.ok(unified.body.edges.some(e=>e.relation==='review_parent'&&e.to==='training:["graph-error"]'));
+ assert.ok(unified.body.edges.some(e=>e.relation==='research_project'&&e.to==='project:["own-project"]'));
+ assert.ok(unified.body.edges.some(e=>e.relation==='research_note'&&e.to==='note:["same"]'));
+ assert.ok(!JSON.stringify(unified.body).includes('PRIVATE ANSWER MUST NOT LEAK'));
+ assert.ok(!JSON.stringify(unified.body).includes('PRIVATE RESEARCH QUESTION'));
+ assert.equal((await call('B')).body.nodes.some(n=>n.kind==='training'),false);
+
  const projects=await call('A',{kind:'project'});assert.equal(projects.body.total,1);assert.equal((await call('B',{kind:'project'})).body.total,0);const pf=(await call('A',{focus:projects.body.nodes[0].id})).body.focus;assert.equal(pf.edges.filter(e=>e.relation==='project_note').length,1);
  const error={packet:{subject:'国别'},entries:[{question:{id:'test-question',stem:'test',answer:'A',tag:'actual-error-fixture'},selected:'B',correct:'A'}]};
  await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind('graph-error','A','error-set','pku','Actual error',JSON.stringify(error),stamp,stamp).run();
