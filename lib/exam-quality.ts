@@ -15,6 +15,16 @@ export function checkExamQuality(items:BankItem[]) {
    if(seen.has(key))throw new BankContractError("质量检查：本批题干和选项重复。");
    seen.add(key);
    if(/^(?:待补充|略|见上|答案略|解析略|同上|略去|TODO|TBD)[。.!！\s]*$/i.test(q.analysis)||q.stem.includes("……待补充"))throw new BankContractError("质量检查：题干或解析未完成。");
+   if(q.answer.length>1){
+    // Only compare a complete, explicitly labelled answer. Individual blanks can have their own explanations.
+    const summary=q.analysis.match(/(?:^|[。；;！!\n])\s*(最终答案|正确答案|答案汇总)\s*[:：]\s*([A-G](?:[、,，\s]*[A-G])*)\s*(?=[。；;！!\n]|$)/i);
+    if(summary){
+     const letters=summary[2].toUpperCase().replace(/[^A-G]/g,"");
+     const stated=item.section==="gap-seven"?letters:[...letters].sort().join("");
+     const singleBlank=item.section==="gap-seven"&&summary[1]==="正确答案"&&letters.length===1;
+     if(!singleBlank&&stated!==q.answer)throw new BankContractError("质量检查：解析中的汇总答案与答案字段冲突。");
+    }
+   }
    if(q.answer.length===1){
     const stated=q.analysis.match(/(?:正确答案|答案|故选|应选)\s*(?:是|为|[:：])?\s*([A-D])(?=\s|[。,.，；;！!]|$)/gi)||[];
     if(stated.some(x=>x.trim().slice(-1).toUpperCase()!==q.answer))throw new BankContractError("质量检查：解析中明确标注的答案与答案字段冲突。");
@@ -36,7 +46,8 @@ export function checkAudit(content:string,items:BankItem[]):true {
  for(const row of raw.reviews){
   if(!row||!Number.isInteger(row.n)||row.n<1||row.n>qs.length||seen.has(row.n)||typeof row.ok!=="boolean"||typeof row.answer!=="string"||typeof row.reason!=="string"||!row.reason.trim())throw new BankContractError("独立审题格式无效。");
   seen.add(row.n);
-  if(!row.ok||row.answer.trim().toUpperCase()!==qs[row.n-1].answer)throw new BankContractError("独立审题发现答案、条件或解析存在问题。");
+  if(!row.ok)throw new BankContractError(`独立审题：第 ${row.n} 小题未通过，请复核题目条件、答案与解析。`);
+  if(row.answer.trim().toUpperCase()!==qs[row.n-1].answer)throw new BankContractError(`独立审题：第 ${row.n} 小题的独立答案与题库答案不一致。`);
  }
  return true;
 }
