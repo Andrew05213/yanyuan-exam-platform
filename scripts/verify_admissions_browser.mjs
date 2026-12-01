@@ -575,6 +575,11 @@ try{
   await js("(()=>{const confirm=window.confirm;try{window.confirm=()=>true;"+readerButton('重新读取云端')+";}finally{window.confirm=confirm;}})()");
   await until("document.querySelector('.reader-pagination span')?.textContent.includes('1 / 1')");
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+  await js("document.querySelector('input[placeholder*=段落编号]').value=''"); 
+  await js(setReact('input[placeholder*=段落编号]','Synthetic original'));
+  await until("[...document.querySelectorAll('.reader-work li button')].some(b=>b.textContent.includes('Synthetic original'))");
+  await js("document.querySelector('.reader-work li button').click()");
+  await until("document.querySelector('.reader-text')?.textContent==='Synthetic original'");
   console.log('PASS: real literature SPA aligned reading, cloud position, stale annotation and no-charge AI preview at width '+width);
   await until("window.__hezhiSearchReady===true");
   await js("document.querySelector('[data-global-search-open]').click()");
