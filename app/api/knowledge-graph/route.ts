@@ -62,7 +62,7 @@ async function sources(db:Db,uid:string){
   id:t.id,day:t.day,title:t.title,kind:"extra",kindLabel:"补充记录",status:"extra",statusLabel:"补充记录",sourceId:t.id,minutes:Number.isSafeInteger(t.minutes)?t.minutes:null,
  });
  const examSources:NonNullable<Input["examSources"]>=examImports.results.filter(x=>safe(x.id)).map(x=>({
-  id:x.id,filename:x.filename,revision:x.revision,updatedAt:x.updatedAt,approved:x.approved===1||x.approved===true,
+  id:x.id,filename:x.filename,revision:x.revision,updatedAt:x.updatedAt,approved:x.approved===1,
   questionCount:Number.isSafeInteger(x.questionCount)?x.questionCount:0,source:x.source,
  }));
  const questionGroups:NonNullable<Input["questionSets"]>=questionSets.results.filter(x=>safe(x.id)).map(x=>({
