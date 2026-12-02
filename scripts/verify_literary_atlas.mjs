@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import {atlasAuthors,atlasEvents,atlasLanguages,atlasPlaces,atlasSources,atlasDataNotes} from "../app/literature/atlas/data.ts";
+const unique=(rows,label)=>{const ids=rows.map(x=>x.id);assert.equal(new Set(ids).size,ids.length,label+" IDs unique");return new Set(ids);};
+const authorIds=unique(atlasAuthors,"author"),placeIds=unique(atlasPlaces,"place"),sourceIds=unique(atlasSources,"source");unique(atlasEvents,"event");
+assert.equal(atlasLanguages.length,7);
+for(const language of atlasLanguages)assert.ok(atlasAuthors.filter(a=>a.language===language.id).length>=2,"each core language has at least two writers: "+language.id);
+for(const p of atlasPlaces){assert.ok(Number.isFinite(p.lat)&&p.lat>=-90&&p.lat<=90);assert.ok(Number.isFinite(p.lon)&&p.lon>=-180&&p.lon<=180);assert.ok(p.note.length>0);}
+for(const a of atlasAuthors){assert.ok(placeIds.has(a.birthPlaceId),a.id+" birth place");assert.ok(a.sourceIds.length>0&&a.sourceIds.every(id=>sourceIds.has(id)),a.id+" source refs");assert.ok(a.locations.length>0,a.id+" location history");for(const l of a.locations){assert.ok(placeIds.has(l.placeId),a.id+" place "+l.placeId);assert.ok(sourceIds.has(l.sourceId),a.id+" location source");if(l.startYear!==undefined&&l.endYear!==undefined)assert.ok(l.startYear<=l.endYear);}}
+for(const e of atlasEvents){assert.ok(authorIds.has(e.authorId),e.id+" author");assert.ok(sourceIds.has(e.sourceId),e.id+" source");if(e.placeId)assert.ok(placeIds.has(e.placeId),e.id+" place");assert.ok(Number.isInteger(e.year)&&e.year>=1500&&e.year<=2026);if(e.endYear)assert.ok(e.endYear>=e.year);}
+for(const s of atlasSources){assert.ok(s.url.startsWith("https://"));assert.ok(s.publisher&&s.title&&s.note);}
+assert.ok(atlasEvents.some(e=>e.approximate),"approximate dates explicitly marked");
+assert.ok(atlasEvents.some(e=>e.endYear),"creation intervals represented");
+assert.ok(atlasDataNotes.some(n=>n.includes("代表坐标")));
+console.log("PASS literary atlas: seven-language starter set, unique entities, valid coordinates, source-backed author/place/event references, approximate dates and creation intervals.");
