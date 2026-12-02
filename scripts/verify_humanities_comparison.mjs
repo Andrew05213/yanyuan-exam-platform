@@ -26,6 +26,7 @@ try{
  assert.equal((await call(null)).status,401);
  const source=await save("alice","source","月光原文","zh","月光照亮庭院。\n归人尚未回来。");
  const japanese=await save("alice","japanese","日文版本","ja","月明かりが庭を照らす。\n帰る人はまだ戻らない。");
+ const sameLanguage=await save("alice","same-language","另一份中文文本","zh","庭院里没有月光。\n归人仍未出现。");
  const englishA=await save("alice","english-a","English translation A","en","Moonlight lights the garden.\nThe traveler has not returned.");
  const englishB=await save("alice","english-b","English translation B","en","The moonlight illuminates the garden.\nThe traveler did not return.");
  const review=await call("alice","",{...japanese,action:"literaryReview",items:[{
@@ -67,7 +68,7 @@ try{
   for(const span of diff.rightAdded)assert.equal(row.second.text.slice(span.start,span.end),span.text);
  }
  const badSameLanguage=await call("alice","",{id:source.id,revision:1,action:"comparisonSave",
-  mode:"cross-language",workTitle:"Bad",documents:[source,englishA],
+  mode:"cross-language",workTitle:"Bad",documents:[source,sameLanguage],
   alignments:[{sourcePassage:"p1",firstPassage:"p1"}],keywordMappings:[],note:""});
  assert.equal(badSameLanguage.status,400);
  const badTranslation=await call("alice","",{id:source.id,revision:1,action:"comparisonSave",
