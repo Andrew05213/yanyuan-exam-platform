@@ -641,6 +641,15 @@ try{
   await send('Page.navigate',{url:base+'/literature#relations'});
   await until("document.querySelector('[data-domain] details a')?.href.includes('Gitanjali')");
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+  await send('Page.navigate',{url:base+'/literature#transmission'});
+  await until("document.querySelector('.domain-transmission ol')?.textContent.includes('长恨歌')");
+  await until("document.querySelector('.domain-transmission [aria-label=跨文化文本对照]')?.textContent.includes('学术图录支持')");
+  assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+  await js("(()=>{const s=document.querySelector('.domain-transmission select');s.value='zen-literature';s.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await until("document.querySelector('.domain-transmission ol')?.textContent.includes('暧昧的日本与我')");
+  await js("Array.from(document.querySelectorAll('.domain-transmission ol a')).find(a=>a.textContent==='暧昧的日本与我').click()");
+  await until("document.querySelector('[data-domain] h3')?.textContent==='暧昧的日本与我'");
+  console.log('PASS sourced literary transmission, comparison and entity navigation at width '+width);
   // Stage 4.1: real map markers, language filters, timeline events and evidence links.
   await send('Page.navigate',{url:base+'/literature#atlas'});
   await until("document.querySelector('.literary-atlas h2')?.textContent.includes('文学地图与作家时间轴')");

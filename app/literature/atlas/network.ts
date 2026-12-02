@@ -1,21 +1,24 @@
 import {atlasAuthors,atlasPlaces,atlasEvents,atlasSources} from "./data.ts";
+import {transmissionEntities,transmissionRelations,transmissionRoutes,transmissionSources,comparisonNotes} from "./transmission-data.ts";
 export type Kind="作家"|"作品"|"人物"|"地点"|"思想"|"事件"|"流派"|"机构";
-export type Entity={id:string;name:string;kind:Kind;alias:string;country:string};
+export type Entity={id:string;name:string;kind:Kind;alias:string;country:string;workId?:string};
+export type Source={id:string;title:string;publisher:string;editor:string;year:string;language:string;url:string;locator:string;note:string};
+export type Relation={from:string;to:string;type:string;source:string;evidence:string;year?:number;status:string};
 export const entities:Entity[]=[];
-export const relations:{from:string;to:string;type:string;source:string;evidence:string;year?:number;status:string}[]=[];
+export const relations:Relation[]=[];
 export const sources=atlasSources.map(s=>({...s,locator:s.note,language:"见原资料",year:"未载",editor:s.publisher}));
-export const definitions:Record<string,string>={创作:"作者创作作品",翻译:"译者完成指定译本",改编:"以已有作品为基础创作新作",师承:"文献记载的直接教习",交往:"有记录的人际接触",论争:"针对明确议题的公开争论",思想影响:"有传播与接受证据的观念影响",文学影响:"有文献依据的文学接受",引用:"作品明确引用其他作品",参与:"参与事件或运动",发生地:"作品叙事空间",所属作品:"人物出现于作品",思想关联:"有来源的思想解读",经历地点:"作家在当地的经历",作序:"为指定版本撰写序言",出版:"机构出版指定版本"};
+export const definitions:Record<string,string>={创作:"作者创作作品",翻译:"译者完成指定译本",改编:"以已有作品为基础创作新作",师承:"文献记载的直接教习",交往:"有记录的人际接触",论争:"针对明确议题的公开争论",思想影响:"有传播与接受证据的观念影响",文学影响:"有文献依据的文学接受",引用:"作品明确引用其他作品",参与:"参与事件或运动",发生地:"作品叙事空间",所属作品:"人物出现于作品",思想关联:"有来源的思想解读",经历地点:"作家在当地的经历",作序:"为指定版本撰写序言",出版:"机构出版指定版本",引入:"讲演或作品引述已有文本",回应:"后作明确回应前作",自述亲近:"作者明确表达思想或精神亲近",接受:"可查证的出版、阅读或传播记录"};
 function node(id:string,name:string,kind:Kind,alias="",country=""){entities.push({id,name,kind,alias,country});}
 function edge(from:string,to:string,type:string,source:string,evidence:string,year?:number,status="有资料支持，待复核"){relations.push({from,to,type,source,evidence,year,status});}
 for(const p of atlasPlaces)node("place:"+p.id,p.name,"地点",p.localName,p.country);
 for(const a of atlasAuthors){
- const id="author:"+a.id;node(id,a.name,"作家",a.originalName);
+ const id="author:"+a.id;node(id,a.name,"作家",a.originalName,atlasPlaces.find(p=>p.id===a.birthPlaceId)?.country);
  for(const l of a.locations)edge(id,"place:"+l.placeId,"经历地点",l.sourceId,l.role+" · "+l.note,l.startYear);
 }
 for(const e of atlasEvents){
  const author="author:"+e.authorId;node("event:"+e.id,e.title,"事件");
  edge(author,"event:"+e.id,"参与",e.sourceId,e.description,e.year);
- const work=e.kind==="work"&&e.title.match(/《([^》]+)》/);
+ const work=e.kind==="work"&&!/创办|剧团/.test(e.title)&&e.title.match(/《([^》]+)》/);
  if(work){const id="work:"+e.authorId+":"+work[1];if(!entities.some(n=>n.id===id))node(id,work[1],"作品");edge(author,id,"创作",e.sourceId,e.title+" · "+e.description,e.year);}
 }
 sources.push({id:"song-offerings",title:"Gitanjali (Song Offerings)",publisher:"Macmillan",editor:"Rabindranath Tagore；序 W. B. Yeats",year:"1913",language:"en",url:"https://en.wikisource.org/wiki/Gitanjali",note:"题名页与前版说明",locator:"Title page / edition notice"});
@@ -25,8 +28,12 @@ node("org:india-society","印度学会","机构","India Society","英国");
 edge("author:tagore","work:song-offerings","翻译","song-offerings","made by the author",1912,"题名页证实");
 edge("author:yeats","work:song-offerings","作序","song-offerings","with an introduction by W. B. Yeats",1912,"题名页证实");
 edge("org:india-society","work:song-offerings","出版","song-offerings","Formerly issued (1912) in a limited Edition by the India Society",1912,"版本说明证实");
+entities.push(...transmissionEntities);
+relations.push(...transmissionRelations);
+sources.push(...transmissionSources);
 const byId=new Map(entities.map(n=>[n.id,n]));
 export function queryNetwork(q:URLSearchParams){
+ if(q.has("transmission"))return queryTransmission(q);
  const lookup=q.get("search");
  if(lookup!==null){const needle=lookup.normalize("NFKC").toLowerCase(),hits=entities.filter(n=>(n.name+" "+n.alias).normalize("NFKC").toLowerCase().includes(needle)&&(!q.get("country")||n.country===q.get("country")));const page=Math.max(0,Number(q.get("page"))||0);return {nodes:hits.slice(page*30,page*30+30),total:hits.length};}
  const start=q.get("id")||"author:tagore",end=q.get("target");
@@ -37,5 +44,29 @@ export function queryNetwork(q:URLSearchParams){
  if(end)for(let i=0;i<queue.length;i++){const cur=queue[i];if(cur.id===end){path=cur.path;break;}if(cur.path.length>=6)continue;for(const e of edges){const next=e.from===cur.id?e.to:e.to===cur.id?e.from:"";if(next&&!seen.has(next)){seen.add(next);queue.push({id:next,path:[...cur.path,e]});}}}
  const offset=Math.max(0,Number(q.get("page"))||0)*20;
  const selected=end?path:found.slice(offset,offset+20);
- return {focus:byId.get(start),total:end?path.length:found.length,edges:selected.map(e=>({...e,left:byId.get(e.from),right:byId.get(e.to),definition:definitions[e.type],citation:sources.find(s=>s.id===e.source)}))};
+ return {focus:byId.get(start),total:end?path.length:found.length,edges:selected.map(withEvidence)};
+}
+
+const sourcesById=new Map(sources.map(source=>[source.id,source]));
+function withEvidence(relation:Relation){
+ return {...relation,left:byId.get(relation.from)!,right:byId.get(relation.to)!,definition:definitions[relation.type],citation:sourcesById.get(relation.source)!};
+}
+function queryTransmission(q:URLSearchParams){
+ const route=transmissionRoutes.find(r=>r.id===(q.get("transmission")||transmissionRoutes[0].id));
+ if(!route)throw Error("传播路径不存在");
+ const ids=q.getAll("compare");
+ if(ids.length>3||new Set(ids).size!==ids.length||ids.some(id=>!Object.hasOwn(comparisonNotes,id)))throw Error("对照选项无效");
+ const selected=ids.map(id=>({entity:byId.get(id)!,...comparisonNotes[id],citation:sourcesById.get(comparisonNotes[id].source)!}));
+ return {
+   catalog:transmissionRoutes.map(({id,title})=>({id,title})),
+   route:{...route,steps:route.steps.map(step=>{
+     const relation=relations.find(r=>r.from===step.from&&r.to===step.to);
+     if(!relation)throw Error("传播记录缺少证据");
+     return {...step,...withEvidence(relation)};
+   })},
+   options:Object.keys(comparisonNotes).map(id=>byId.get(id)!),
+   selected,
+   commonThemes:selected.length>=2?selected[0].themes.filter(theme=>selected.every(item=>item.themes.includes(theme))):[],
+   documentedLinks:relations.filter(r=>ids.includes(r.from)&&ids.includes(r.to)).map(withEvidence),
+ };
 }

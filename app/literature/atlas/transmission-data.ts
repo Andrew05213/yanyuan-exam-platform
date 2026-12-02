@@ -1,0 +1,65 @@
+import type {Entity, Relation, Source} from "./network.ts";
+
+export const transmissionSources: Source[] = [
+  {id:"genji-exhibition", title:"The Tale of Genji: A Japanese Classic Illuminated", editor:"The Metropolitan Museum of Art", publisher:"The Metropolitan Museum of Art", year:"2019", language:"en", locator:"Exhibition overview", note:"展览总览", url:"https://www.metmuseum.org/exhibitions/listings/2019/tale-of-genji"},
+  {id:"genji-met", title:"The Tale of Genji: A Japanese Classic Illuminated", editor:"John T. Carpenter、Melissa McCormick 等", publisher:"The Metropolitan Museum of Art", year:"2019", language:"en", locator:"Chapter One，图 7、8 附近", note:"平安宫廷的白居易接受", url:"https://resources.metmuseum.org/resources/metpublications/pdf/The_Tale_of_Genji_A_Japanese_Classic_Illuminated.pdf#page=90"},
+  {id:"kawabata-lecture", title:"Japan, the Beautiful and Myself", editor:"川端康成", publisher:"Nobel Prize Outreach", year:"1968", language:"en", locator:"讲演英译版开头及论禅段落", note:"川端康成诺贝尔讲演", url:"https://www.nobelprize.org/prizes/literature/1968/kawabata/lecture/"},
+  {id:"oe-lecture", title:"Japan, the Ambiguous, and Myself", editor:"大江健三郎", publisher:"Nobel Prize Outreach", year:"1994", language:"en", locator:"讲演英译版讨论川端康成与叶芝的段落", note:"大江健三郎诺贝尔讲演", url:"https://www.nobelprize.org/prizes/literature/1994/oe/lecture/"},
+  {id:"tagore-reception", title:"Tagore and His India", editor:"阿马蒂亚·森", publisher:"The New York Review of Books", year:"1997", language:"en", locator:"讨论英语《吉檀迦利》1913 年重印的段落", note:"英语出版和接受史", url:"https://www.nybooks.com/articles/1997/06/26/tagore-and-his-india/"},
+];
+
+export const transmissionEntities: Entity[] = [
+  {id:"author:bai-juyi", name:"白居易", alias:"Bai Juyi 白楽天", kind:"作家", country:"中国"},
+  {id:"work:everlasting-sorrow", name:"长恨歌", alias:"長恨歌 Song of Everlasting Sorrow", kind:"作品", country:"中国"},
+  {id:"author:murasaki", name:"紫式部", alias:"Murasaki Shikibu", kind:"作家", country:"日本"},
+  {id:"work:genji", name:"源氏物语", alias:"源氏物語 The Tale of Genji", kind:"作品", country:"日本", workId:"genji"},
+  {id:"character:hikaru-genji", name:"光源氏", alias:"光源氏 Hikaru Genji Shining Prince", kind:"人物", country:"日本"},
+  {id:"thought:zen", name:"禅", alias:"禅宗 Zen Chan", kind:"思想", country:""},
+  {id:"author:dogen", name:"道元", alias:"道元禅師 Dōgen Dogen", kind:"作家", country:"日本"},
+  {id:"work:dogen-seasons", name:"道元的四季和歌", alias:"Innate Spirit", kind:"作品", country:"日本"},
+  {id:"work:kawabata-lecture", name:"美丽的日本与我", alias:"美しい日本の私 Japan, the Beautiful and Myself", kind:"作品", country:"日本"},
+  {id:"author:oe", name:"大江健三郎", alias:"大江健三郎 Ōe Kenzaburō Oe Kenzaburo", kind:"作家", country:"日本"},
+  {id:"work:oe-lecture", name:"暧昧的日本与我", alias:"あいまいな日本の私 Japan, the Ambiguous, and Myself", kind:"作品", country:"日本"},
+  {id:"event:gitanjali-reception", name:"《吉檀迦利》的英语版接受", alias:"English reception of Gitanjali", kind:"事件", country:"英国"},
+];
+
+export const transmissionRelations: Relation[] = [
+  {from:"author:bai-juyi",to:"work:everlasting-sorrow",type:"创作",source:"genji-met",evidence:"目录论文将《长恨歌》署名为白居易。",status:"书目证实"},
+  {from:"work:everlasting-sorrow",to:"work:genji",type:"文学影响",source:"genji-met",evidence:"展览图录第一章将《长恨歌》列为《源氏物语》的关键中国文学来源。",status:"学术图录支持"},
+  {from:"author:murasaki",to:"work:genji",type:"创作",source:"genji-exhibition",evidence:"展览总览将作品署名为紫式部，并将其置于十一世纪初的日本宫廷。",status:"馆方资料证实"},
+  {from:"character:hikaru-genji",to:"work:genji",type:"所属作品",source:"genji-exhibition",evidence:"展览总览将光源氏列为故事的主要虚构人物。",status:"馆方资料证实"},
+  {from:"thought:zen",to:"author:dogen",type:"思想关联",source:"kawabata-lecture",evidence:"川端在讲演中把道元咏物的四季和歌置于他的禅修背景中。",status:"作者解读"},
+  {from:"author:dogen",to:"work:dogen-seasons",type:"创作",source:"kawabata-lecture",evidence:"讲演开篇第一首和歌署名道元。",status:"原始讲演证实"},
+  {from:"work:dogen-seasons",to:"work:kawabata-lecture",type:"引入",source:"kawabata-lecture",evidence:"川端以道元四季和歌开篇，并在后文重提该诗。",year:1968,status:"原始讲演证实"},
+  {from:"author:kawabata",to:"work:kawabata-lecture",type:"创作",source:"kawabata-lecture",evidence:"档案载明讲演者为川端康成，讲演日期为 1968 年 12 月 12 日。",year:1968,status:"原始讲演证实"},
+  {from:"work:kawabata-lecture",to:"work:oe-lecture",type:"回应",source:"oe-lecture",evidence:"大江提到川端的讲演标题，并将自己所用的「暧昧」与川端所用的「美丽」对照。",year:1994,status:"原始讲演证实"},
+  {from:"author:oe",to:"work:oe-lecture",type:"创作",source:"oe-lecture",evidence:"档案载明讲演者为大江健三郎，讲演日期为 1994 年 12 月 7 日。",year:1994,status:"原始讲演证实"},
+  {from:"author:yeats",to:"work:oe-lecture",type:"自述亲近",source:"oe-lecture",evidence:"大江在讲演中谈到自己对叶芝的精神亲近感。",year:1994,status:"原始讲演证实"},
+  {from:"work:song-offerings",to:"event:gitanjali-reception",type:"接受",source:"tagore-reception",evidence:"森记录伦敦 1913 年英语商业版在同年获奖消息公布前已多次重印。",year:1913,status:"学者据出版史叙述"},
+];
+
+type Route = {id:string;title:string;description:string;steps:{from:string;to:string;method:string;where:string;language:string;when:string}[]};
+export const transmissionRoutes: Route[] = [
+  {id:"tang-heian",title:"从唐诗到平安物语",description:"由白居易的叙事诗出发，循图录所指出的文本来源，进入《源氏物语》的宫廷叙事。",steps:[
+    {from:"author:bai-juyi",to:"work:everlasting-sorrow",method:"诗歌创作",where:"唐代中国",language:"汉文",when:"唐代"},
+    {from:"work:everlasting-sorrow",to:"work:genji",method:"文学接受",where:"中国至日本平安宫廷",language:"汉文至日文",when:"十一世纪初"},
+  ]},
+  {id:"zen-literature",title:"禅、和歌与现代日本文学论述",description:"通过川端和大江的讲演，考察旧文本如何被重新解释，以及后一篇讲演如何改写前一篇的自我表述。",steps:[
+    {from:"thought:zen",to:"author:dogen",method:"讲演中的思想关联",where:"日本",language:"日文讲演及英文档案",when:"历史关系见原文"},
+    {from:"author:dogen",to:"work:dogen-seasons",method:"和歌创作",where:"日本",language:"日文",when:"具体写作时间未核定"},
+    {from:"work:dogen-seasons",to:"work:kawabata-lecture",method:"讲演引述",where:"斯德哥尔摩",language:"日文讲演及英文档案",when:"1968"},
+    {from:"work:kawabata-lecture",to:"work:oe-lecture",method:"题名回应",where:"斯德哥尔摩",language:"英文档案",when:"1994"},
+  ]},
+  {id:"bengali-english",title:"《吉檀迦利》的英语传播",description:"从泰戈尔自译到英国重印，同时查阅英语版的序言与早期出版机构。",steps:[
+    {from:"author:tagore",to:"work:song-offerings",method:"作者自译",where:"印度至英国",language:"孟加拉语至英语",when:"1912 版"},
+    {from:"work:song-offerings",to:"event:gitanjali-reception",method:"商业出版与重印",where:"伦敦",language:"英语",when:"1913"},
+  ]},
+];
+
+export const comparisonNotes: Record<string,{background:string;form:string;themes:string[];source:string}> = {
+  "work:everlasting-sorrow":{background:"唐代宫廷故事进入叙事诗。",form:"长篇叙事诗以宫廷爱情和死亡组织情节。",themes:["宫廷","记忆与失落"],source:"genji-met"},
+  "work:genji":{background:"平安日本的宫廷文化。",form:"长篇物语以人物关系展开宫廷生活。",themes:["宫廷","记忆与失落"],source:"genji-exhibition"},
+  "work:kawabata-lecture":{background:"川端在获奖讲演中介绍日本古典文学与美学。",form:"由和歌与茶道等例子进入禅与文学。",themes:["文学中的自我定位","日本文化表述"],source:"kawabata-lecture"},
+  "work:oe-lecture":{background:"大江在获奖讲演中讨论战后经验与文学责任。",form:"改写前代讲演题名，并谈到欧洲文学阅读经验。",themes:["文学中的自我定位","日本文化表述"],source:"oe-lecture"},
+  "work:song-offerings":{background:"从孟加拉语诗作到伦敦英语出版。",form:"作者自译的英语诗选附叶芝序。",themes:["跨语种出版"],source:"song-offerings"},
+};
