@@ -643,7 +643,7 @@ try{
   await until("document.querySelector('.literary-atlas h2')?.textContent.includes('文学地图与作家时间轴')");
   await until("document.querySelectorAll('.atlas-map-marker').length>=20");
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
-  await js("document.querySelector('.atlas-map-marker[aria-label^=\"绍兴\"]').click()");
+  await js("document.querySelector('.atlas-map-marker[aria-label^=\"绍兴\"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))");
   await until("document.querySelector('.atlas-detail-panel')?.innerText.includes('鲁迅')");
   await js("document.querySelector('.atlas-view-switch button:nth-child(2)').click()");
   await until("document.querySelector('.atlas-event')?.innerText.includes('出生于')");
