@@ -88,7 +88,7 @@ export function ComparisonDesk({id,revision,list,record,busy,act,onRecord}:Props
    if(!choice)throw Error("请选择已经保存的文本。");
    const selectedRevision=index===0?revision:choice.revision;
    const data=await request("?"+new URLSearchParams({id:key,revision:String(selectedRevision)}));
-   docs.push(data.doc);
+   docs.push({...data.doc,id:key});
   }
   const source=passages(docs[0].body),first=passages(docs[1].body),second=docs[2]?passages(docs[2].body):[];
   const rows=source.slice(0,60).map((p,index)=>({

@@ -91,6 +91,17 @@ try{
   const fixture={id:'dh-'+width,revision:0,action:'save',metadata:{title,author:'QA',source:'测试原文',tags:'',language:'zh',format:'paste'},body:'月光洒落。\n月光明亮。'};
   const saved=await mf.dispatchFetch('https://study.test/api/humanities',{method:'POST',headers:{'oai-authenticated-user-id':'browser-fixture'},body:JSON.stringify(fixture)});
   assert.equal(saved.status,200);
+  const translationFixtures=[
+    ['dh-en-a-'+width,'English translation A','Moonlight falls softly.\nThe traveler has not returned.'],
+    ['dh-en-b-'+width,'English translation B','The moonlight gently falls.\nThe traveler did not return.']
+  ];
+  for(const [id,title,body] of translationFixtures){
+    const response=await mf.dispatchFetch('https://study.test/api/humanities',{
+      method:'POST',headers:{'oai-authenticated-user-id':'browser-fixture','Content-Type':'application/json','Origin':'https://study.test'},
+      body:JSON.stringify({id,revision:0,action:'save',metadata:{title,author:'QA',source:'translation fixture',tags:'',language:'en',format:'paste'},body})
+    });
+    assert.equal(response.status,200,await response.text());
+  }
   await send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:width<500});
   await send('Page.navigate',{url:base+'/humanities'});
   await until('Array.from(document.querySelectorAll("button")).some(b=>b.textContent.includes('+JSON.stringify(title)+'))');
@@ -113,7 +124,17 @@ try{
   await until('document.body.innerText.includes("个人修订版")');
   await js('Array.from(document.querySelectorAll("button")).find(b=>b.textContent==="核对原文").click()');
   await until('document.querySelector("#dh-evidence mark")?.textContent==="月光洒落"');
-  console.log('PASS humanities saved text, counted words and evidence at width '+width);
+  await js('(()=>{const root=document.querySelector(".dh-compare"),select=root.querySelector("select"),set=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set;set.call(select,"translation-versions");select.dispatchEvent(new Event("change",{bubbles:true}));})()');
+  await until('document.querySelectorAll(".dh-compare select").length===3');
+  await js('(()=>{const s=document.querySelectorAll(".dh-compare select"),set=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set;set.call(s[1],'+JSON.stringify('dh-en-a-'+width)+');s[1].dispatchEvent(new Event("change",{bubbles:true}));set.call(s[2],'+JSON.stringify('dh-en-b-'+width)+');s[2].dispatchEvent(new Event("change",{bubbles:true}));})()');
+  await js('Array.from(document.querySelectorAll(".dh-compare button")).find(b=>b.textContent==="读取文本并生成段落对应").click()');
+  await until('document.querySelectorAll(".dh-compare-row").length>=2');
+  await js('Array.from(document.querySelectorAll(".dh-compare button")).find(b=>b.textContent==="保存并生成报告").click()');
+  await until('document.querySelector(".dh-compare")?.innerText.includes("比较报告")');
+  assert.equal(await js('document.querySelectorAll(".dh-compare mark.dh-added,.dh-compare mark.dh-removed").length>0'),true);
+  assert.equal(await js('!!Array.from(document.querySelectorAll(".dh-compare button")).find(b=>b.textContent==="导出 Markdown 报告")'),true);
+  assert.equal(await js('document.documentElement.scrollWidth<=innerWidth+2'),true);
+  console.log('PASS translation comparison report and diff highlighting at width '+width);
  }
  // Shell viewport, navigation and preferences regression. Existing workflow tests still run below.
  for(const width of [320,375,390,430,768,1024,1440]){
