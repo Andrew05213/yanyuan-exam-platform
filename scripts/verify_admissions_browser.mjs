@@ -139,11 +139,11 @@ try{
   await send('Page.navigate',{url:graphHref});
   await until('document.querySelector("[data-kg-detail] h2")?.innerText.includes('+JSON.stringify('月光与海 ')+')');
   assert.equal(await js('document.querySelector("[data-kg-detail]").innerText.includes("分析来源")'),true);
-  const reportHref=await js('document.querySelector("[data-kg-detail] a[href^=\\"/humanities?run=\\"]')?.href');
+  const reportHref=await js('Array.from(document.querySelectorAll("[data-kg-detail] a")).find(a=>a.getAttribute("href")?.startsWith("/humanities?run="))?.href');
   assert.ok(reportHref,'graph analysis node should link back to its saved report');
   await send('Page.navigate',{url:reportHref});
-  await until('!!document.querySelector(".dh-compare a[href*=\\"passage=p2\\"]")');
-  await js('document.querySelector(".dh-compare a[href*=\\"passage=p2\\"]").click()');
+  await until('!!Array.from(document.querySelectorAll(".dh-compare a")).some(a=>a.href.includes("passage=p2"))');
+  await js('Array.from(document.querySelectorAll(".dh-compare a")).find(a=>a.href.includes("passage=p2")).click()');
   await until('!!document.querySelector("#dh-source-p2")');
   assert.equal(await js('document.documentElement.scrollWidth<=innerWidth+2'),true);
   console.log('PASS translation comparison, private graph, report and exact source passage navigation at width '+width);
