@@ -211,6 +211,13 @@
       "when": 1795890000003,
       "tag": "0029_literature_reading_desks",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1795890000004,
+      "tag": "0030_humanities",
+      "breakpoints": true
     }
   ]
 }

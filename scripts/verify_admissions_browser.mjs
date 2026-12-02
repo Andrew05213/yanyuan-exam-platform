@@ -101,6 +101,11 @@ try{
   await js('document.querySelector(".dh-work ol li button").click()');
   await until('document.querySelectorAll("mark").length===2');
   assert.equal(await js('document.documentElement.scrollWidth<=innerWidth+2'),true);
+  for(const [name,bytes,reason] of [['empty.txt',[],'文件为空'],['bad.txt',[255,255],'编码无效'],['bad.docx',[80,75,0],'DOCX'],['long.txt',Array(32001).fill(65),'超过 32000']]){
+    await js(`(()=>{const input=document.querySelector('input[type=file]'),dt=new DataTransfer();dt.items.add(new File([new Uint8Array(${JSON.stringify(bytes)})],${JSON.stringify(name)}));input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    await until('document.querySelector("[role=status]").textContent.includes('+JSON.stringify(reason)+')');
+    assert.equal(await js('document.querySelector("textarea").value'),'月光洒落。\n月光明亮。');
+  }
   console.log('PASS humanities saved text, counted words and evidence at width '+width);
  }
  // Shell viewport, navigation and preferences regression. Existing workflow tests still run below.
