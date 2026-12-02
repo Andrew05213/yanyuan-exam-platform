@@ -638,6 +638,22 @@ try{
   await until("document.querySelector('.reader-pagination span')?.textContent.includes('1 / 1')");
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
   console.log('PASS: real literature SPA aligned reading, cloud position, stale annotation and no-charge AI preview at width '+width);
+  // Stage 4.1: real map markers, language filters, timeline events and evidence links.
+  await send('Page.navigate',{url:base+'/literature#atlas'});
+  await until("document.querySelector('.literary-atlas h2')?.textContent.includes('文学地图与作家时间轴')");
+  await until("document.querySelectorAll('.atlas-map-marker').length>=20");
+  assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+  await js("document.querySelector('.atlas-map-marker[aria-label^=\"绍兴\"]').click()");
+  await until("document.querySelector('.atlas-detail-panel')?.innerText.includes('鲁迅')");
+  await js("document.querySelector('.atlas-view-switch button:nth-child(2)').click()");
+  await until("document.querySelector('.atlas-event')?.innerText.includes('出生于')");
+  await js("(()=>{const x=document.querySelector('.atlas-filters select');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(x,'ja');x.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await until("document.querySelector('.atlas-timeline')?.innerText.includes('夏目漱石')");
+  assert.equal(await js("document.querySelector('.atlas-timeline a[href*=\"ndl.go.jp\"]')!==null"),true);
+  await js("(()=>{const x=document.querySelector('.atlas-filters input[type=number]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(x,'1900');x.dispatchEvent(new Event('input',{bubbles:true}));x.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await until("document.querySelector('.atlas-timeline')?.innerText.includes('夏目漱石')");
+  assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+  console.log('PASS stage 4.1 literary map, source-backed place details, language/year filters and timeline at width '+width);
   await until("window.__hezhiSearchReady===true");
   await js("document.querySelector('[data-global-search-open]').click()");
   await until("document.querySelector('#global-search-dialog')?.open===true");
