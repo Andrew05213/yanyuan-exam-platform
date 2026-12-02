@@ -1,0 +1,87 @@
+"use client";
+import {useEffect,useState} from "react";
+import {detectLanguage,languages,passages,statistics,type Language} from "../../lib/humanities/statistics";
+import "./workspace.css";
+type Metadata={title:string;author:string;source:string;tags:string;language:Language;format:string};
+const blank=():Metadata=>({title:"",author:"",source:"",tags:"",language:"und",format:"paste"});
+type RecordItem={text_id:string;revision:number;metadata:string};
+type History={id:string;revision:number;created_at:string;kind:string};
+type Stats=ReturnType<typeof statistics>&{reviewedKeywords:string[]|null;note:string};
+declare const ExamImports:{docxText:(f:File)=>Promise<string>};
+declare const readExamPdf:(f:File,options:object)=>Promise<string[]>;
+async function script(path:string){
+  if(document.querySelector('script[data-ready="'+path+'"]'))return;
+  await new Promise<void>((ok,fail)=>{const el=document.createElement("script");el.src=path;el.onload=()=>{el.dataset.ready=path;ok();};el.onerror=()=>{el.remove();fail(Error("文件提取组件加载失败。"));};document.head.appendChild(el);});
+}
+async function request(query="",payload?:object){
+  const response=await fetch("/api/humanities"+query,payload?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)}:{cache:"no-store"});
+  const data=await response.json<any>();
+  if(!response.ok)throw Error(data.error||"请求失败。");
+  return data;
+}
+export default function Workbench(){
+  const [list,setList]=useState<RecordItem[]>([]),[id,setId]=useState(""),[revision,setRevision]=useState(0);
+  const [meta,setMeta]=useState(blank),[body,setBody]=useState(""),[dirty,change]=useState(false);
+  const [history,setHistory]=useState<History[]>([]),[stats,setStats]=useState<Stats|null>(null),[stamp,setStamp]=useState("");
+  const [runId,setRunId]=useState(""),[judgment,setJudgment]=useState(""),[chosen,setChosen]=useState("");
+  const [exclude,setExclude]=useState(true),[custom,setCustom]=useState(""),[query,setQuery]=useState(""),[selected,select]=useState("");
+  const [message,say]=useState(""),[busy,setBusy]=useState(false);
+  const refresh=async()=>setList(await request());
+  useEffect(()=>{refresh().catch(e=>say(e.message));},[]);
+  async function act(label:string,fn:()=>Promise<void>){
+    setBusy(true);say(label+"…");
+    try{await fn();say(label+"完成。");}catch(e){say(e instanceof Error?e.message:"操作失败。");}finally{setBusy(false);}
+  }
+  async function open(key:string,rev:number){
+    const {doc,history}=await request("?"+new URLSearchParams({id:key,revision:String(rev)}));
+    setId(key);setRevision(rev);setMeta(doc.metadata);setBody(doc.body);setHistory(history);change(false);setStats(null);select("");
+  }
+  function edit(key:keyof Metadata,value:string){setMeta({...meta,[key]:value});change(true);setStats(null);}
+  function discard(){return !dirty||window.confirm("放弃尚未保存的编辑？");}
+  async function loadFile(file:File){
+    if(!file.size||file.size>8*1024*1024)throw Error("文件为空或超过 8 MB。");
+    const format=file.name.split(".").pop()?.toLowerCase();
+    let content="";
+    if(format==="txt"){
+      try{content=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());}catch{throw Error("TXT 编码无效，请另存为 UTF-8。");}
+    }else if(format==="docx"){await script("/exam-imports.js");content=await ExamImports.docxText(file);}
+    else if(format==="pdf"){await script("/exam-pdf.js");content=(await readExamPdf(file,{signal:new AbortController().signal,progress:say,recognize:()=>{throw Error("PDF 含扫描页或不可提取页，请先识别并校对后导入。");}})).join("\n\n");}
+    else throw Error("仅支持 TXT、DOCX、PDF。");
+    if(!content.trim()||content.length>32000||content.includes("\0"))throw Error("提取文字为空、含二进制内容或超过 32000 字符。");
+    setBody(content);setMeta({...meta,title:meta.title||file.name,format,language:detectLanguage(content)});change(true);setStats(null);
+  }
+  async function showRun(key:string){
+    const record=await request("?run="+encodeURIComponent(key));
+    await open(record.text_id,record.revision);setStats(record.result);setStamp(record.created_at);setRunId(key);setJudgment(record.result.note);setChosen((record.result.reviewedKeywords??record.result.keywords).join(" "));
+  }
+  const parts=passages(body),row=stats?.rows.find(r=>r.word===selected),visible=stats?.rows.filter(r=>r.word.includes(query));
+  const sections=new Map<string,number>();
+  const chapterById=new Map(parts.map(p=>[p.id,p.chapter]));
+  for(const hit of row?.hits??[]){const name=chapterById.get(hit.passage)??"正文";sections.set(name,(sections.get(name)??0)+1);}
+  const matched=new Map(row?.hits.map(h=>[h.start,h]));
+  function jump(start:number){requestAnimationFrame(()=>document.getElementById("hit-"+start)?.scrollIntoView({block:"center"}));}
+  return <main className="dh-work"><a href="/literature">返回全球文学研习</a><h1>数字人文分析工作台</h1>
+    <p role="status" aria-live="polite">{message}</p><fieldset disabled={busy}><legend>我的阅读资料</legend>
+    <button onClick={()=>{if(discard()){setId("");setRevision(0);setMeta(blank());setBody("");setHistory([]);setStats(null);change(false);}}}>新建文本</button>
+    {list.map(item=><button key={item.text_id} onClick={()=>discard()&&act("读取",()=>open(item.text_id,item.revision))}>{JSON.parse(item.metadata).title} · v{item.revision}</button>)}</fieldset>
+    <fieldset disabled={busy}><legend>原始文本 {revision?"· v"+revision:""}</legend><label>导入或重新上传<input type="file" accept=".txt,.pdf,.docx" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)act("提取文字",()=>loadFile(f));}}/></label>
+    {([["title","标题"],["author","作者"],["source","来源"],["tags","标签"]] as const).map(([key,label])=><label key={key}>{label}<input value={meta[key]} onChange={e=>edit(key,e.target.value)}/></label>)}
+    <label>语言<select value={meta.language} onChange={e=>edit("language",e.target.value)}>{Object.entries(languages).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+    <label>原文<textarea rows={6} value={body} onChange={e=>{setBody(e.target.value);setStats(null);change(true);}}/></label>
+    <small>{body.length} / 32000 字符 · {meta.format}</small>
+    <button onClick={()=>act("保存资料",async()=>{const key=id||crypto.randomUUID();const r=await request("",{action:"save",id:key,revision,metadata:meta,body});await open(key,r.revision);await refresh();})}>保存到我的阅读资料</button>
+    {id&&<button onClick={()=>window.confirm("删除本文、全部版本和分析记录？")&&act("删除",async()=>{await request("",{action:"delete",id,revision});setId("");setRevision(0);setBody("");setMeta(blank());setStats(null);setHistory([]);change(false);await refresh();})}>删除文本</button>}</fieldset>
+    <fieldset disabled={busy||dirty||!revision}><legend>词频与关键词</legend><label><input type="checkbox" checked={exclude} onChange={e=>setExclude(e.target.checked)}/>排除常见虚词</label><label>自定义停用词（空格分隔）<input value={custom} onChange={e=>setCustom(e.target.value)}/></label>
+    <button onClick={()=>act("统计",async()=>{const r=await request("",{action:"statistics",id,revision,exclude,custom:custom.split(/\s+/).filter(Boolean)});await showRun(r.run);})}>计算并保存</button></fieldset>
+    {history.length>0&&<details><summary>历史分析（{history.length}）</summary>{history.map(h=><button key={h.id} disabled={busy} onClick={()=>discard()&&act("读取历史",()=>showRun(h.id))}>v{h.revision} · {h.created_at}</button>)}</details>}
+    {stats&&<section><h2>统计结果</h2><p>全文 · {stats.total} 个有效词次 · {stats.paragraphCount} 段 · {stamp}</p><details><summary>方法与参数</summary><p>Intl.Segmenter 按{languages[stats.language]}词边界切分，统一词形宽度和大小写。各语种切分规则不同。关键词按次数 × ln[(段数+1)/(含词段数+1)] 排序。单段文本无法估计段间区分度。</p><p>{stats.algorithm} · 常见停用词{stats.options.exclude?"已排除":"已保留"} · 自定义：{stats.options.custom.join("、")||"无"}</p></details>
+    <h3>关键词</h3>{stats.keywords.map(w=><button key={w} onClick={()=>select(w)}>{w}</button>)}{!stats.keywords.length&&<p>段间差异不足。</p>}
+    <fieldset disabled={busy}><legend>我的判断</legend><label>保留或补充的关键词（用空格分隔）<input value={chosen} onChange={e=>setChosen(e.target.value)}/></label><label>我的分析笔记<textarea value={judgment} onChange={e=>setJudgment(e.target.value)}/></label>
+    <button onClick={()=>act("保存判断",async()=>{const r=await request("",{action:"statistics",id,revision,...stats.options,keywords:chosen.split(/\s+/).filter(Boolean),note:judgment});await showRun(r.run);})}>另存分析版本</button>
+    <button onClick={()=>window.confirm("删除这一条分析记录？")&&act("删除分析",async()=>{await request("",{action:"removeRun",id,revision,run:runId});await open(id,revision);})}>删除此分析</button></fieldset>
+    <h3>词云</h3><div>{stats.rows.slice(0,40).map(r=><button key={r.word} style={{fontSize:(1+Math.sqrt(r.count/stats.rows[0].count))+"rem"}} onClick={()=>select(r.word)}>{r.word}</button>)}</div>
+    <label>查找词语<input value={query} onChange={e=>setQuery(e.target.value)}/></label><ol>{visible?.slice(0,100).map(r=><li key={r.word}><button onClick={()=>select(r.word)}>{r.word}</button> {r.count} 次 <meter max={stats.rows[0].count} value={r.count}/></li>)}</ol>
+    {row&&<div><h3>{row.word} · 原文位置</h3>{Array.from(sections,([name,count])=><p key={name}>{name}：{count} 次</p>)}{row.hits.map(h=><button key={h.start} onClick={()=>jump(h.start)}>{h.passage} · {h.start+1}</button>)}</div>}
+    <h3>原文逐段核对</h3>{parts.map(p=>{const content=[];let prev=0;for(let i=0;i<p.text.length;i++){const hit=matched.get(p.start+i);if(hit){content.push(p.text.slice(prev,i),<mark key={i} id={"hit-"+hit.start}>{body.slice(hit.start,hit.end)}</mark>);prev=hit.end-p.start;i=prev-1;}}return <p key={p.id}><small>{p.chapter} · {p.id}</small><br/>{content}{p.text.slice(prev)}</p>;})}</section>}
+  </main>;
+}

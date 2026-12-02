@@ -15,6 +15,8 @@ const suites=[
  'verify_multilingual_notes.mjs',
  'verify_world_literature.mjs',
  'verify_literature_reading_desk.mjs',
+ 'verify_humanities.mjs',
+ 'verify_humanities_api.mjs',
  'verify_global_search.mjs',
  'verify_academic_format.mjs',
  'verify_note_versions.mjs',

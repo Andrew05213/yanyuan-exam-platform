@@ -229,7 +229,7 @@ export default function Study({notebook=false}:{notebook?:boolean}){
    <p>记录读过的作品、摘录与面试复练。</p>
    <span className="private"><Lock size={15}/> 仅本人可见</span>
   </header>:<header className="intro">
-   <div><h1>全球文学研习</h1><p className="sub">按原作语种探索文学、比较阅读与研究专题；保留原有日本文学资料。</p></div>
+   <div><h1>全球文学研习</h1><a href="/humanities">数字人文分析工作台</a><p className="sub">按原作语种探索文学、比较阅读与研究专题；保留原有日本文学资料。</p></div>
    <div className="reading-summary"><BookOpen size={22}/><strong>{completed}<span> / {materials.length}</span></strong><span>已读条目</span><Progress value={materials.length?completed/materials.length*100:0} aria-label="已读比例"/></div>
   </header>}
  {login&&<div className="notice">登录后可保存笔记和阅读进度。<a href={"/signin-with-chatgpt?return_to="+encodeURIComponent(returnTo)} target="_top">登录学习账号</a></div>}{error&&<div className="notice" role="alert">{error}<button onClick={()=>void load()}>重新读取</button></div>}

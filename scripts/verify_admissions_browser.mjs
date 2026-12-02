@@ -51,7 +51,7 @@ const app=createServer(async(req,res)=>{
    const r=await mf.dispatchFetch(url.href,{method:req.method,headers:{...req.headers,'oai-authenticated-user-id':'browser-fixture','oai-authenticated-user-email':'browser-fixture@qa.invalid'},body:chunks.length?Buffer.concat(chunks):undefined});
    res.writeHead(r.status,Object.fromEntries(r.headers));res.end(Buffer.from(await r.arrayBuffer()));return;
   }
-  const file=path.resolve('dist/client','.'+(url.pathname==='/literature'?'/literature-app/index.html':url.pathname));
+  const file=path.resolve('dist/client','.'+(['/literature','/humanities'].includes(url.pathname)?'/literature-app/index.html':url.pathname));
   if(!file.startsWith(path.resolve('dist/client')+path.sep))throw Error();
   const bytes=readFileSync(file);
   res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.json':'application/json','.html':'text/html','.svg':'image/svg+xml'})[path.extname(file)]??'application/octet-stream');
@@ -86,6 +86,28 @@ try{
  async function until(expr,attempts=120){for(let i=0;i<attempts;i++){try{if(await js(expr))return;}catch(e){if(!/Inspected target navigated or closed|Execution context was destroyed|Cannot find context with specified id/.test(String(e.message)))throw e;}await new Promise(r=>setTimeout(r,100));}throw Error('Timed out: '+expr+' '+await js('document.body.innerText.slice(-900)'));}
  // Local lab observations, not production Core Web Vitals.
  await send('Page.addScriptToEvaluateOnNewDocument',{source:`window.__qaVitals={lcp:null,cls:null};for(const type of ['largest-contentful-paint','layout-shift']){try{if(!PerformanceObserver.supportedEntryTypes.includes(type))continue;if(type==='layout-shift')window.__qaVitals.cls=0;new PerformanceObserver(list=>{for(const e of list.getEntries()){if(type==='largest-contentful-paint')window.__qaVitals.lcp=e.startTime;else if(!e.hadRecentInput)window.__qaVitals.cls+=e.value;}}).observe({type,buffered:true});}catch{}}`});
+ for(const width of [390,1440]){
+  const title='月光与海 '+width;
+  const fixture={id:'dh-'+width,revision:0,action:'save',metadata:{title,author:'QA',source:'测试原文',tags:'',language:'zh',format:'paste'},body:'月光洒落。\n月光明亮。'};
+  const saved=await mf.dispatchFetch('https://study.test/api/humanities',{method:'POST',headers:{'oai-authenticated-user-id':'browser-fixture'},body:JSON.stringify(fixture)});
+  assert.equal(saved.status,200);
+  await send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:width<500});
+  await send('Page.navigate',{url:base+'/humanities'});
+  await until('Array.from(document.querySelectorAll("button")).some(b=>b.textContent.includes('+JSON.stringify(title)+'))');
+  await js('Array.from(document.querySelectorAll("button")).find(b=>b.textContent.includes('+JSON.stringify(title)+')).click()');
+  await until('document.querySelector("textarea")?.value.includes("月光")');
+  await js('Array.from(document.querySelectorAll("button")).find(b=>b.textContent==="计算并保存").click()');
+  await until('document.querySelector(".dh-work ol li button")?.textContent==="月光"');
+  await js('document.querySelector(".dh-work ol li button").click()');
+  await until('document.querySelectorAll("mark").length===2');
+  assert.equal(await js('document.documentElement.scrollWidth<=innerWidth+2'),true);
+  for(const [name,bytes,reason] of [['empty.txt',[],'文件为空'],['bad.txt',[255,255],'编码无效'],['bad.docx',[80,75,0],'DOCX'],['long.txt',Array(32001).fill(65),'超过 32000']]){
+    await js(`(()=>{const input=document.querySelector('input[type=file]'),dt=new DataTransfer();dt.items.add(new File([new Uint8Array(${JSON.stringify(bytes)})],${JSON.stringify(name)}));input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    await until('document.querySelector("[role=status]").textContent.includes('+JSON.stringify(reason)+')');
+    assert.equal(await js('document.querySelector("textarea").value'),'月光洒落。\n月光明亮。');
+  }
+  console.log('PASS humanities saved text, counted words and evidence at width '+width);
+ }
  // Shell viewport, navigation and preferences regression. Existing workflow tests still run below.
  for(const width of [320,375,390,430,768,1024,1440]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:width<=430});
