@@ -15,7 +15,7 @@ export async function comparisonAction(actor:Principal,id:string,revision:number
       throw new AccessError("文本版本信息无效。",400);
     }
     const stored=await version(actor.id,ref.id,ref.revision);
-    documents.push({...stored,id:stored.text_id} as ComparisonDocument);
+    documents.push({...stored,id:ref.id} as ComparisonDocument);
   }
   if(documents[0].id!==id||documents[0].revision!==revision){
     throw new AccessError("报告必须保存到当前打开的原文版本。",409);
