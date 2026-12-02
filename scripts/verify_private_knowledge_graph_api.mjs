@@ -84,5 +84,41 @@ try{
  const gone=await call('A',{focus:a.body.nodes.find(n=>n.title==='Own A').id});assert.equal(gone.status,404);
  const current=await call('A',{kind:'note'});assert.equal(current.body.total,1);assert.ok(current.body.inactive.length>=1);
  assert.equal((await call('A',{}, {version,action:'link-delete',id:current.body.inactive[0].id})).status,200);
+ const human=async(user,query="",body)=>{const r=await mf.dispatchFetch("https://study.test/api/humanities"+query,{method:body?"POST":"GET",headers:{"oai-authenticated-user-id":user},body:body?JSON.stringify(body):undefined});return {status:r.status,body:await r.json()};};
+ const saveText=async(user,id,title,language,body,translator="")=>{const r=await human(user,"",{action:"save",id,revision:0,metadata:{title,author:"Fixture Author",translator,source:"Fixture source",tags:"fixture_dh_tag",language,format:"paste"},body});assert.equal(r.status,200,JSON.stringify(r.body));return {id,revision:1};};
+ const original=await saveText("dh-A","dh-source","Original fixture","zh","月光照亮庭院。\nPRIVATE_DH_BODY");
+ const translated=await saveText("dh-A","dh-target","Translated fixture","en","Moonlight lights the garden.","Fixture Translator");
+ await saveText("dh-B","dh-other","Other account source","zh","独立文本");
+ const dhReview=await human("dh-A","",{...original,action:"literaryReview",items:[
+  {id:"confirmed",kind:"imagery",name:"月光",category:"自然",explanation:"个人分析",keywords:["月光"],evidence:[{passage:"p1",quote:"月光"}],links:[],status:"confirmed",note:""},
+  {id:"candidate",kind:"theme",name:"DO_NOT_PROMOTE_CANDIDATE",category:"",explanation:"尚未确认",keywords:[],evidence:[{passage:"p1",quote:"庭院"}],links:[],status:"candidate",note:""}
+ ]});assert.equal(dhReview.status,200,JSON.stringify(dhReview.body));
+ const comparison=await human("dh-A","",{...original,action:"comparisonSave",mode:"cross-language",workTitle:"Moon comparison fixture",documents:[original,translated],alignments:[{sourcePassage:"p1",firstPassage:"p1"},{sourcePassage:"p2",firstPassage:null}],keywordMappings:[{left:"月光",right:"Moonlight",note:"本人对应"}],note:"PRIVATE_DH_NOTE"});
+ assert.equal(comparison.status,200,JSON.stringify(comparison.body));
+ const graphKey=(kind,...parts)=>kind+":"+JSON.stringify(parts);
+ const dh=await call("dh-A",{kind:"dh_text"});assert.equal(dh.status,200,JSON.stringify(dh.body));assert.equal(dh.body.total,2);
+ assert.ok(!JSON.stringify(dh.body).includes("PRIVATE_DH_BODY"));
+ const focusReview=(await call("dh-A",{focus:graphKey("dh_finding",dhReview.body.run,"confirmed")})).body.focus;
+ assert.match(focusReview.node.href,/passage=p1$/);assert.ok(focusReview.edges.some(e=>e.relation==="dh_source"));
+ assert.equal((await call("dh-A",{focus:graphKey("dh_finding",dhReview.body.run,"candidate")})).status,404);
+ const focusReport=(await call("dh-A",{focus:graphKey("dh_analysis",comparison.body.run)})).body.focus;
+ assert.equal(focusReport.edges.filter(e=>e.relation==="dh_source").length,2);
+ assert.ok(focusReport.edges.some(e=>e.relation==="dh_correspondence"));
+ assert.ok(!JSON.stringify(focusReport).includes("PRIVATE_DH_NOTE"));
+ assert.equal((await call("dh-B",{focus:focusReport.node.id})).status,404);
+ const translatedGraph=(await call("dh-A",{focus:graphKey("dh_text",translated.id,"1")})).body.focus;
+ assert.ok(translatedGraph.edges.some(e=>e.relation==="dh_translated_by"));
+ const archive=await human("dh-A","?archive=1");assert.equal(archive.status,200);assert.ok(archive.body.reports.some(r=>r.id===comparison.body.run));assert.ok(!JSON.stringify(archive.body).includes("PRIVATE_DH_BODY"));
+ const dhProject={id:"dh-project",title:"DH fixture project",links:[]};await db.prepare("INSERT INTO research_projects(id,owner_id,payload,status,revision,updated_at) VALUES(?,?,?,?,?,?)").bind(dhProject.id,"dh-A",JSON.stringify(dhProject),"active",1,stamp).run();
+ const attached=await call("dh-A",{}, {version:dh.body.version,action:"link-create",from:graphKey("project",dhProject.id),to:focusReport.node.id,relation:"related_to",note:"本人研究成果"});
+ assert.equal(attached.status,200,JSON.stringify(attached.body));
+ assert.ok((await call("dh-A",{focus:graphKey("project",dhProject.id)})).body.focus.edges.some(e=>e.manual&&(e.to===focusReport.node.id||e.from===focusReport.node.id)));
+ assert.equal((await human("dh-A","",{...translated,action:"delete",revision:0})).status,409);
+ assert.equal((await human("dh-A","?run="+comparison.body.run)).status,200);
+ assert.equal((await human("dh-A","",{...translated,action:"delete"})).status,200);
+ assert.equal((await human("dh-A","?run="+comparison.body.run)).status,404);
+ assert.equal((await call("dh-A",{focus:focusReport.node.id})).status,404);
+ assert.equal((await human("dh-A","?run="+dhReview.body.run)).status,200);
+ console.log("PASS digital humanities graph: private version references, confirmed-only nodes, manual mapping, project link, deleted translation cleanup and archive");
  console.log('PASS: private knowledge graph API, account isolation, real sources, XSS-safe JSON, suggestion decisions, atomic concurrent links, source archival and deletion.');
 }finally{await mf.dispose();}

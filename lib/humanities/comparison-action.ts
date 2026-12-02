@@ -1,6 +1,6 @@
 import {storage} from "../../db/store";
 import {AccessError,type Principal} from "../user-access";
-import {version,saveAnalysis} from "./store";
+import {version} from "./store";
 import {buildComparison,type ComparisonDocument,type ComparisonMode,type AlignmentInput} from "./comparison";
 import {passages} from "./statistics";
 
@@ -60,5 +60,9 @@ export async function comparisonAction(actor:Principal,id:string,revision:number
       });
     }
   }
-  return {run:await saveAnalysis(actor.id,id,revision,"comparison",result)};
+  // Persist only if every selected version still exists with the same digest.
+  const run=crypto.randomUUID(),refs=JSON.stringify(documents.map(d=>({id:d.id,revision:d.revision,digest:d.digest})));
+  const saved=await db.prepare("INSERT INTO dh_analyses SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM dh_text_versions v WHERE v.user_id=? AND v.text_id=json_extract(j.value,'$.id') AND v.revision=json_extract(j.value,'$.revision') AND v.digest=json_extract(j.value,'$.digest')))").bind(actor.id,run,id,revision,"comparison",JSON.stringify(result),new Date().toISOString(),refs,actor.id).run();
+  if(!saved.meta.changes)throw new AccessError("比较资料版本已变化，请重新读取。",409);
+  return {run};
 }

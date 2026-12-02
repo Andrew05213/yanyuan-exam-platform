@@ -2,6 +2,7 @@ import {version,saveAnalysis} from "../../../lib/humanities/store";
 import {literaryAction} from "../../../lib/humanities/literary-action";
 import {comparisonAction} from "../../../lib/humanities/comparison-action";
 import {storage} from "../../../db/store";
+import {humanitiesGraph} from "../../../lib/humanities/graph-source";
 import {principal,sameOrigin,readLimitedText,AccessError,privateHeaders,fail} from "../../../lib/user-access";
 import {detectLanguage,languages,statistics,type Language} from "../../../lib/humanities/statistics";
 export const dynamic="force-dynamic";
@@ -14,10 +15,18 @@ function field(value:unknown,max:number,required=false){
 const latest="SELECT text_id,MAX(revision) revision,metadata,created_at FROM dh_text_versions WHERE user_id=? GROUP BY text_id";
 export async function GET(request:Request){try{
   const owner=principal(request).id,q=new URL(request.url).searchParams,db=storage();
+  if(q.has("archive")){const dh=await humanitiesGraph(db,owner);return reply({reports:dh.input.analyses,limited:dh.limited});}
   if(q.has("run")){
     const row=await db.prepare("SELECT * FROM dh_analyses WHERE user_id=? AND id=?").bind(owner,q.get("run")).first<{result:string}>();
     if(!row)throw new AccessError("记录不存在。",404);
-    return reply({...row,result:JSON.parse(row.result)});
+    const result=JSON.parse(row.result);
+    if(Array.isArray(result.documents)){
+      for(const d of result.documents){
+        const exists=await db.prepare("SELECT 1 FROM dh_text_versions WHERE user_id=? AND text_id=? AND revision=? AND digest=?").bind(owner,d.id,d.revision,d.digest).first();
+        if(!exists)throw new AccessError("比较报告的来源版本已不可用。",404);
+      }
+    }
+    return reply({...row,result});
   }
   if(q.has("id")){
     const doc=await version(owner,q.get("id")!,Number(q.get("revision")));
@@ -38,7 +47,7 @@ export async function POST(request:Request){try{
   if(b.action==="save"){
     const body=field(b.body,32000,true),m=b.metadata;
     if(!m||!Object.hasOwn(languages,m.language)||!["paste","txt","docx","pdf"].includes(m.format))invalid("语言或格式无效。");
-    const metadata={title:field(m.title,180,true),author:field(m.author,180),source:field(m.source,500,true),tags:field(m.tags,500),format:m.format,language:m.language==="und"?detectLanguage(body):m.language};
+    const metadata={title:field(m.title,180,true),author:field(m.author,180),translator:field(m.translator??"",180),source:field(m.source,500,true),tags:field(m.tags,500),format:m.format,language:m.language==="und"?detectLanguage(body):m.language};
     const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(body));
     const digest=Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,"0")).join("");
     const [,saved]=await db.batch([
@@ -50,7 +59,8 @@ export async function POST(request:Request){try{
     return reply({id,revision:rev+1});
   }
   if(b.action==="delete"){
-    const [deleted]=await db.batch([
+    const [,deleted]=await db.batch([
+      db.prepare("DELETE FROM dh_analyses WHERE user_id=? AND kind='comparison' AND EXISTS(SELECT 1 FROM json_each(dh_analyses.result,'$.documents') j WHERE json_extract(j.value,'$.id')=?) AND (SELECT MAX(revision) FROM dh_text_versions WHERE user_id=? AND text_id=?)=?").bind(owner,id,owner,id,rev),
       db.prepare("DELETE FROM dh_text_versions WHERE user_id=? AND text_id=? AND (SELECT MAX(revision) FROM dh_text_versions WHERE user_id=? AND text_id=?)=?").bind(owner,id,owner,id,rev),
       db.prepare("DELETE FROM dh_content WHERE user_id=? AND NOT EXISTS(SELECT 1 FROM dh_text_versions v WHERE v.user_id=dh_content.user_id AND v.digest=dh_content.digest)").bind(owner)]);
     if(!deleted.meta.changes)throw new AccessError("资料已更改，请重新读取。",409);
