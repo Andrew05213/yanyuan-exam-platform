@@ -638,6 +638,9 @@ try{
   await until("document.querySelector('.reader-pagination span')?.textContent.includes('1 / 1')");
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
   console.log('PASS: real literature SPA aligned reading, cloud position, stale annotation and no-charge AI preview at width '+width);
+  await send('Page.navigate',{url:base+'/literature#relations'});
+  await until("document.querySelector('[data-domain] details a')?.href.includes('Gitanjali')");
+  assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
   // Stage 4.1: real map markers, language filters, timeline events and evidence links.
   await send('Page.navigate',{url:base+'/literature#atlas'});
   await until("document.querySelector('.literary-atlas h2')?.textContent.includes('文学地图与作家时间轴')");

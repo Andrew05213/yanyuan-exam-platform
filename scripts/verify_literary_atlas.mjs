@@ -12,3 +12,8 @@ assert.ok(atlasEvents.some(e=>e.approximate),"approximate dates explicitly marke
 assert.ok(atlasEvents.some(e=>e.endYear),"creation intervals represented");
 assert.ok(atlasDataNotes.some(n=>n.includes("代表坐标")));
 console.log("PASS literary atlas: seven-language starter set, unique entities, valid coordinates, source-backed author/place/event references, approximate dates and creation intervals.");
+const {queryNetwork,relations,entities,sources}=await import('../app/literature/atlas/network.ts');
+assert.equal(new Set(entities.map(e=>e.id)).size,entities.length);
+for(const e of relations){assert.ok(entities.some(n=>n.id===e.from)&&entities.some(n=>n.id===e.to)&&sources.some(s=>s.id===e.source));}
+assert.equal(queryNetwork(new URLSearchParams({id:'author:yeats',target:'author:tagore'})).edges.length,2);
+assert.equal(queryNetwork(new URLSearchParams({search:'Yeats'})).nodes[0].name,'叶芝');
