@@ -1,5 +1,6 @@
 import {version,saveAnalysis} from "../../../lib/humanities/store";
 import {literaryAction} from "../../../lib/humanities/literary-action";
+import {comparisonAction} from "../../../lib/humanities/comparison-action";
 import {storage} from "../../../db/store";
 import {principal,sameOrigin,readLimitedText,AccessError,privateHeaders,fail} from "../../../lib/user-access";
 import {detectLanguage,languages,statistics,type Language} from "../../../lib/humanities/statistics";
@@ -33,6 +34,7 @@ export async function POST(request:Request){try{
   const id=field(b.id,100,true),rev=b.revision,now=new Date().toISOString();
   if(!Number.isSafeInteger(rev)||rev<0)invalid("版本无效。");
   if(["literaryPreview","literaryAI","literaryReview"].includes(b.action))return reply(await literaryAction(principal(request),id,rev,b));
+  if(b.action==="comparisonSave")return reply(await comparisonAction(principal(request),id,rev,b));
   if(b.action==="save"){
     const body=field(b.body,32000,true),m=b.metadata;
     if(!m||!Object.hasOwn(languages,m.language)||!["paste","txt","docx","pdf"].includes(m.format))invalid("语言或格式无效。");

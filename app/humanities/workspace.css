@@ -4,3 +4,11 @@
 .dh-work input:not([type=checkbox]),.dh-work textarea,.dh-work select{width:100%;padding:.45rem;border:1px solid #a8b9b7;border-radius:.3rem;background:white}
 .dh-work button{padding:.4rem .65rem;background:#e8f0ee;border-radius:.35rem;margin:.2rem;color:#153b34}.dh-work button:disabled{opacity:.55}
 .dh-work small{color:#475e59}.dh-work [role=status]{position:sticky;top:0;background:white;z-index:1}
+
+.dh-work .dh-compare{border:1px solid #c4d2d0;border-radius:.6rem;padding:1rem;margin:1rem 0}
+.dh-compare .dh-compare-row,.dh-compare .dh-compare-map{border:1px solid #d4dfdd;border-radius:.45rem;padding:.75rem;margin:.65rem 0;min-width:0}
+.dh-compare .dh-compare-map{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.5rem}
+.dh-compare mark.dh-removed{background:#f8dede;color:#762c2c;text-decoration:line-through}
+.dh-compare mark.dh-added{background:#dcefe2;color:#205b37}
+.dh-compare article{overflow-wrap:anywhere}
+.dh-compare small{display:block;color:#475e59;margin-top:.25rem}
