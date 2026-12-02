@@ -1,3 +1,5 @@
+import {version,saveAnalysis} from "../../../lib/humanities/store";
+import {literaryAction} from "../../../lib/humanities/literary-action";
 import {storage} from "../../../db/store";
 import {principal,sameOrigin,readLimitedText,AccessError,privateHeaders,fail} from "../../../lib/user-access";
 import {detectLanguage,languages,statistics,type Language} from "../../../lib/humanities/statistics";
@@ -9,11 +11,6 @@ function field(value:unknown,max:number,required=false){
   return value;
 }
 const latest="SELECT text_id,MAX(revision) revision,metadata,created_at FROM dh_text_versions WHERE user_id=? GROUP BY text_id";
-async function version(owner:string,id:string,rev:number){
-  const row=await storage().prepare("SELECT v.*,c.body FROM dh_text_versions v JOIN dh_content c USING(user_id,digest) WHERE v.user_id=? AND text_id=? AND revision=?").bind(owner,id,rev).first<{metadata:string;body:string;revision:number;digest:string}>();
-  if(!row)throw new AccessError("找不到此版本。",404);
-  return {...row,metadata:JSON.parse(row.metadata)};
-}
 export async function GET(request:Request){try{
   const owner=principal(request).id,q=new URL(request.url).searchParams,db=storage();
   if(q.has("run")){
@@ -35,6 +32,7 @@ export async function POST(request:Request){try{
   if(!b||typeof b!=="object")invalid("请求格式无效。");
   const id=field(b.id,100,true),rev=b.revision,now=new Date().toISOString();
   if(!Number.isSafeInteger(rev)||rev<0)invalid("版本无效。");
+  if(["literaryPreview","literaryAI","literaryReview"].includes(b.action))return reply(await literaryAction(principal(request),id,rev,b));
   if(b.action==="save"){
     const body=field(b.body,32000,true),m=b.metadata;
     if(!m||!Object.hasOwn(languages,m.language)||!["paste","txt","docx","pdf"].includes(m.format))invalid("语言或格式无效。");
@@ -70,8 +68,7 @@ export async function POST(request:Request){try{
     const accepted=b.keywords??result.keywords;
     const known=new Set(result.rows.map(row=>row.word));
     if(!Array.isArray(accepted)||accepted.length>100||accepted.some(word=>!known.has(word)))invalid("请从原文中选择关键词。");
-    const run=crypto.randomUUID();
-    await db.prepare("INSERT INTO dh_analyses VALUES(?,?,?,?,?,?,?)").bind(owner,run,id,rev,"statistics",JSON.stringify({...result,reviewedKeywords:b.keywords?accepted:null,note}),now).run();
+    const run=await saveAnalysis(owner,id,rev,"statistics",{...result,reviewedKeywords:b.keywords?accepted:null,note});
     return reply({run});
   }
   invalid("未知操作。");

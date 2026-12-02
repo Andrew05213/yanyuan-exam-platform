@@ -154,4 +154,23 @@ try{
  console.log('PASS: grounded generation, preview consent, exact paragraph evidence, job ownership, bank persistence and forged citation rejection.');
 
  console.log('PASS: local multilingual search, private owner scope, public visibility, explicit exact preview, model reuse, quote verification, keyword expansion and metered isolated calls.');
+ const dhRoute='/api/humanities',dhBody='窗前的月光落在空椅上。\n归人迟迟未到。';
+ const baseDH={id:'test-literary',revision:1};
+ const dh=(action,fields={})=>call(dhRoute,'dh-user',{...baseDH,action,...fields});
+ assert.equal((await dh('save',{revision:0,body:dhBody,metadata:{language:'zh',format:'paste',author:'QA',title:'窗前',source:'自拟测试',tags:''}})).status,200);
+ const first={id:'moon',kind:'imagery',name:'月光',category:'光影',explanation:'空椅与月光的并置可能使等待更鲜明。',evidence:[{passage:'p1',quote:'月光落在空椅上'}],keywords:['月光'],links:[{target:'waiting',reason:'两段可合读为等待。'}]};
+ const second={id:'waiting',kind:'theme',name:'等待',explanation:'迟迟未到表明期待延续。',evidence:[{passage:'p2',quote:'归人迟迟未到'}],keywords:['归人'],links:[]};
+ const previewDH=(await dh('literaryPreview')).data;
+ stub({items:[first,second]});
+ const gen=await dh('literaryAI',{...previewDH,confirm:true});assert.equal(gen.status,200,JSON.stringify(gen.data));
+ const original=(await call(dhRoute+'?run='+gen.data.run,'dh-user')).data.result;
+ assert.equal(original.items[0].status,'candidate');
+ for(const item of original.items)for(const e of item.evidence)assert.equal(dhBody.slice(e.start,e.end),e.quote);
+ const edited=await dh('literaryReview',{parent:gen.data.run,items:original.items.map(i=>({...i,status:'confirmed',note:'我认可引文'}))});
+ assert.equal(edited.status,200);assert.equal((await call(dhRoute+'?run='+edited.data.run,'dh-user')).data.result.sourceRun,gen.data.run);
+ assert.equal((await dh('literaryReview',{items:[{...second,evidence:[{passage:'p1',quote:'不存在的引文'}]}]})).status,400);
+ const invalidPreview=(await dh('literaryPreview')).data;
+ stub({items:[{...second,evidence:[{passage:'p2',quote:'虚构结论'}]}]});
+ assert.equal((await dh('literaryAI',{...invalidPreview,confirm:true})).status,502);
+ console.log('PASS literary provider, two grounded kinds, manual review lineage, rejected invented quotations and provider failure');
 }finally{await mf.dispose();await mock.close();}

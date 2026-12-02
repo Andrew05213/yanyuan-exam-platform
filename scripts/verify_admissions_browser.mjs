@@ -106,6 +106,13 @@ try{
     await until('document.querySelector("[role=status]").textContent.includes('+JSON.stringify(reason)+')');
     assert.equal(await js('document.querySelector("textarea").value'),'月光洒落。\n月光明亮。');
   }
+  await js('Array.from(document.querySelectorAll("button")).find(b=>b.textContent==="添加主题").click()');
+  await until('!!document.querySelector(".dh-work article")');
+  await js(`(()=>{const article=document.querySelector(".dh-work article");for(const [selector,value] of [["input","月色"],["textarea","反复描写月光。"],["label:nth-of-type(1) input","月色"]]){const n=article.querySelector(selector);Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),"value").set.call(n,value);n.dispatchEvent(new Event("input",{bubbles:true}));}const n=article.querySelectorAll("textarea")[1];Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),"value").set.call(n,"月光洒落");n.dispatchEvent(new Event("input",{bubbles:true}));})()`);
+  await js('Array.from(document.querySelectorAll("button")).find(b=>b.textContent==="保存个人分析版本").click()');
+  await until('document.body.innerText.includes("个人修订版")');
+  await js('Array.from(document.querySelectorAll("button")).find(b=>b.textContent==="核对原文").click()');
+  await until('document.querySelector("#dh-evidence mark")?.textContent==="月光洒落"');
   console.log('PASS humanities saved text, counted words and evidence at width '+width);
  }
  // Shell viewport, navigation and preferences regression. Existing workflow tests still run below.
