@@ -4,7 +4,7 @@ const label=(v:unknown,max=200)=>typeof v==="string"?v.trim().slice(0,max):"";
 const parse=(v:string)=>{try{return JSON.parse(v);}catch{return null;}};
 export type TextRef={id:string;revision:number};
 export type HumanitiesInput={
- texts:{id:string;revision:number;title:string;author:string;translator:string;language:string;source:string;tags:string;digest:string}[];
+ texts:{id:string;revision:number;title:string;author:string;translator:string;language:string;source:string;tags:string;digest:string;domainEntity:string}[];
  analyses:{id:string;textId:string;revision:number;kind:string;title:string;createdAt:string;documents:TextRef[]}[];
  findings:{run:string;id:string;name:string;kind:string;passage:string}[];
  mappings:{run:string;index:string;left:string;right:string;leftDoc:TextRef;rightDoc:TextRef}[];
@@ -15,7 +15,7 @@ export async function humanitiesGraph(db:ReturnType<typeof storage>,uid:string){
   db.prepare("SELECT text_id,revision,digest,metadata FROM dh_text_versions WHERE user_id=? ORDER BY created_at DESC,text_id,revision DESC LIMIT 301").bind(uid).all<{text_id:string;revision:number;digest:string;metadata:string}>(),
   db.prepare("SELECT a.id,a.text_id,a.revision,a.kind,a.created_at,v.metadata,CASE WHEN a.kind='comparison' THEN json_extract(a.result,'$.workTitle') END AS title,CASE WHEN a.kind='comparison' THEN (SELECT json_group_array(json_object('id',json_extract(j.value,'$.id'),'revision',json_extract(j.value,'$.revision'),'digest',json_extract(j.value,'$.digest'))) FROM json_each(a.result,'$.documents') j) END AS docs FROM dh_analyses a JOIN dh_text_versions v ON v.user_id=a.user_id AND v.text_id=a.text_id AND v.revision=a.revision WHERE a.user_id=? AND a.kind IN ('statistics','literary-review','comparison') ORDER BY a.created_at DESC,a.id LIMIT 101").bind(uid).all<{id:string;text_id:string;revision:number;kind:string;created_at:string;metadata:string;title:string|null;docs:string|null}>()
  ]);
- const texts:HumanitiesInput["texts"]=versions.results.slice(0,300).flatMap(v=>{const m=parse(v.metadata);if(!safe(v.text_id)||!m||!label(m.title))return [];return [{id:v.text_id,revision:v.revision,title:label(m.title),author:label(m.author),translator:label(m.translator),language:label(m.language,20),source:label(m.source,500),tags:label(m.tags,500),digest:v.digest}];});
+ const texts:HumanitiesInput["texts"]=versions.results.slice(0,300).flatMap(v=>{const m=parse(v.metadata);if(!safe(v.text_id)||!m||!label(m.title))return [];return [{id:v.text_id,revision:v.revision,title:label(m.title),author:label(m.author),translator:label(m.translator),language:label(m.language,20),source:label(m.source,500),tags:label(m.tags,500),digest:v.digest,domainEntity:label(m.domainEntity)}];});
  const keys=new Set(texts.map(key)), digests=new Map(texts.map(t=>[key(t),t.digest])), names:Record<string,string>={statistics:"词频与关键词","literary-review":"个人文学解读",comparison:"跨语言比较"};
  const analyses:HumanitiesInput["analyses"]=runs.results.slice(0,100).flatMap(r=>{
   const primary={id:r.text_id,revision:r.revision},m=parse(r.metadata);

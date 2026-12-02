@@ -32,6 +32,7 @@ entities.push(...transmissionEntities);
 relations.push(...transmissionRelations);
 sources.push(...transmissionSources);
 const byId=new Map(entities.map(n=>[n.id,n]));
+export const domainEntity=(id:string)=>byId.get(id);
 export function queryNetwork(q:URLSearchParams){
  if(q.has("transmission"))return queryTransmission(q);
  const lookup=q.get("search");

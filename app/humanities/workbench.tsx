@@ -3,10 +3,11 @@ import {useEffect,useState} from "react";
 import {detectLanguage,languages,passages,statistics,type Language} from "../../lib/humanities/statistics";
 import {Literary,type LiteratureRun} from "./literary";
 import {ComparisonDesk} from "./comparison";
+import {entities,domainEntity} from "../literature/atlas/network";
 import {graphLink} from "./links";
 import "./workspace.css";
-type Metadata={title:string;author:string;translator:string;source:string;tags:string;language:Language;format:string};
-const blank=():Metadata=>({title:"",author:"",translator:"",source:"",tags:"",language:"und",format:"paste"});
+type Metadata={domainEntity:string;title:string;author:string;translator:string;source:string;tags:string;language:Language;format:string};
+const blank=():Metadata=>({domainEntity:"",title:"",author:"",translator:"",source:"",tags:"",language:"und",format:"paste"});
 type RecordItem={text_id:string;revision:number;metadata:string};
 type History={id:string;revision:number;created_at:string;kind:string};
 type Stats=ReturnType<typeof statistics>&{reviewedKeywords:string[]|null;note:string};
@@ -33,7 +34,8 @@ export default function Workbench(){
   const [message,say]=useState(""),[busy,setBusy]=useState(false);
   const [archive,setArchive]=useState<{reports:{id:string;title:string;kind:string;createdAt:string}[];limited:boolean}>({reports:[],limited:false});
   const [sourceFocus,setSourceFocus]=useState("");
-  const refresh=async()=>{const [docs,reports]=await Promise.all([request(),request("?archive=1")]);setList(docs);setArchive(reports);};
+  const [archiveEntity,setArchiveEntity]=useState("");
+  const refresh=async()=>{const entity=new URLSearchParams(location.search).get("entity")??"";setArchiveEntity(entity);const [docs,reports]=await Promise.all([request(),request("?"+new URLSearchParams({archive:"1",entity}))]);setList(docs);setArchive(reports);};
   useEffect(()=>{const q=new URLSearchParams(location.search),run=q.get("run"),key=q.get("id"),rev=Number(q.get("revision"));
     void act("读取资料",async()=>{await refresh();if(run)await showRun(run);else if(key&&Number.isSafeInteger(rev)&&rev>0){await open(key,rev);setSourceFocus(q.get("passage")??"");}});
   },[]);
@@ -75,14 +77,19 @@ export default function Workbench(){
   function jump(start:number){requestAnimationFrame(()=>document.getElementById("hit-"+start)?.scrollIntoView({block:"center"}));}
   return <main className="dh-work"><a href="/literature">返回全球文学研习</a><h1>数字人文分析工作台</h1>
     <p role="status" aria-live="polite">{message}</p>
-    <details><summary>我的数字人文成果档案（{archive.reports.length}）</summary><p>保存的统计、个人解读和比较报告，可在私人图谱中手动关联研究项目。AI 候选不进入此档案。</p>
+    <details open={!!archiveEntity||undefined}><summary>我的数字人文成果档案（{archive.reports.length}）</summary><p>保存的统计、个人解读和比较报告，可在私人图谱中手动关联研究项目。AI 候选不进入此档案。</p>
+    {archiveEntity&&<p>关联实体 · {domainEntity(archiveEntity)?.name??archiveEntity} · <a href="/humanities">显示全部成果</a></p>}
     {archive.limited&&<p>当前档案仅显示有界的最近成果；更多记录可从原始文本的历史分析打开。</p>}
     {archive.reports.map(r=><div key={r.id}><button disabled={busy} onClick={()=>discard()&&act("读取成果",()=>showRun(r.id))}>{r.title} · {r.createdAt.slice(0,10)}</button> <a href={graphLink("dh_analysis",r.id)}>在图谱中查看</a></div>)}
     <p><a href="/#knowledge-graph">打开私人知识图谱</a> · <a href="/#projects">个人研究项目</a></p></details><fieldset disabled={busy}><legend>我的阅读资料</legend>
-    <button onClick={()=>{if(discard()){setId("");setRevision(0);setMeta(blank());setBody("");setHistory([]);setStats(null);setLiterary(null);setComparison(null);setSourceFocus("");change(false);}}}>新建文本</button>
+    <button onClick={()=>{if(discard()){setId("");setRevision(0);setMeta({...blank(),domainEntity:archiveEntity});setBody("");setHistory([]);setStats(null);setLiterary(null);setComparison(null);setSourceFocus("");change(false);}}}>新建文本</button>
     {list.map(item=><button key={item.text_id} onClick={()=>discard()&&act("读取",()=>open(item.text_id,item.revision))}>{JSON.parse(item.metadata).title} · v{item.revision}</button>)}</fieldset>
     <fieldset disabled={busy}><legend>原始文本 {revision?"· v"+revision:""}</legend><label>导入或重新上传<input type="file" accept=".txt,.pdf,.docx" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)act("提取文字",()=>loadFile(f));}}/></label>
     {([["title","标题"],["author","作者"],["translator","译者（可选）"],["source","来源"],["tags","标签"]] as const).map(([key,label])=><label key={key}>{label}<input value={meta[key]} onChange={e=>edit(key,e.target.value)}/></label>)}
+    <label>关联文学实体<select value={meta.domainEntity} onChange={e=>edit("domainEntity",e.target.value)}>
+      <option value="">未关联</option>{entities.filter(e=>["作家","作品","思想"].includes(e.kind)||e.id===meta.domainEntity).map(e=><option key={e.id} value={e.id}>{e.kind} · {e.name}</option>)}
+    </select></label>
+    {meta.domainEntity&&<a href={"/literature?"+new URLSearchParams({entity:meta.domainEntity})+"#relations"}>核对文学实体及来源</a>}
     <label>语言<select value={meta.language} onChange={e=>edit("language",e.target.value)}>{Object.entries(languages).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
     <label>原文<textarea rows={6} value={body} onChange={e=>{setBody(e.target.value);setStats(null);change(true);}}/></label>
     <small>{body.length} / 32000 字符 · {meta.format}</small>
