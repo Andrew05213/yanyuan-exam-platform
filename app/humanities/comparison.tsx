@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
 import {passages,type Language} from "../../lib/humanities/statistics";
+import {graphLink,sourceLink} from "./links";
 
 type Choice={text_id:string;revision:number;metadata:string};
 type Loaded={id:string;revision:number;digest:string;metadata:{title:string;author:string;source:string;language:Language};body:string};
@@ -10,7 +11,7 @@ type Report={id:string;kind:string;created_at:string;result:any};
 type Props={
  id:string;revision:number;list:Choice[];record:Report|null;busy:boolean;
  act:(label:string,fn:()=>Promise<void>)=>void;
- onRecord:(record:Report|null)=>void;
+ onRecord:(record:Report|null)=>void|Promise<void>;
 };
 async function request(query="",payload?:object){
  const response=await fetch("/api/humanities"+query,payload?
@@ -33,7 +34,7 @@ function exportMarkdown(result:any){
   "- 比较方式："+(result.mode==="cross-language"?"跨语言比较":"原文与双译本对照"),
   "- 生成时间："+result.createdAt];
  for(const d of result.documents){
-  lines.push("","## "+d.title,"- 作者："+(d.author||"未填写"),"- 来源："+d.source,
+  lines.push("","## "+d.title,"- 作者："+(d.author||"未填写"),"- 译者："+(d.translator||"未填写"),"- 来源："+d.source,
    "- 版本："+d.revision,"- 语言："+d.languageLabel,"- 有效词次："+d.totalWords,
    "- 段落数："+d.paragraphCount,"","关键词："+d.keywords.map((x:any)=>x.word).join("、"));
  }
@@ -123,7 +124,7 @@ export function ComparisonDesk({id,revision,list,record,busy,act,onRecord}:Props
    alignments,keywordMappings:mappings.filter(m=>m.left.trim()&&m.right.trim()),note
   });
   const saved=await request("?run="+encodeURIComponent(data.run));
-  setReport(saved);onRecord(saved);
+  setReport(saved);await onRecord(saved);
  }
  const current=report?.result;
  const firstPassages=loaded[1]?passages(loaded[1].body):[];
@@ -197,29 +198,30 @@ export function ComparisonDesk({id,revision,list,record,busy,act,onRecord}:Props
   </fieldset>}
   {current&&<section>
    <h2>{current.workTitle} · 比较报告</h2>
+   {report&&<p><a href={graphLink("dh_analysis",report.id)}>在私人图谱中查看并关联研究项目</a></p>}
    <p>生成时间：{current.createdAt} · 算法：{current.algorithm}</p>
    <h3>文本与词频</h3>
    {current.documents.map((d:any)=><article key={d.id+":"+d.revision}>
     <h4>{d.title} · {d.languageLabel} · v{d.revision}</h4>
-    <p>{d.source} · {d.totalWords} 个有效词次 · {d.paragraphCount} 段</p>
+    <p>{d.author&&"作者："+d.author+" · "}{d.translator&&"译者："+d.translator+" · "}{d.source} · {d.totalWords} 个有效词次 · {d.paragraphCount} 段</p>
     <p>关键词：{d.keywords.map((w:any)=>w.word).join("、")||"暂无"}</p>
     <ol>{d.topWords.slice(0,10).map((w:any)=><li key={w.word}>
      {w.word}：{w.count} 次（每千词 {w.perThousand}）
-     {w.positions.map((p:any)=><small key={p.start}> · {p.passage}@{p.start+1}</small>)}
+     {w.positions.map((p:any)=><small key={p.start}> · <a href={sourceLink(d.id,d.revision,p.passage)}>{p.passage}@{p.start+1}</a></small>)}
     </li>)}</ol>
    </article>)}
    <h3>关键词对应</h3>
    {current.keywordMappings.length?current.keywordMappings.map((m:any,index:number)=><p key={index}>
-    <strong>{m.left} ↔ {m.right}</strong> · {m.note||"个人对应"}
+    <strong>{m.left} ↔ {m.right}</strong> · {m.note||"个人对应"} {report&&<a href={graphLink("dh_mapping",report.id,String(index))}>图谱对应节点</a>}
     <small>（原文位置 {m.leftOccurrences.map((p:any)=>p.start+1).join("、")}；
      对照位置 {m.rightOccurrences.map((p:any)=>p.start+1).join("、")}）</small>
    </p>):<p>尚未添加对应词。</p>}
    <h3>段落与译文差异</h3>
    {current.alignments.map((row:any,index:number)=><article className="dh-compare-row" key={index}>
     <h4>对照 {index+1} · {row.source.id}</h4>
-    <p><strong>原文：</strong>{row.source.text}</p>
-    {row.first&&<p><strong>{current.documents[1].title}：</strong>{row.first.text}</p>}
-    {row.second&&<p><strong>{current.documents[2]?.title}：</strong>{row.second.text}</p>}
+    <p><strong>原文：</strong>{row.source.text} <a href={sourceLink(current.documents[0].id,current.documents[0].revision,row.source.id)}>查看原段</a></p>
+    {row.first&&<p><strong>{current.documents[1].title}：</strong>{row.first.text} <a href={sourceLink(current.documents[1].id,current.documents[1].revision,row.first.id)}>查看原段</a></p>}
+    {row.second&&<p><strong>{current.documents[2]?.title}：</strong>{row.second.text} <a href={sourceLink(current.documents[2].id,current.documents[2].revision,row.second.id)}>查看原段</a></p>}
     {row.translationDiff&&<div>
      <p><strong>译本一删除或改写：</strong>{highlight(row.first.text,row.translationDiff.leftRemoved,"dh-removed")}</p>
      <p><strong>译本二新增或改写：</strong>{highlight(row.second.text,row.translationDiff.rightAdded,"dh-added")}</p>

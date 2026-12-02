@@ -1,4 +1,5 @@
 import {storage} from "../../../db/store";
+import {humanitiesGraph} from "../../../lib/humanities/graph-source";
 import {principal,AccessError,privateHeaders,sameOrigin,readLimitedText,fail} from "../../../lib/user-access";
 import {works} from "../../literature/data";
 import {mergeMaterials,type MaterialRow} from "../../literature/materials";
@@ -77,12 +78,13 @@ async function sources(db:Db,uid:string){
   let selection:any[]=[];try{const value=x.selection?JSON.parse(x.selection):[];if(Array.isArray(value))selection=value.filter(s=>s&&(s.kind==="private"?safe(s.id):s.kind==="reference"&&typeof s.id==="string"&&s.id.length>0&&s.id.length<=1600)).slice(0,4);}catch{}
   return {id:x.id,title:x.title,version:x.version,updatedAt:x.updatedAt,projectId:safe(x.projectId)?x.projectId:"",analysis:x.analysisType==="object",selection};
  });
- const input:Input={
+ const dh=await humanitiesGraph(db,uid);
+ const input:Input={humanities:dh.input,
   resources,notes:safeNotes,projects:inputProjects,weaknesses:report.tags,
   references:library.state.items.map(r=>({id:r.id,title:r.title,revision:r.revision,authors:r.authors,year:r.year,tags:r.tags,noteIds:r.noteIds,projectIds:r.projectIds})),
   records:graphRecords,studyTasks,examSources,questionSets:questionGroups,researchRuns:research,importLinks,
  };
- return {input,limits:{
+ return {input,limits:{humanities:dh.limited,
   notes:notes.results.length>500,projects:projects.results.length>200,resources:custom.results.length>200,
   wrongRecords:records.results.length>2000||ids.length<Math.min(2000,records.results.length),wrongTags:report.tags.length>=30,
   trainingRecords:trainingRows.results.length>200,trainingImports:importSourceRows.results.length>2000,studyPlanDays:(planDayCount?.count??0)>120,studyTasks:plans.results.length>600||extras.results.length>100,

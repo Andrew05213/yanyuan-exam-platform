@@ -1,10 +1,10 @@
 'use strict';
 const KnowledgeGraph={
  serial:0,controller:null,root:null,data:null,busy:false,query:null,zoom:1,
- kinds:{resource:'资料',author:'署名',era:'时代',topic:'主题标签',note:'笔记',project:'研究项目',weakness:'历史错题知识点',concept:'自定义概念',reference:'学术文献',study_task:'每日学习任务',training:'训练与学习档案',exam_source:'原始试卷',question_set:'个人题库',research_run:'深度研究任务'},
- relations:{related_to:'相关',supports:'支持',contrasts:'对照或反驳',cites:'引用',defines:'定义',authored_by:'署名',classified_in:'时代分类',has_theme:'资料主题',note_on:'笔记对应资料',tagged_with:'笔记标签',project_note:'项目关联笔记',observed_wrong_tag:'实际错题标签',reference_note:'文献关联笔记',reference_project:'文献关联项目',task_source:'任务来源',task_evidence:'完成凭据',training_resource:'训练关联作品',training_packet:'关联训练卷',review_parent:'复习对应错题',research_project:'研究项目',research_note:'研究笔记',research_reference:'研究文献',training_import:'原始试卷来源'},
+ kinds:{resource:'资料',author:'署名',era:'时代',topic:'主题标签',note:'笔记',project:'研究项目',weakness:'历史错题知识点',concept:'自定义概念',reference:'学术文献',study_task:'每日学习任务',training:'训练与学习档案',exam_source:'原始试卷',question_set:'个人题库',research_run:'深度研究任务',dh_text:'数字人文文本',dh_analysis:'数字人文成果',dh_finding:'已确认意象与主题',dh_mapping:'人工词语对应'},
+ relations:{related_to:'相关',supports:'支持',contrasts:'对照或反驳',cites:'引用',defines:'定义',authored_by:'署名',classified_in:'时代分类',has_theme:'资料主题',note_on:'笔记对应资料',tagged_with:'笔记标签',project_note:'项目关联笔记',observed_wrong_tag:'实际错题标签',reference_note:'文献关联笔记',reference_project:'文献关联项目',task_source:'任务来源',task_evidence:'完成凭据',training_resource:'训练关联作品',training_packet:'关联训练卷',review_parent:'复习对应错题',research_project:'研究项目',research_note:'研究笔记',research_reference:'研究文献',training_import:'原始试卷来源',dh_translated_by:'译者署名',dh_source:'分析来源',dh_confirmed:'个人确认解读',dh_correspondence:'人工词语对应',dh_finding_label:'个人解读标签'},
  manual:['related_to','supports','contrasts','cites','defines'],
- colors:{resource:'#426D9B',author:'#8769A7',era:'#8A7650',topic:'#B28C45',note:'#42957E',project:'#B76C4F',weakness:'#6D8197',concept:'#244A75',reference:'#8B6742',study_task:'#4C8A91',training:'#B56B54',exam_source:'#7D718F',question_set:'#9B8152',research_run:'#557B9D'},
+ colors:{resource:'#426D9B',author:'#8769A7',era:'#8A7650',topic:'#B28C45',note:'#42957E',project:'#B76C4F',weakness:'#6D8197',concept:'#244A75',reference:'#8B6742',study_task:'#4C8A91',training:'#B56B54',exam_source:'#7D718F',question_set:'#9B8152',research_run:'#557B9D',dh_text:'#426D9B',dh_analysis:'#42957E',dh_finding:'#B28C45',dh_mapping:'#8769A7'},
  e(v){return escapeHTML(String(v??''));},
  leave(){this.serial++;this.controller?.abort();this.controller=null;this.root=null;this.data=null;this.busy=false;this.query=null;},
  render(){
@@ -12,7 +12,7 @@ const KnowledgeGraph={
   if(!PublicApp.session.authenticated){PublicApp.gate('登录后打开私人知识图谱');return;}
   const screen=document.querySelector('#screen');
   screen.innerHTML='<section class="page-heading"><h1>知识图谱</h1><p>PRIVATE KNOWLEDGE GRAPH · 本人资料、笔记与研究关系</p></section><section class="kg-workspace"></section>';
-  this.root=screen.querySelector('.kg-workspace');this.query={q:'',kind:'',offset:0,focus:'',relation:'',edgeOffset:0,suggestionOffset:0};this.zoom=1;void this.load();
+  this.root=screen.querySelector('.kg-workspace');this.query={q:'',kind:'',offset:0,focus:'',relation:'',edgeOffset:0,suggestionOffset:0};this.zoom=1;const url=new URL(location.href),focus=url.searchParams.get('kgFocus');if(focus&&focus.length<=1600){this.query.focus=focus;url.searchParams.delete('kgFocus');history.replaceState(history.state,'',url.pathname+url.search+url.hash);}void this.load();
  },
  async request(body,signal){
   const r=await fetch('/api/knowledge-graph'+(body?'':'?'+new URLSearchParams(this.query)),{cache:'no-store',credentials:'same-origin',signal,...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
@@ -28,7 +28,7 @@ const KnowledgeGraph={
  nodeButton(n,focus){return '<button class="kg-node" type="button" data-kg-node="'+this.e(n.id)+'" aria-current="'+(n.id===focus)+'"><strong>'+this.e(n.title)+'</strong><small>'+this.e(this.kinds[n.kind])+' · '+this.e(n.source)+'</small></button>';},
  draw(){
   const root=this.root,d=this.data,q=this.query,e=v=>this.e(v);if(!root||!d)return;
-  const limits=Object.entries(d.limits).filter(([,v])=>v).map(([k])=>({notes:'笔记',projects:'项目',resources:'自建资料',wrongRecords:'错题记录',wrongTags:'错题知识点',trainingRecords:'训练档案',trainingImports:'训练来源',studyPlanDays:'学习计划历史',studyTasks:'学习计划任务',examImports:'原始试卷',questionSets:'个人题库',researchRuns:'深度研究任务'})[k]);
+  const limits=Object.entries(d.limits).filter(([,v])=>v).map(([k])=>({notes:'笔记',projects:'项目',resources:'自建资料',wrongRecords:'错题记录',wrongTags:'错题知识点',trainingRecords:'训练档案',trainingImports:'训练来源',studyPlanDays:'学习计划历史',studyTasks:'学习计划任务',examImports:'原始试卷',questionSets:'个人题库',researchRuns:'深度研究任务',humanities:'数字人文文本与成果'})[k]);
   root.innerHTML='<section class="kg-panel"><div class="kg-bar"><strong>'+d.nodeCount+' 个节点 · '+d.edgeCount+' 条关系</strong><span class="kg-muted">当前有界结果，仅本人可见；历史错题不是当前能力评分。</span></div>'+(limits.length?'<p class="kg-alert">当前来源存在截断：'+e(limits.join('、'))+'。请在原模块查看其余记录。</p>':'')+'<form data-kg-search><label>搜索资料、笔记或概念<input name="q" type="search" maxlength="200" value="'+e(q.q)+'"></label><label>节点类别<select name="kind"><option value="">全部节点</option>'+this.options(this.kinds,q.kind)+'</select></label><div class="kg-bar"><button class="btn primary">搜索</button><button type="button" class="btn secondary" data-kg-reset>重置筛选</button></div></form></section><div class="kg-grid"><section class="kg-panel"><h2>节点索引</h2><p class="kg-muted">匹配 '+d.total+' 项</p><div class="kg-list">'+(d.nodes.length?d.nodes.map(n=>this.nodeButton(n,q.focus)).join(''):'<p>没有匹配的节点。</p>')+'</div><div class="kg-bar">'+(q.offset?'<button class="btn secondary" data-kg-prev>上一页</button>':'')+(d.nextOffset!==null?'<button class="btn secondary" data-kg-next>下一页</button>':'')+'</div><details open><summary>创建自定义概念</summary><form data-kg-concept><label>名称<input name="title" required maxlength="200"></label><label>说明<textarea name="description" maxlength="1000"></textarea></label><button class="btn primary">创建概念</button></form></details></section><section class="kg-panel" data-kg-detail></section></div><section class="kg-panel" data-kg-suggestions></section><p role="status" data-kg-message></p>';
   root.querySelector('[data-kg-search]').onsubmit=ev=>{ev.preventDefault();const f=Object.fromEntries(new FormData(ev.target));this.load({...f,offset:0});};
   root.querySelector('[data-kg-reset]').onclick=()=>this.load({q:'',kind:'',offset:0,relation:'',edgeOffset:0});
@@ -39,6 +39,7 @@ const KnowledgeGraph={
   root.querySelectorAll('[data-kg-node]').forEach(b=>{b.onclick=()=>this.load({focus:b.dataset.kgNode,edgeOffset:0,relation:''});});
  },
  href(n){
+  if(/^\/humanities\?(?:id=[A-Za-z0-9_-]{1,100}&revision=[1-9]\d*(?:&passage=p[1-9]\d*)?|run=[A-Za-z0-9_-]{1,100})$/.test(n.href))return n.href;
   return /^(\/literature|\/reading-notes#note\/[A-Za-z0-9_-]+|#projects|#mistakes|#references|#today|#exam-imports|#studio|#deep-research|\/?\?open(?:Import|Research)=[A-Za-z0-9_-]{1,100}#(?:exam-imports|deep-research)|#(?:packet|attempt|essay|mistake)\/[A-Za-z0-9_-]{1,100})$/.test(n.href)?n.href:'';
  },
  detail(root){

@@ -2,6 +2,7 @@
 import {useState} from "react";
 import {categories,type Finding} from "../../lib/humanities/interpretation";
 import {passages} from "../../lib/humanities/statistics";
+import {graphLink} from "./links";
 export type LiteratureRun={id:string;kind:string;result:{items:Finding[];model?:string;sourceRun?:string}};
 type Props={body:string;record:LiteratureRun|null;busy:boolean;submit:(action:string,extra?:object)=>Promise<any>;show:(key:string)=>Promise<void>;act:(label:string,fn:()=>Promise<void>)=>void};
 export function Literary({body,record,busy,submit,show,act}:Props){
@@ -20,6 +21,7 @@ export function Literary({body,record,busy,submit,show,act}:Props){
     <datalist id="image-categories">{categories.map(c=><option key={c}>{c}</option>)}</datalist>
     <p>{record?.kind==="literary-ai"?"AI 候选 · "+record.result.model:record?"个人修订版":"个人草稿"}</p>
     {items.map((item,index)=><article key={item.id}><h3>{item.kind==="theme"?"主题":"意象"} · {item.name||"新条目"}</h3>
+    {record?.kind==="literary-review"&&record.result.items.some(x=>x.id===item.id&&x.status==="confirmed")&&<p><a href={graphLink("dh_finding",record.id,item.id)}>在图谱中查看已保存的解读</a></p>}
     <label>名称<input value={item.name} onChange={e=>update(item.id,{name:e.target.value})}/></label>
     {item.kind==="imagery"&&<label>分类（可新建）<input list="image-categories" value={item.category} onChange={e=>update(item.id,{category:e.target.value})}/></label>}
     <label>解读<textarea value={item.explanation} onChange={e=>update(item.id,{explanation:e.target.value})}/></label>

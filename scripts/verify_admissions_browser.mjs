@@ -51,7 +51,7 @@ const app=createServer(async(req,res)=>{
    const r=await mf.dispatchFetch(url.href,{method:req.method,headers:{...req.headers,'oai-authenticated-user-id':'browser-fixture','oai-authenticated-user-email':'browser-fixture@qa.invalid'},body:chunks.length?Buffer.concat(chunks):undefined});
    res.writeHead(r.status,Object.fromEntries(r.headers));res.end(Buffer.from(await r.arrayBuffer()));return;
   }
-  const file=path.resolve('dist/client','.'+(['/literature','/humanities'].includes(url.pathname)?'/literature-app/index.html':url.pathname));
+  const file=path.resolve('dist/client','.'+(['/literature','/humanities'].includes(url.pathname)?'/literature-app/index.html':url.pathname==='/'?'/index.html':url.pathname));
   if(!file.startsWith(path.resolve('dist/client')+path.sep))throw Error();
   const bytes=readFileSync(file);
   res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.json':'application/json','.html':'text/html','.svg':'image/svg+xml'})[path.extname(file)]??'application/octet-stream');
@@ -134,7 +134,19 @@ try{
   assert.equal(await js('document.querySelectorAll(".dh-compare mark.dh-added,.dh-compare mark.dh-removed").length>0'),true);
   assert.equal(await js('!!Array.from(document.querySelectorAll(".dh-compare button")).find(b=>b.textContent==="导出 Markdown 报告")'),true);
   assert.equal(await js('document.documentElement.scrollWidth<=innerWidth+2'),true);
-  console.log('PASS translation comparison report and diff highlighting at width '+width);
+  const graphHref=await js('document.querySelector(".dh-compare a[href*=kgFocus]")?.href');
+  assert.ok(graphHref,'saved comparison should link to the private knowledge graph');
+  await send('Page.navigate',{url:graphHref});
+  await until('document.querySelector("[data-kg-detail] h2")?.innerText.includes('+JSON.stringify('月光与海 ')+')');
+  assert.equal(await js('document.querySelector("[data-kg-detail]").innerText.includes("分析来源")'),true);
+  const reportHref=await js('document.querySelector("[data-kg-detail] a[href^=\\"/humanities?run=\\"]')?.href');
+  assert.ok(reportHref,'graph analysis node should link back to its saved report');
+  await send('Page.navigate',{url:reportHref});
+  await until('!!document.querySelector(".dh-compare a[href*=\\"passage=p2\\"]")');
+  await js('document.querySelector(".dh-compare a[href*=\\"passage=p2\\"]").click()');
+  await until('!!document.querySelector("#dh-source-p2")');
+  assert.equal(await js('document.documentElement.scrollWidth<=innerWidth+2'),true);
+  console.log('PASS translation comparison, private graph, report and exact source passage navigation at width '+width);
  }
  // Shell viewport, navigation and preferences regression. Existing workflow tests still run below.
  for(const width of [320,375,390,430,768,1024,1440]){

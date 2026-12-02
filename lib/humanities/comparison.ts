@@ -3,7 +3,7 @@ import {passages,statistics,type Language} from "./statistics.ts";
 export type ComparisonMode="cross-language"|"translation-versions";
 export type ComparisonDocument={
   id:string;revision:number;digest:string;
-  metadata:{title:string;author:string;source:string;language:Language};
+  metadata:{title:string;author:string;translator?:string;source:string;language:Language};
   body:string;
 };
 export type AlignmentInput={sourcePassage:string;firstPassage:string|null;secondPassage?:string|null};
@@ -69,7 +69,7 @@ function summarize(doc:ComparisonDocument){
   }));
   const byWord=new Map(result.rows.map(row=>[row.word,row]));
   return {id:doc.id,revision:doc.revision,digest:doc.digest,title:doc.metadata.title,
-    author:doc.metadata.author,source:doc.metadata.source,language,
+    author:doc.metadata.author,translator:doc.metadata.translator??"",source:doc.metadata.source,language,
     languageLabel:({zh:"中文",ja:"日文",en:"英文",und:"待确认"} as const)[language],
     totalWords:result.total,paragraphCount:result.paragraphCount,algorithm:result.algorithm,
     topWords:rows,keywords:result.keywords.map(word=>({word,count:byWord.get(word)?.count??0}))};
@@ -106,8 +106,8 @@ export function buildComparison(input:{
     const secondId=documents[2]?(item?.secondPassage===null?null:checked(item?.secondPassage,20,"第二份对照段落")):null;
     const source=sourceMap.get(sourceId),first=firstId?firstMap.get(firstId):undefined;
     const second=secondId?secondMap.get(secondId):undefined;
-    if(!source||(!firstId&&!secondId)||(firstId&&!first)||(secondId&&!second)){
-      throw Error("第 "+(index+1)+" 组段落编号不存在或没有对应文本。");
+    if(!source||(firstId&&!first)||(secondId&&!second)){
+      throw Error("第 "+(index+1)+" 组段落编号不存在。");
     }
     if(seenSource.has(sourceId)||(firstId&&seenFirst.has(firstId))||(secondId&&seenSecond.has(secondId))){
       throw Error("段落对应关系重复，请调整后再保存。");
