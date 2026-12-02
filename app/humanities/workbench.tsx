@@ -2,6 +2,7 @@
 import {useEffect,useState} from "react";
 import {detectLanguage,languages,passages,statistics,type Language} from "../../lib/humanities/statistics";
 import {Literary,type LiteratureRun} from "./literary";
+import {ComparisonDesk} from "./comparison";
 import "./workspace.css";
 type Metadata={title:string;author:string;source:string;tags:string;language:Language;format:string};
 const blank=():Metadata=>({title:"",author:"",source:"",tags:"",language:"und",format:"paste"});
@@ -25,6 +26,7 @@ export default function Workbench(){
   const [meta,setMeta]=useState(blank),[body,setBody]=useState(""),[dirty,change]=useState(false);
   const [history,setHistory]=useState<History[]>([]),[stats,setStats]=useState<Stats|null>(null),[stamp,setStamp]=useState("");
   const [literary,setLiterary]=useState<LiteratureRun|null>(null);
+  const [comparison,setComparison]=useState<any>(null);
   const [runId,setRunId]=useState(""),[judgment,setJudgment]=useState(""),[chosen,setChosen]=useState("");
   const [exclude,setExclude]=useState(true),[custom,setCustom]=useState(""),[query,setQuery]=useState(""),[selected,select]=useState("");
   const [message,say]=useState(""),[busy,setBusy]=useState(false);
@@ -36,7 +38,7 @@ export default function Workbench(){
   }
   async function open(key:string,rev:number){
     const {doc,history}=await request("?"+new URLSearchParams({id:key,revision:String(rev)}));
-    setId(key);setRevision(rev);setMeta(doc.metadata);setBody(doc.body);setHistory(history);setLiterary(null);change(false);setStats(null);select("");
+    setId(key);setRevision(rev);setMeta(doc.metadata);setBody(doc.body);setHistory(history);setLiterary(null);setComparison(null);change(false);setStats(null);select("");
   }
   function edit(key:keyof Metadata,value:string){setMeta({...meta,[key]:value});change(true);setStats(null);}
   function discard(){return !dirty||window.confirm("放弃尚未保存的编辑？");}
@@ -54,7 +56,10 @@ export default function Workbench(){
   }
   async function showRun(key:string){
     const record=await request("?run="+encodeURIComponent(key));
-    await open(record.text_id,record.revision);if(record.kind.startsWith("literary-")){setLiterary(record);return;}setStats(record.result);setStamp(record.created_at);setRunId(key);setJudgment(record.result.note);setChosen((record.result.reviewedKeywords??record.result.keywords).join(" "));
+    await open(record.text_id,record.revision);
+    if(record.kind.startsWith("literary-")){setComparison(null);setLiterary(record);return;}
+    if(record.kind==="comparison"){setStats(null);setComparison(record);return;}
+    setComparison(null);setStats(record.result);setStamp(record.created_at);setRunId(key);setJudgment(record.result.note);setChosen((record.result.reviewedKeywords??record.result.keywords).join(" "));
   }
   const parts=passages(body),row=stats?.rows.find(r=>r.word===selected),visible=stats?.rows.filter(r=>r.word.includes(query));
   const sections=new Map<string,number>();
@@ -64,7 +69,7 @@ export default function Workbench(){
   function jump(start:number){requestAnimationFrame(()=>document.getElementById("hit-"+start)?.scrollIntoView({block:"center"}));}
   return <main className="dh-work"><a href="/literature">返回全球文学研习</a><h1>数字人文分析工作台</h1>
     <p role="status" aria-live="polite">{message}</p><fieldset disabled={busy}><legend>我的阅读资料</legend>
-    <button onClick={()=>{if(discard()){setId("");setRevision(0);setMeta(blank());setBody("");setHistory([]);setStats(null);change(false);}}}>新建文本</button>
+    <button onClick={()=>{if(discard()){setId("");setRevision(0);setMeta(blank());setBody("");setHistory([]);setStats(null);setLiterary(null);setComparison(null);change(false);}}}>新建文本</button>
     {list.map(item=><button key={item.text_id} onClick={()=>discard()&&act("读取",()=>open(item.text_id,item.revision))}>{JSON.parse(item.metadata).title} · v{item.revision}</button>)}</fieldset>
     <fieldset disabled={busy}><legend>原始文本 {revision?"· v"+revision:""}</legend><label>导入或重新上传<input type="file" accept=".txt,.pdf,.docx" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)act("提取文字",()=>loadFile(f));}}/></label>
     {([["title","标题"],["author","作者"],["source","来源"],["tags","标签"]] as const).map(([key,label])=><label key={key}>{label}<input value={meta[key]} onChange={e=>edit(key,e.target.value)}/></label>)}
@@ -75,8 +80,9 @@ export default function Workbench(){
     {id&&<button onClick={()=>window.confirm("删除本文、全部版本和分析记录？")&&act("删除",async()=>{await request("",{action:"delete",id,revision});setId("");setRevision(0);setBody("");setMeta(blank());setStats(null);setHistory([]);change(false);await refresh();})}>删除文本</button>}</fieldset>
     <fieldset disabled={busy||dirty||!revision}><legend>词频与关键词</legend><label><input type="checkbox" checked={exclude} onChange={e=>setExclude(e.target.checked)}/>排除常见虚词</label><label>自定义停用词（空格分隔）<input value={custom} onChange={e=>setCustom(e.target.value)}/></label>
     <button onClick={()=>act("统计",async()=>{const r=await request("",{action:"statistics",id,revision,exclude,custom:custom.split(/\s+/).filter(Boolean)});await showRun(r.run);})}>计算并保存</button></fieldset>
-    {history.length>0&&<details><summary>历史分析（{history.length}）</summary>{history.map(h=><button key={h.id} disabled={busy} onClick={()=>discard()&&act("读取历史",()=>showRun(h.id))}>v{h.revision} · {h.kind==="statistics"?"词频":h.kind==="literary-ai"?"AI 文学建议":"个人解读"} · {h.created_at}</button>)}</details>}
+    {history.length>0&&<details><summary>历史分析（{history.length}）</summary>{history.map(h=><button key={h.id} disabled={busy} onClick={()=>discard()&&act("读取历史",()=>showRun(h.id))}>v{h.revision} · {h.kind==="statistics"?"词频":h.kind==="literary-ai"?"AI 文学建议":h.kind==="literary-review"?"个人解读":h.kind==="comparison"?"跨语言比较":"分析"} · {h.created_at}</button>)}</details>}
     {id&&revision&&!dirty&&<Literary key={id+"-"+revision+"-"+(literary?.id??"new")} body={body} record={literary} busy={busy} act={act} submit={(action,extra)=>request("",{id,revision,action,...extra})} show={showRun}/>}
+    {id&&revision&&!dirty&&<ComparisonDesk key={id+"-"+revision} id={id} revision={revision} list={list} record={comparison} busy={busy} act={act} onRecord={setComparison}/>}
     {literary&&<button disabled={busy} onClick={()=>window.confirm("删除此分析版本？")&&act("删除分析",async()=>{await request("",{id,revision,action:"removeRun",run:literary.id});await open(id,revision);})}>删除此文学分析</button>}
     {stats&&<section><h2>统计结果</h2><p>全文 · {stats.total} 个有效词次 · {stats.paragraphCount} 段 · {stamp}</p><details><summary>方法与参数</summary><p>Intl.Segmenter 按{languages[stats.language]}词边界切分，统一词形宽度和大小写。各语种切分规则不同。关键词按次数 × ln[(段数+1)/(含词段数+1)] 排序。单段文本无法估计段间区分度。</p><p>{stats.algorithm} · 常见停用词{stats.options.exclude?"已排除":"已保留"} · 自定义：{stats.options.custom.join("、")||"无"}</p></details>
     <h3>关键词</h3>{stats.keywords.map(w=><button key={w} onClick={()=>select(w)}>{w}</button>)}{!stats.keywords.length&&<p>段间差异不足。</p>}

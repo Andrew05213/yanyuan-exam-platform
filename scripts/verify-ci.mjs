@@ -17,6 +17,7 @@ const suites=[
  'verify_literature_reading_desk.mjs',
  'verify_humanities.mjs',
  'verify_humanities_api.mjs',
+ 'verify_humanities_comparison.mjs',
  'verify_global_search.mjs',
  'verify_academic_format.mjs',
  'verify_note_versions.mjs',
