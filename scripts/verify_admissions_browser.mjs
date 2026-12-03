@@ -723,7 +723,11 @@ try{
   await js("document.querySelector('.cti-source[data-kind=private] .cti-source-action').click()");
   await until("document.querySelector('[aria-label=资料驱动出题]')?.textContent.includes('已选用明确版本')");
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
-  console.log('PASS stage 6 cross-track hub, private note handoff and mobile/desktop layout at width '+width);
+  await send('Page.navigate',{url:base+'/literature#integration'});
+  await until("document.querySelectorAll('.cti-archive-columns h4').length>=6");
+  assert.equal(await js("['阅读历史','文本分析成果','学术文献收藏','学习计划'].every(title=>Array.from(document.querySelectorAll('.cti-archive-columns h4')).some(node=>node.textContent===title))"),true);
+  assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+  console.log('PASS stage 6 cross-track hub, personal archive categories, note handoff and mobile/desktop layout at width '+width);
   await until("window.__hezhiSearchReady===true");
   await js("document.querySelector('[data-global-search-open]').click()");
   await until("document.querySelector('#global-search-dialog')?.open===true");
