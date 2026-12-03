@@ -19,7 +19,8 @@ const ProjectWorkbench={
   }
   const plan=active?'<form data-bench="bench-plan">'+label('theme','主题',bench.theme,160)+label('purpose','研究目的',bench.purpose,1600)+label('plan','研究计划',bench.plan,2400)+label('progress','进度记录',bench.progress,1200)+save('保存研究计划')+'</form>':
    '<p>'+[bench.theme,bench.purpose,bench.plan,bench.progress].map(e).join('<br>')+'</p>';
-  const review='<ul>'+bench.review.map((item,index)=>'<li><p>'+sourceLink(item.source)+'</p>'+(info(item.source)?.version!==item.version?'<p class="ref-error">综述来源已变化，请重新核对。</p>':'')+'<p>'+[item.view,item.locator,item.relevance,item.evaluation].filter(Boolean).map(e).join('<br>')+'</p>'+
+  const materials=bench.materials??[];
+  const review='<h4>项目关联资料</h4><ul>'+materials.map((pointer,i)=>'<li>'+sourceLink(pointer)+' '+(active?button('解除资料关联','data-detach-source="'+i+'"'):'')+'</li>').join('')+'</ul><h4>文献综述</h4><ul>'+bench.review.map((item,index)=>'<li><p>'+sourceLink(item.source)+'</p>'+(info(item.source)?.version!==item.version?'<p class="ref-error">综述来源已变化，请重新核对。</p>':'')+'<p>'+[item.view,item.locator,item.relevance,item.evaluation].filter(Boolean).map(e).join('<br>')+'</p>'+
    (active?button('移除综述记录','data-remove-review="'+index+'"'):'')+'</li>').join('')+'</ul>'+
    (active?'<form data-bench="bench-review">'+sourcePicker(true)+label('view','主要观点或待核查建议','',1000,true)+label('locator','重要段落或引文位置','',240)+label('relevance','与研究问题的关系','',700)+label('evaluation','个人评价','',700)+save('保存综述条目')+'</form>':'');
   const hypotheses=bench.hypotheses.map(h=>'<article class="ref-item"><h4>'+e(h.claim)+'</h4><p>'+ (h.confirmed?'本人已确认':'待复核')+'</p>'+
@@ -45,7 +46,7 @@ const ProjectWorkbench={
    (active?'<form data-bench="bench-draft">'+label('background','研究背景',bench.draft.background,2400)+label('method','分析过程',bench.draft.method,2400)+label('limitations','不足与局限',bench.draft.limitations,1800)+label('conclusion','结论',bench.draft.conclusion,2400)+save('保存报告草稿')+'</form>'+
    button('从已确认判断生成并归档报告','data-archive'):'')+
    '<ul>'+bench.reports.map(r=>'<li>'+e(r.at.slice(0,10))+' · '+e(r.report.title)+' · '+button('查看报告','data-report="'+e(r.id)+'"')+
-   ' <a href="'+e(archiveLink(r.id,'docx'))+'">DOCX</a> · <a href="'+e(archiveLink(r.id,'markdown'))+'">Markdown</a> · <a target="_blank" rel="noopener" href="'+e(archiveLink(r.id,'print'))+'">打印或保存 PDF</a></li>').join('')+'</ul><div data-report-body></div></details></section>';
+   ' <a href="/literature?'+e(new URLSearchParams({trainKind:'report',trainId:r.id,trainVersion:r.at}).toString())+'#training-source">用报告做训练</a> · <a href="'+e(archiveLink(r.id,'docx'))+'">DOCX</a> · <a href="'+e(archiveLink(r.id,'markdown'))+'">Markdown</a> · <a target="_blank" rel="noopener" href="'+e(archiveLink(r.id,'print'))+'">打印或保存 PDF</a></li>').join('')+'</ul><div data-report-body></div></details></section>';
   const status=root.querySelector('[data-bench-status]');
   let busy=false;
   async function operate(element,fn){
@@ -101,6 +102,7 @@ const ProjectWorkbench={
       post(form,values);
     }catch(err){status.textContent=err.message;status.focus();}
   });
+  root.querySelectorAll('[data-detach-source]').forEach(el=>el.onclick=()=>post(el,{action:'bench-detach-source',source:materials[Number(el.dataset.detachSource)]}));
   root.querySelectorAll('[data-detach-entity]').forEach(el=>el.onclick=()=>post(el,{action:'bench-detach-entity',entity:el.dataset.detachEntity}));
   root.querySelectorAll('[data-remove-review]').forEach(el=>el.onclick=()=>post(el,{action:'bench-unlink-review',source:bench.review[Number(el.dataset.removeReview)].source}));
   root.querySelectorAll('[data-remove-evidence]').forEach(el=>el.onclick=()=>post(el,{action:'bench-remove-evidence',hypothesis:el.dataset.hypothesis,evidence:el.dataset.removeEvidence}));

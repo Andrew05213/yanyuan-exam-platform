@@ -1,4 +1,5 @@
-import {entities} from "../../literature/atlas/network";
+import {admissionsSchools,admissionsPolicies} from "../../../lib/admissions/policies";
+import {entities,relations,withEvidence} from "../../literature/atlas/network";
 import {entityHref} from "../../literature/atlas/identity";
 import {storage} from "../../../db/store";
 import {principal,AccessError,fail,privateHeaders} from "../../../lib/user-access";
@@ -10,7 +11,7 @@ import difficulty from "../../../public/difficulty.json";
 import schools from "../../../public/schools.json";
 
 export const dynamic="force-dynamic";
-const categories=["questions","bank","literature","literary-entities","notes","mistakes","archives","references","projects","imports"] as const;
+const categories=["questions","bank","literature","literary-entities","digital-texts","literary-relations","admissions","notes","mistakes","archives","references","projects","imports"] as const;
 type Category=typeof categories[number];
 type Hit={id:string;title:string;description:string;href:string;action?:string;stems?:string[]};
 type Group={category:Category;items:Hit[];next:number|null};
@@ -31,7 +32,7 @@ export async function GET(request:Request){try{
  const chosen=category==="all"?categories:categories.filter(c=>c===category);
  const groups=await Promise.all(chosen.map(async(c):Promise<Group>=>{
   // Filters apply only where the corresponding metadata exists. Missing metadata never counts as a match.
-  if(subject&&!["questions","bank","mistakes","archives"].includes(c)||language&&!["literature","literary-entities","notes","references"].includes(c)||school&&!["questions","mistakes","archives"].includes(c))return {category:c,items:[],next:null};
+  if(subject&&!["questions","bank","mistakes","archives"].includes(c)||language&&!["literature","literary-entities","digital-texts","notes","references"].includes(c)||school&&!["questions","mistakes","archives"].includes(c))return {category:c,items:[],next:null};
   if(c==="questions"){
    const items=(difficulty.items as Unit[]).filter(u=>(!subject||u.subject===subject)&&(!school||!u.schoolIds||u.schoolIds.includes(school))&&matches(q,u.title,u.subject,u.section,...u.questions.flatMap(x=>[x.stem,x.tag])));
    return page(c,items.map(u=>questionHit(u,false)),offset);
@@ -42,6 +43,22 @@ export async function GET(request:Request){try{
   }
   if(c==="literary-entities"){
    return page(c,entities.filter(e=>(!language||e.language===language)&&matches(q,e.name,e.alias,e.kind,e.country)).map(e=>({id:e.id,title:e.name,description:[e.kind,e.alias].filter(Boolean).join(" · "),href:entityHref(e.id)})),offset);
+  }
+  if(c==="digital-texts"){
+   const rows=await db.prepare("SELECT v.text_id AS id,v.revision,json_extract(v.metadata,'$.title') AS title,json_extract(v.metadata,'$.author') AS author,json_extract(v.metadata,'$.source') AS source FROM dh_text_versions v JOIN dh_content t USING(user_id,digest) WHERE v.user_id=? AND (?='' OR json_extract(v.metadata,'$.language')=?) AND instr(lower(v.metadata||' '||t.body),lower(?))>0 ORDER BY v.created_at DESC,v.text_id,v.revision DESC LIMIT 16 OFFSET ?").bind(user.id,language,language,q,offset).all<{id:string;revision:number;title:string;author:string;source:string}>();
+   return sqlPage(c,rows.results.map(row=>({id:row.id,title:row.title,description:[row.author,row.source,"原文 v"+row.revision].filter(Boolean).join(" · "),href:"/humanities?"+new URLSearchParams({id:row.id,revision:String(row.revision)})})),offset);
+  }
+  if(c==="literary-relations"){
+   const hits=relations.map(withEvidence).flatMap((r,i)=>matches(q,r.left.name,r.left.alias,r.right.name,r.right.alias,r.type,r.citation.title,r.evidence)?[{id:"relation:"+i,title:r.left.name+" · "+r.type+" · "+r.right.name,description:r.status+" · "+r.citation.title,href:entityHref(r.left.id)}]:[]);
+   return page(c,hits,offset);
+  }
+  if(c==="admissions"){
+   const hits=admissionsSchools.flatMap(s=>{
+    const policy=admissionsPolicies.find(p=>p.schoolId===s.id);
+    if(!matches(q,s.name,s.city,s.sourceLabel,s.referenceNote,...(policy?.eligibleLanguages??s.historicalLanguages)))return [];
+    return [{id:s.id,title:s.name,description:s.referenceYear+" 年参考 · "+s.sourceLabel,href:"/?admissionSchool="+esc(s.id)+"#admissions"}];
+   });
+   return page(c,hits,offset);
   }
   if(c==="literature"){
    const rows=await db.prepare("SELECT id,data,deleted FROM materials WHERE user_id=? ORDER BY updated_at,id").bind(user.id).all<MaterialRow>();
@@ -70,5 +87,5 @@ export async function GET(request:Request){try{
   const rows=(await db.prepare("SELECT id,filename AS title,source AS description FROM private_exam_imports WHERE owner_id=? AND (instr(lower(filename),lower(?))>0 OR instr(lower(source),lower(?))>0) ORDER BY updated_at DESC,id LIMIT 16 OFFSET ?").bind(user.id,q,q,offset).all<Row>()).results;
   return sqlPage(c,rows.map(x=>({id:x.id,title:x.title,description:cut(x.description)||"私人导入试卷",href:"/?openImport="+esc(x.id)+"#exam-imports",action:"打开原始导入记录"})),offset);
  }));
- return Response.json({groups:groups.map(g=>({...g,items:g.items.filter(x=>idok(x.id)).map(x=>({...x,title:cut(x.title,200),description:cut(x.description,240)}))})),pageSize:PAGE},{headers:privateHeaders});
+ return Response.json({groups:groups.map(g=>({...g,items:g.items.filter(x=>g.category==="literary-entities"||idok(x.id)).map(x=>({...x,title:cut(x.title,200),description:cut(x.description,240)}))})),pageSize:PAGE},{headers:privateHeaders});
 }catch(e){return fail(e,"全站检索暂不可用，请重试。");}}

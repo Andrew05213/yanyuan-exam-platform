@@ -131,7 +131,11 @@ export async function POST(request:Request){
     const db=storage(),body=JSON.parse(await readLimitedText(request,16000)),now=new Date().toISOString();
     if(!body||typeof body!=='object'||Array.isArray(body))throw bad();
     if(body.action==='create'){
-      const p=createProject({projectId:crypto.randomUUID(),actor,title:body.title,question:body.question??'',description:body.description??''});
+      const p:Project=createProject({projectId:crypto.randomUUID(),actor,title:body.title,question:body.question??'',description:body.description??''});
+      if(body.source!==undefined){
+        if(!p.question.trim())throw new AccessError('请填写研究问题。',400);
+        p.workbench=await benchChange(db,p,{action:'bench-attach-source',source:body.source},new URL(request.url).origin);
+      }
       const created=await db.prepare('INSERT INTO research_projects(id,owner_id,payload,status,revision,updated_at) SELECT ?,?,?,?,?,?'+
         ' WHERE (SELECT count(*) FROM research_projects WHERE owner_id=?)<50')
         .bind(p.id,actor,JSON.stringify(p),p.status,p.revision,now,actor).run();
@@ -193,7 +197,7 @@ export async function POST(request:Request){
         if(!isOwner)throw missing();
         const workbench=await benchChange(db,p,body,new URL(request.url).origin);
         next={...p,workbench,revision:p.revision+1};
-        const sourceCount=new Set([...workbench.review,...workbench.hypotheses.flatMap(h=>h.evidence)].map(r=>JSON.stringify(r.source))).size;
+        const sourceCount=new Set([...(workbench.materials??[]),...workbench.review.map(r=>r.source),...workbench.hypotheses.flatMap(h=>h.evidence.map(e=>e.source))].map(r=>JSON.stringify(r))).size;
         if(sourceCount>30)throw new AccessError('每个项目最多可核对 30 份不同来源。',409);
         if(new TextEncoder().encode(JSON.stringify(next)).length>850000)throw new AccessError('项目容量已满。',409);
         break;

@@ -74,6 +74,17 @@ const Admissions={
   ];
   profile.innerHTML='<h2>十维学生画像 · 自评预览</h2><p>暂定工程规则，不是心理量表或录取概率。点击保存方案时随私人方案保存，主动点击生成追问时，仅发送当前维度、两项等级及上轮反馈；可跳过任何问题。各维度含义不同，不计算总分。</p><div data-profile-question></div><div class="toolbar"><button type="button" data-prev class="btn secondary">上一维</button><button type="button" data-next class="btn primary">下一维</button></div><div data-profile-result aria-live="polite"></div>';
   root.prepend(profile);
+  const requested=new URLSearchParams(location.search).get('admissionSchool');
+  const school=data.schools.find(s=>s.id===requested);
+  if(school){
+   const panel=document.createElement('section');panel.className='hub-panel';
+   const title=document.createElement('h2');title.textContent=school.name+' · '+school.referenceYear+' 年参考';
+   const note=document.createElement('p');note.textContent=school.referenceNote;
+   panel.append(title,note);
+   const href=school.source;
+   if(typeof href==='string'&&/^https:\/\//.test(href)){const link=document.createElement('a');link.href=href;link.textContent=school.sourceLabel;panel.append(link);}
+   root.prepend(panel);
+  }
   const answers=dimensions.map((_,i)=>[...(plan.profile?.[i]??[null,null])]);let current=0;
   const question=profile.querySelector('[data-profile-question]'),result=profile.querySelector('[data-profile-result]');
   const grades=dimensions.map((_,i)=>[...(plan.evidence?.[i]??['E1','E1'])]);

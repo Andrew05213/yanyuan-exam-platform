@@ -13,13 +13,26 @@ const call=(user,query="",body)=>mf.dispatchFetch("https://study.test/api/humani
 });
 try{
  const db=await mf.getD1Database("DB");
- for(const sql of readFileSync("drizzle/0030_humanities.sql","utf8").split("--> statement-breakpoint"))await db.prepare(sql.trim()).run();
- const doc={id:"sample",revision:0,action:"save",metadata:{title:"Moon",domainEntity:"work:genji",author:"QA",source:"Fixture",tags:"",language:"und",format:"paste"},body:"The moon, the moon.\nThe sea."};
+ for(const f of readdirSync("drizzle").filter(s=>s.endsWith(".sql")).sort())for(const sql of readFileSync("drizzle/"+f,"utf8").split("--> statement-breakpoint").map(s=>s.trim()).filter(Boolean))await db.prepare(sql).run();
+ const upload=()=>mf.dispatchFetch("https://study.test/api/humanities?mode=original",{method:"POST",headers:{"oai-authenticated-user-id":"a","X-File-Name":"moon.txt"},body:"The moon."});
+ const uploaded=await upload();assert.equal(uploaded.status,200,await uploaded.clone().text());
+ const file=await uploaded.json();
+ assert.equal((await (await upload()).json()).id,file.id);
+ assert.equal(await (await call("a","?original="+file.id)).text(),"The moon.");
+ assert.equal((await call("b","?original="+file.id)).status,404);
+ await db.prepare("INSERT INTO entries (user_id,id,title,content,status,work_id,updated_at) VALUES (?,?,?,?,?,?,?)").bind("a","excerpt","Moon note","The moon.","在读","genji",new Date().toISOString()).run();
+ const fromNote=await (await call("a","?note=excerpt")).json();assert.equal(fromNote.domainEntity,"work:genji");assert.equal(fromNote.content,"The moon.");
+ assert.equal((await call("b","?note=excerpt")).status,404);
+ const doc={id:"sample",revision:0,action:"save",metadata:{fileId:file.id,title:"Moon",domainEntity:"work:genji",author:"QA",source:"Fixture",tags:"",language:"und",format:"paste"},body:"The moon, the moon.\nThe sea."};
  assert.equal((await call(null)).status,401);
  assert.equal((await call("a","",{...doc,body:""})).status,400);
  assert.equal((await call("a","",doc)).status,200);
  assert.equal((await call("a","",doc)).status,409);
  assert.equal((await call("b","?id=sample&revision=1")).status,404);
+ const train="?trainKind=text&trainId=sample&trainVersion=1";
+ assert.equal((await (await call("a",train)).json()).paragraphs[0].text,"The moon, the moon.");
+ assert.equal((await call("b",train)).status,404);
+ assert.equal((await call("a",train.slice(0,-1)+"2")).status,404);
  const r=await call("a","",{id:"sample",revision:1,action:"statistics",exclude:true,custom:[]});
  assert.equal(r.status,200,await r.clone().text());
  const {run}=await r.json(),saved=await (await call("a","?run="+run)).json();

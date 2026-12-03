@@ -1,6 +1,6 @@
 'use strict';
 (() => {
- const categories={all:'全部资料',questions:'站内分级题库',bank:'我的 AI 题库',literature:'文学作品','literary-entities':'文学知识实体',notes:'私人笔记',mistakes:'错题',archives:'学习档案',references:'学术文献',projects:'研究项目',imports:'导入试卷'};
+ const categories={all:'全部资料',questions:'站内分级题库',bank:'我的 AI 题库',literature:'文学作品','literary-entities':'文学知识实体','digital-texts':'私人数字文献','literary-relations':'文学知识关系',admissions:'保送招生资料',notes:'私人笔记',mistakes:'错题',archives:'学习档案',references:'学术文献',projects:'研究项目',imports:'导入试卷'};
  const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
  let dialog,form,filters,status,quick,results,controller,opener,lastQuery;
  let serial=0;

@@ -106,7 +106,7 @@ try{
   await send('Page.navigate',{url:base+'/humanities'});
   await until('Array.from(document.querySelectorAll("button")).some(b=>b.textContent.includes('+JSON.stringify(title)+'))');
   await js('Array.from(document.querySelectorAll("button")).find(b=>b.textContent.includes('+JSON.stringify(title)+')).click()');
-  await until('document.querySelector("textarea")?.value.includes("月光")');
+  await until('document.querySelector("#dh-original-text")?.value.includes("月光")');
   await js('Array.from(document.querySelectorAll("button")).find(b=>b.textContent==="计算并保存").click()');
   await until('document.querySelector(".dh-work ol li button")?.textContent==="月光"');
   await js('document.querySelector(".dh-work ol li button").click()');
@@ -115,7 +115,7 @@ try{
   for(const [name,bytes,reason] of [['empty.txt',[],'文件为空'],['bad.txt',[255,255],'编码无效'],['bad.docx',[80,75,0],'DOCX'],['long.txt',Array(32001).fill(65),'超过 32000']]){
     await js(`(()=>{const input=document.querySelector('input[type=file]'),dt=new DataTransfer();dt.items.add(new File([new Uint8Array(${JSON.stringify(bytes)})],${JSON.stringify(name)}));input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
     await until('document.querySelector("[role=status]").textContent.includes('+JSON.stringify(reason)+')');
-    assert.equal(await js('document.querySelector("textarea").value'),'月光洒落。\n月光明亮。');
+    assert.equal(await js('document.querySelector("#dh-original-text").value'),'月光洒落。\n月光明亮。');
   }
   await js('Array.from(document.querySelectorAll("button")).find(b=>b.textContent==="添加主题").click()');
   await until('!!document.querySelector(".dh-work article")');
@@ -666,6 +666,18 @@ try{
   await js("(()=>{const confirm=window.confirm;try{window.confirm=()=>true;"+readerButton('重新读取云端')+";}finally{window.confirm=confirm;}})()");
   await until("document.querySelector('.reader-pagination span')?.textContent.includes('1 / 1')");
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+  await js(readerButton('将已保存原文选段记为笔记'));
+  await until("Array.from(document.querySelectorAll('.reader-work a')).some(a=>a.textContent==='分析选段')");
+  await js("Array.from(document.querySelectorAll('.reader-work a')).find(a=>a.textContent==='分析选段').click()");
+  await until("document.querySelector('#dh-original-text')?.value==='Synthetic original'");
+  await js("Array.from(document.querySelectorAll('.dh-work button')).find(b=>b.textContent==='保存到我的阅读资料').click()");
+  await until("Array.from(document.querySelectorAll('.dh-work a')).some(a=>a.textContent==='将此原文版本用于训练')");
+  await js(`(()=>{const labels=Array.from(document.querySelectorAll('.dh-work summary'));labels.find(s=>s.textContent==='把原文段落加入研究项目').click();const create=labels.find(s=>s.textContent==='用这份资料新建研究项目');create.click();create.parentElement.querySelector('textarea').value='如何理解这个选段？';create.parentElement.querySelector('button').click();})()`);
+  await until("Array.from(document.querySelectorAll('.dh-work a')).some(a=>a.textContent==='打开新研究项目'&&a.href.includes('openProject='))");
+  await js("Array.from(document.querySelectorAll('.dh-work a')).find(a=>a.textContent==='将此原文版本用于训练').click()");
+  await until("document.querySelector('[aria-label=资料驱动出题]')?.textContent.includes('已选用明确版本')");
+  assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+  console.log('PASS: reading excerpt to private note, versioned analysis and explicit training handoff at width '+width);
   console.log('PASS: real literature SPA aligned reading, cloud position, stale annotation and no-charge AI preview at width '+width);
   await send('Page.navigate',{url:base+'/literature#relations'});
   await until("document.querySelector('[data-domain] details a')?.href.includes('Gitanjali')");

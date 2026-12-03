@@ -1,0 +1,45 @@
+import {env} from "cloudflare:workers";
+import {storage} from "../../db/store";
+import {AccessError,privateHeaders} from "../user-access";
+
+const max=8*1024*1024;
+export async function originalRecord(owner:string,id:string){
+ if(!/^research-file-[0-9a-f]{64}$/.test(id))throw new AccessError("原文件不可用。",404);
+ const record=await storage().prepare("SELECT id,filename,object_key AS objectKey,mime,size,created_at AS createdAt FROM attachments WHERE owner_id=? AND id=? AND object_key LIKE 'humanities/%'").bind(owner,id).first<{id:string;filename:string;objectKey:string;mime:string;size:number;createdAt:string}>();
+ if(!record)throw new AccessError("原文件不可用。",404);
+ return record;
+}
+export async function readOriginal(owner:string,id:string){
+ const row=await originalRecord(owner,id);
+ const object=await env.BUCKET?.get(row.objectKey);
+ if(!object)throw new AccessError("原文件不可用。",404);
+ return new Response(object.body,{headers:{...privateHeaders,"Content-Type":row.mime,"Content-Length":String(row.size),"Content-Disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(row.filename),"Content-Security-Policy":"sandbox; default-src 'none'"}});
+}
+export async function uploadOriginal(owner:string,request:Request){
+ if(!env.BUCKET)throw new AccessError("原文件存储暂不可用。",503);
+ if(Number(request.headers.get("content-length"))>max)throw new AccessError("文件最大 8 MB。",413);
+ const stream=request.body?.getReader(),parts:Uint8Array[]=[];
+ if(!stream)throw new AccessError("缺少文件。",400);
+ let size=0;
+ try{
+  while(true){const {done,value}=await stream.read();if(done)break;size+=value.length;if(size>max){await stream.cancel();throw new AccessError("文件最大 8 MB。",413);}parts.push(value);}
+ }finally{stream.releaseLock();}
+ if(!size)throw new AccessError("文件为空。",400);
+ const bytes=new Uint8Array(size);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.length;}
+ let filename:string;
+ try{filename=decodeURIComponent(request.headers.get("x-file-name")??"").replace(/[\u0000-\u001f\u007f]/g,"").slice(0,180);}catch{throw new AccessError("文件名无效。",400);}
+ const ext=filename.split(".").pop()?.toLowerCase();
+ let mime="";
+ if(ext==="pdf"&&String.fromCharCode(...bytes.slice(0,5))==="%PDF-")mime="application/pdf";
+ if(ext==="docx"&&bytes[0]===80&&bytes[1]===75&&bytes[2]===3&&bytes[3]===4)mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+ if(ext==="txt")try{const value=new TextDecoder("utf-8",{fatal:true}).decode(bytes);if(!value.includes("\0"))mime="text/plain; charset=utf-8";}catch{}
+ if(!mime)throw new AccessError("请上传 PDF、DOCX 或 UTF-8 TXT 原文件。",415);
+ const sha=async (v:BufferSource)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",v)),b=>b.toString(16).padStart(2,"0")).join("");
+ const id="research-file-"+await sha(new TextEncoder().encode(JSON.stringify([owner,await sha(bytes),filename])));
+ const key="humanities/"+id;
+ const db=storage(),count=await db.prepare("SELECT count(*) AS n FROM attachments WHERE owner_id=? AND object_key LIKE 'humanities/%'").bind(owner).first<{n:number}>();
+ if((count?.n??0)>=100&&!await db.prepare("SELECT id FROM attachments WHERE owner_id=? AND id=?").bind(owner,id).first())throw new AccessError("原文件已达到保存上限。",409);
+ await env.BUCKET.put(key,bytes,{httpMetadata:{contentType:mime}});
+ await db.prepare("INSERT INTO attachments (id,owner_id,object_key,filename,mime,size,created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING").bind(id,owner,key,filename,mime,size,new Date().toISOString()).run();
+ return {id,filename};
+}

@@ -1,4 +1,4 @@
-export type GroundSource={key:string;kind:"private"|"publication";id:string;title:string;version:string;language:string;paragraphs:{number:number;text:string}[];truncated:boolean};
+export type GroundSource={key:string;kind:"private"|"publication"|"text"|"report";id:string;title:string;version:string;language:string;paragraphs:{number:number;text:string}[];truncated:boolean};
 export type QuestionEvidence={kind:GroundSource["kind"];id:string;title:string;version:string;language:string;paragraph:number;quote:string};
 export function groundParagraphs(content:string){
  const all=content.split(/\r?\n+/).map(x=>x.trim()).filter(Boolean);
@@ -14,9 +14,9 @@ export function validateQuestionEvidence(raw:unknown):QuestionEvidence[]{
  if(!Array.isArray(raw)||raw.length<1||raw.length>4)throw Error("每题须有1至4条材料依据。");
  return raw.map(x=>{
   if(!x||typeof x!=="object"||Array.isArray(x))throw Error("证据格式无效。");
-  if(x.kind!=="private"&&x.kind!=="publication")throw Error("证据类型无效。");
+  if(!["private","publication","text","report"].includes(x.kind))throw Error("证据类型无效。");
   const id=field(x.id,100),title=field(x.title,240),version=field(x.version,80),quote=field(x.quote,180);
-  if(!/^[a-zA-Z0-9_-]{1,100}$/.test(id)||!(x.kind==="private"?Number.isFinite(Date.parse(version)):/^[1-9]\d{0,8}$/.test(version))||!Number.isInteger(x.paragraph)||x.paragraph<1||x.paragraph>60)throw Error("证据定位无效。");
+  if(!/^[a-zA-Z0-9_-]{1,100}$/.test(id)||!(x.kind==="private"||x.kind==="report"?Number.isFinite(Date.parse(version)):/^[1-9]\d{0,8}$/.test(version))||!Number.isInteger(x.paragraph)||x.paragraph<1||x.paragraph>60)throw Error("证据定位无效。");
   const language=typeof x.language==="string"&&x.language.length<=100?x.language:"";
   return {kind:x.kind,id,title,version,language,paragraph:x.paragraph,quote};
  });
