@@ -1,0 +1,54 @@
+"use client";
+import {useEffect,type ReactNode} from "react";
+
+const modules=[["学习中心","/#today"],["全球文学","/literature"],["数字人文","/humanities"],["研究工作台","/#projects"],["知识中心","/#knowledge-graph"]] as const;
+
+function loadAsset(path:string,kind:"script"|"link",name:string){
+ if(document.querySelector("[data-wachi-asset='"+name+"']"))return;
+ const asset=kind==="script"?document.createElement("script"):document.createElement("link");
+ asset.dataset.wachiAsset=name;
+ if(asset instanceof HTMLScriptElement)asset.src=path;
+ else{asset.rel="stylesheet";asset.href=path;}
+ document.head.appendChild(asset);
+}
+
+export function WorkspaceChrome({section,children}:{section:"literature"|"notes"|"humanities";children:ReactNode}){
+ useEffect(()=>{
+  loadAsset("/workspace-activity.js?v=56b43ad133b5","script","activity");
+  loadAsset("/global-search.js?v=dd27f1e1da40","script","search");
+  loadAsset("/global-search.css?v=1c45ee23d42c","link","search-style");
+ },[]);
+ const current=section==="literature"?"/literature":section==="humanities"?"/humanities":"/reading-notes";
+ return <div className="wachi-section">
+  <a className="wachi-skip" href="#wachi-content">跳到主要内容</a>
+  <header className="wachi-header">
+   <a className="wachi-brand" href="/#today"><img src="/assets/mark.svg" width={32} height={32} alt=""/><strong>和知 AI</strong></a>
+   <div className="wachi-header-actions">
+    <button type="button" data-global-search-open aria-haspopup="dialog">全站搜索</button>
+    <button type="button" data-workspace-open="notifications" aria-haspopup="dialog">提醒</button>
+    <button type="button" data-workspace-open="history" aria-haspopup="dialog">最近操作</button>
+    <button type="button" data-workspace-open="account" aria-haspopup="dialog">个人中心</button>
+   </div>
+  </header>
+  <div className="wachi-section-layout">
+   <aside><nav className="wachi-module-nav" aria-label="模块导航">
+    {modules.map(([label,href])=><a key={href} href={href} aria-current={href===current?"page":undefined}>{label}</a>)}
+    <a href="/reading-notes" aria-current={current==="/reading-notes"?"page":undefined}>研究与读书笔记</a>
+    <a href="/#references">学术文献</a>
+   </nav></aside>
+   <div className="wachi-main" id="wachi-content" tabIndex={-1}>{children}</div>
+  </div>
+  <nav className="wachi-mobile-nav" aria-label="快捷导航">
+   {modules.slice(0,3).map(([label,href])=><a key={href} href={href} aria-current={href===current?"page":undefined}>{label}</a>)}
+   <details><summary>更多</summary><div>
+    {modules.slice(3).map(([label,href])=><a key={href} href={href}>{label}</a>)}
+    <a href="/reading-notes" aria-current={current==="/reading-notes"?"page":undefined}>研究与读书笔记</a>
+    <a href="/#references">学术文献</a>
+   </div></details>
+  </nav>
+ </div>;
+}
+
+export function WorkspaceContext({kind,id,revision=0}:{kind:string;id:string;revision?:number}){
+ return <div key={kind+":"+id+":"+revision} data-workspace-kind={kind} data-workspace-id={id} data-workspace-revision={revision}/>;
+}

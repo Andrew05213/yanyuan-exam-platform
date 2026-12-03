@@ -315,8 +315,8 @@ body{margin:0;background:var(--background);color:var(--foreground);font-family:A
 
 /* Hezhi Academic visual identity — no change to data or authorisation. */
 :root{
- --hezhi-navy:#17293d;--hezhi-ivory:#f8f6f1;--hezhi-gold:#c6a774;--hezhi-gold-dark:#755524;--hezhi-sage:#5a6b62;
- --background:#f8f6f1;--foreground:#17293d;--card:#fffefa;--card-foreground:#172d43;--popover:#fffefa;--popover-foreground:#172d43;--primary:#17293d;--primary-foreground:#fffefa;--secondary:#f1ece1;--secondary-foreground:#172d43;--muted:#f1ece1;--muted-foreground:#5b6872;--accent:#f3e8d4;--accent-foreground:#172d43;--border:#e0d8c9;--input:#c9bfaf;--ring:#8d692f;--radius:.65rem;
+ --hezhi-navy:var(--wachi-navy,#17293d);--hezhi-ivory:var(--wachi-ivory,#f8f6f1);--hezhi-gold:#c6a774;--hezhi-gold-dark:#755524;--hezhi-sage:#5a6b62;
+ --background:var(--hezhi-ivory);--foreground:var(--hezhi-navy);--card:var(--wachi-surface,#fffefa);--card-foreground:#172d43;--popover:#fffefa;--popover-foreground:#172d43;--primary:#17293d;--primary-foreground:#fffefa;--secondary:#f1ece1;--secondary-foreground:#172d43;--muted:#f1ece1;--muted-foreground:#5b6872;--accent:#f3e8d4;--accent-foreground:#172d43;--border:#e0d8c9;--input:#c9bfaf;--ring:#8d692f;--radius:.65rem;
 }
 body{font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",Arial,sans-serif}
 h1,h2,h3,h4{color:var(--hezhi-navy)}

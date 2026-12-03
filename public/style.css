@@ -3192,8 +3192,8 @@ dialog p { color: var(--muted-strong); font-size: 12px; line-height: 1.8; }
 .today-record small{color:var(--muted);font-size:12px}
 /* 和知 AI 品牌色与页面排版 */
 :root{
- --hezhi-navy:#17293d;--hezhi-navy-light:#193b5b;--hezhi-ivory:#f9f6ee;--hezhi-gold:#c6a774;--hezhi-gold-dark:#755524;--hezhi-sage:#5a6b62;
- --paper:#f8f6f1;--paper-deep:#f0eadd;--surface:#fffdf8;--surface-raised:#fffefa;--surface-2:#f0ece4;
+ --hezhi-navy:var(--wachi-navy,#17293d);--hezhi-navy-light:#193b5b;--hezhi-ivory:#f9f6ee;--hezhi-gold:#c6a774;--hezhi-gold-dark:#755524;--hezhi-sage:#5a6b62;
+ --paper:var(--wachi-ivory,#f8f6f1);--paper-deep:#f0eadd;--surface:#fffdf8;--surface-raised:var(--wachi-surface,#fffefa);--surface-2:#f0ece4;
  --ink:#172d43;--ink-soft:#374759;--muted:#5b6872;--muted-strong:#4c5a66;--line:#e3ded4;--line-soft:#eee9e0;--line-strong:#b8ab95;
  --accent:#755524;--accent-deep:#5d421a;--accent-soft:#f3e8d4;--green:#234f73;--green-soft:#e8eff5;--gold:#755524;
  --radius-sm:6px;--radius:8px;--radius-lg:10px;--shadow-soft:0 1px 3px #17293d0a;

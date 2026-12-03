@@ -44,6 +44,30 @@ try{
  await post('A','references',{version:null,action:'create',kind:'article',title:'ReferenceFixture',authors:['Author'],year:'2024',venue:'Journal',status:'reading',tags:['topic'],noteIds:[],projectIds:[]});
  const ownRef=(await data('A',{q:'ReferenceFixture',category:'references'})).groups[0].items;assert.equal(ownRef.length,1);assert.ok(ownRef[0].href.includes('openReference='));
  assert.equal((await data('B',{q:'ReferenceFixture',category:'references'})).groups[0].items.length,0);
+ const workspace=(u,params={},body)=>mf.dispatchFetch("https://study.test/api/workspace?"+new URLSearchParams(params),{
+  method:body?"POST":"GET",headers:{...(u?{"oai-authenticated-user-id":u}:{}),...(body?{"Content-Type":"application/json","Origin":"https://study.test"}:{})},body:body?JSON.stringify(body):undefined
+ });
+ const snow={kind:"work",id:"research_3"};
+ assert.equal((await workspace(null,snow)).status,401);
+ const snowContext=await (await workspace("A",snow)).json();
+ assert.ok(snowContext.groups.some(g=>g.label==="作家"&&g.links.some(l=>l.title==="川端康成")),JSON.stringify(snowContext));
+ assert.ok(snowContext.groups.some(g=>g.label==="文学地图地点"));
+ const privateNote={kind:"note",id:"foreign"};
+ assert.equal((await workspace("A",privateNote)).status,404);
+ assert.equal((await workspace("A",{}, {...privateNote,action:"open"})).status,404);
+ const projectContext={kind:"project",id:created.id};
+ assert.equal((await workspace("B",projectContext)).status,404);
+ assert.equal((await workspace("A",{}, {...snow,action:"favorite"})).status,200);
+ assert.equal((await workspace("A",{}, {...snow,action:"open"})).status,200);
+ const pins=await (await workspace("A",{view:"favorites"})).json();
+ assert.deepEqual(pins.items.map(item=>item.id),["research_3"]);
+ assert.deepEqual((await (await workspace("B",{view:"favorites"})).json()).items,[]);
+ const recent=await (await workspace("A")).json();
+ assert.ok(recent.items.some(item=>item.id==="research_3"));
+ assert.ok(!JSON.stringify(recent).includes("PRIVATE_B"));
+ assert.equal((await workspace("A",{}, {...snow,action:"unfavorite"})).status,200);
+ assert.equal((await (await workspace("A",{view:"favorites"})).json()).items.length,0);
+ console.log("PASS: workspace context, owner permissions, activity and account-bound favorites.");
  const all=await data('A',{q:'SearchFixture'});assert.equal(all.groups.length,13);
  const workHits=(await data("A",{q:"雪国",category:"literary-entities"})).groups[0].items;
  assert.ok(workHits.some(r=>r.id==="work:kawabata:雪国"));

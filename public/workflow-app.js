@@ -161,7 +161,7 @@ const StudyFlow={
    if(unchanged()){Hub.writtenMeta=meta;this.writtenDirty=false;this.clearDraft(packet.id);}
    toast('本次作答已保存。');
   }catch(e){if(payload&&unchanged())this.mixedSaveError='核分完成，保存失败：'+e.message;toast(e.message);}
-  finally{Hub.busy=false;if(visible())this.renderMixed();}
+  finally{Hub.busy=false;if(visible()){this.renderMixed();if(Hub.writtenMeta)Hub.attemptContext(Hub.writtenMeta.id);}}
  },
  restoreAttempt(record){
   if(record.kind==='written-attempt'&&record.payload.packet?.schema===2){const p=record.payload;WorkflowEngine.validatePacket(p.packet);Hub.packet=p.packet;Hub.packetMeta={id:p.packet.id,revision:1};Hub.writtenMeta=record;Hub.answers=p.answers||{};Hub.review=true;Hub.writtenReferenceSeen=!!p.referenceSeen;this.mixedSaveError='';Hub.writtenTimer={id:p.packet.id,remaining:Math.max(0,p.packet.minutes*60-(p.elapsedSeconds||0)),elapsed:p.elapsedSeconds||0,running:false};this.renderedPacketId=p.packet.id;this.manualScores=p.manualScores||{};this.aiGrades=p.aiGrades||{};this.writtenDirty=false;this.mixedResult=WorkflowEngine.grade(p.packet,Hub.answers,this.manualScores,this.aiGrades);Hub.saveError='';this.renderMixed();return true;}return false;

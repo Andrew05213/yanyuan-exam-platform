@@ -1,4 +1,5 @@
 "use client";
+import {WorkspaceContext} from "../../components/workspace-chrome";
 import {useEffect,useState} from "react";
 import {detectLanguage,languages,passages,statistics,type Language} from "../../lib/humanities/statistics";
 import {Literary,type LiteratureRun} from "./literary";
@@ -94,7 +95,7 @@ export default function Workbench(){
   for(const hit of row?.hits??[]){const name=chapterById.get(hit.passage)??"正文";sections.set(name,(sections.get(name)??0)+1);}
   const matched=new Map(row?.hits.map(h=>[h.start,h]));
   function jump(start:number){requestAnimationFrame(()=>document.getElementById("hit-"+start)?.scrollIntoView({block:"center"}));}
-  return <main className="dh-work"><a href="/literature">返回全球文学研习</a><h1>数字人文分析工作台</h1>
+  return <main className="dh-work"><a href="/literature">返回全球文学研习</a><h1>数字人文分析工作台</h1><p>导入、校对并分析文本，保存可引用的研究证据。</p>
     <p role="status" aria-live="polite">{message}</p>
     <details open={!!archiveEntity||undefined}><summary>我的数字人文成果档案（{archive.reports.length}）</summary><p>保存的统计、个人解读和比较报告，可在私人图谱中手动关联研究项目。AI 候选不进入此档案。</p>
     {archiveEntity&&<p>关联实体 · {domainEntity(archiveEntity)?.name??archiveEntity} · <a href="/humanities">显示全部成果</a></p>}
@@ -128,7 +129,7 @@ export default function Workbench(){
       {parts[0]&&<details><summary>把原文段落加入研究项目</summary><label>选择段落<select value={projectPassage||parts[0].id} onChange={e=>setProjectPassage(e.target.value)}>{parts.map(p=><option key={p.id} value={p.id}>{p.id} · {p.text.slice(0,60)}</option>)}</select></label>
         <ProjectLink entity={{id,name:meta.title}} records={[]} source={{kind:"text",id,revision,passage:projectPassage||parts[0].id}} key={id+":"+revision+":"+projectPassage}/></details>}</>}
     {id&&<button onClick={()=>window.confirm("删除本文、全部版本、分析记录及引用该文本的比较报告？")&&act("删除",async()=>{await request("",{action:"delete",id,revision});setId("");setRevision(0);setBody("");setMeta(blank());setStats(null);setHistory([]);setLiterary(null);setComparison(null);setSourceFocus("");change(false);await refresh();})}>删除文本</button>}</fieldset>
-    {id&&revision&&!dirty&&<section><h2>原文与知识关联</h2><a href={graphLink("dh_text",id,String(revision))}>在私人图谱中查看此原文版本</a>
+    {id&&revision&&!dirty&&<section><h2>原文与知识关联</h2><WorkspaceContext kind="document" id={id} revision={revision}/><a href={graphLink("dh_text",id,String(revision))}>在私人图谱中查看此原文版本</a>
       {sourceFocus&&<div id={"dh-source-"+sourceFocus}><h3>证据定位 · {sourceFocus}</h3><p>{parts.find(p=>p.id===sourceFocus)?.text??"该段落不存在，请核对版本。"}</p></div>}
     </section>}
     <fieldset disabled={busy||dirty||!revision}><legend>词频与关键词</legend><label><input type="checkbox" checked={exclude} onChange={e=>setExclude(e.target.checked)}/>排除常见虚词</label><label>自定义停用词（空格分隔）<input value={custom} onChange={e=>setCustom(e.target.value)}/></label>

@@ -68,7 +68,7 @@ const ResearchProjects={
    (nextNoteOffset==null?'':'<button type="button" class="btn secondary" data-note-offset="'+nextNoteOffset+'">下一页笔记</button>')+'</div>':'';
   root.innerHTML='<div class="toolbar"><button type="button" class="btn secondary" data-back>返回项目列表</button>'+
    (owner?button(active?'archive':'restore',active?'归档':'恢复项目')+button('delete','删除项目'):p.role==='collaborator'?button('leave','退出协作'):'')+'</div>'+
-   editor+'<p role="status" aria-live="polite"></p>'+(owner&&active?'<section class="hub-panel"><h2>数字人文成果</h2><p>可在私人图谱中查看或手动关联比较报告、阅读资料和已确认的解读；不会分享给协作者。</p><a href="/?kgFocus='+encodeURIComponent('project:'+JSON.stringify([p.id]))+'#knowledge-graph">查看及关联个人研究成果</a> · <a href="/humanities">数字人文工作台</a></section>':'')+
+   (p.role!=='invited'?'<div data-workspace-kind="project" data-workspace-id="'+e(p.id)+'"></div>':'')+editor+'<p role="status" aria-live="polite"></p>'+(owner&&active?'<section class="hub-panel"><h2>数字人文成果</h2><p>可在私人图谱中查看或手动关联比较报告、阅读资料和已确认的解读；不会分享给协作者。</p><a href="/?kgFocus='+encodeURIComponent('project:'+JSON.stringify([p.id]))+'#knowledge-graph">查看及关联个人研究成果</a> · <a href="/humanities">数字人文工作台</a></section>':'')+
    (workbench?'<div data-project-workbench></div>':'')+(p.role==='invited'?'<div class="toolbar">'+button('respond','接受邀请','data-accept="true"')+button('respond','拒绝邀请')+'</div>':
     '<section class="hub-panel"><h2>里程碑</h2><ul class="project-list">'+p.milestones.map(m=>'<li>'+e(m.title)+' <span>'+(m.done?'已完成':'待完成')+'</span>'+
      (owner&&active?button('milestone-toggle',m.done?'标为待完成':'标为完成','data-key="'+e(m.id)+'" data-done="'+!m.done+'"'):'')+'</li>').join('')+'</ul>'+

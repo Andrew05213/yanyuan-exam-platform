@@ -1,6 +1,6 @@
 "use client";
 import {entityHref,graphHref} from "./identity";
-import {useMemo,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import {atlasAuthors,atlasEvents,atlasLanguages,atlasPlaces,atlasSources,atlasDataNotes,type AtlasAuthor,type AtlasPlace,type AtlasEvent} from "./data";
 type View="map"|"timeline";
 const land:number[][][]=[
@@ -25,6 +25,7 @@ const periodLabel=(l:AtlasAuthor["locations"][number])=>l.startYear&&l.endYear?l
 function AuthorButton({a,onClick}:{a:AtlasAuthor;onClick:(id:string)=>void}){const p=location(a.birthPlaceId);return <button type="button" className="atlas-author-chip" onClick={()=>onClick(a.id)}><span className="atlas-author-name">{a.name}</span><span>{atlasLanguages.find(l=>l.id===a.language)?.label} · {a.birthYear}—{a.deathYear}</span><small>{p?.name}</small></button>;}
 export function LiteraryAtlas(){
  const [view,setView]=useState<View>("map"),[language,setLanguage]=useState("all"),[query,setQuery]=useState(""),[kind,setKind]=useState("all"),[fromYear,setFromYear]=useState(1500),[toYear,setToYear]=useState(2026),[selectedPlace,setSelectedPlace]=useState("beijing"),[selectedAuthor,setSelectedAuthor]=useState("");
+ useEffect(()=>{const place=new URLSearchParams(window.location.search).get("place");if(place&&location(place))setSelectedPlace(place);},[]);
  const q=query.trim().toLocaleLowerCase();
  const writers=useMemo(()=>atlasAuthors.filter(a=>(language==="all"||a.language===language)&&(!q||[a.name,a.originalName,a.period,a.summary].join(" ").toLocaleLowerCase().includes(q))),[language,q]);
  const writerIds=new Set(writers.map(a=>a.id));

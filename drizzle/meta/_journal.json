@@ -218,6 +218,13 @@
       "when": 1795890000004,
       "tag": "0030_humanities",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1795890000005,
+      "tag": "0031_workspace_activity",
+      "breakpoints": true
     }
   ]
 }
