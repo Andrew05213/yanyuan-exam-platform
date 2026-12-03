@@ -14,7 +14,7 @@ const call=(user,query="",body)=>mf.dispatchFetch("https://study.test/api/humani
 try{
  const db=await mf.getD1Database("DB");
  for(const sql of readFileSync("drizzle/0030_humanities.sql","utf8").split("--> statement-breakpoint"))await db.prepare(sql.trim()).run();
- const doc={id:"sample",revision:0,action:"save",metadata:{title:"Moon",author:"QA",source:"Fixture",tags:"",language:"und",format:"paste"},body:"The moon, the moon.\nThe sea."};
+ const doc={id:"sample",revision:0,action:"save",metadata:{title:"Moon",domainEntity:"work:genji",author:"QA",source:"Fixture",tags:"",language:"und",format:"paste"},body:"The moon, the moon.\nThe sea."};
  assert.equal((await call(null)).status,401);
  assert.equal((await call("a","",{...doc,body:""})).status,400);
  assert.equal((await call("a","",doc)).status,200);
@@ -25,6 +25,10 @@ try{
  const {run}=await r.json(),saved=await (await call("a","?run="+run)).json();
  assert.deepEqual(saved.result.rows.find(r=>r.word==="moon").hits.map(h=>h.start),[4,14]);
  assert.equal((await call("b","?run="+run)).status,404);
+ const archive="?archive=1&entity="+encodeURIComponent("work:genji");
+ assert.deepEqual((await (await call("a",archive)).json()).reports.map(item=>item.id),[run]);
+ assert.deepEqual((await (await call("b",archive)).json()).reports,[]);
+ assert.equal((await call("a","",{...doc,metadata:{...doc.metadata,domainEntity:"missing"}})).status,400);
  assert.equal((await call("a","",{...doc,revision:1,body:"The sun."})).status,200);
  assert.equal((await (await call("a","?id=sample&revision=1")).json()).doc.body,doc.body);
  assert.equal((await call("a","",{id:"sample",revision:2,action:"delete"})).status,200);

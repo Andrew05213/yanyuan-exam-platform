@@ -17,3 +17,21 @@ assert.equal(new Set(entities.map(e=>e.id)).size,entities.length);
 for(const e of relations){assert.ok(entities.some(n=>n.id===e.from)&&entities.some(n=>n.id===e.to)&&sources.some(s=>s.id===e.source));}
 assert.equal(queryNetwork(new URLSearchParams({id:'author:yeats',target:'author:tagore'})).edges.length,2);
 assert.equal(queryNetwork(new URLSearchParams({search:'Yeats'})).nodes[0].name,'叶芝');
+for(const id of ["tang-heian","zen-literature","bengali-english"]){
+ const {route}=queryNetwork(new URLSearchParams({transmission:id}));
+ assert.ok(route.steps.length>=2);
+ route.steps.forEach((step,i)=>{
+   assert.ok(step.citation.locator&&step.language&&step.where&&step.evidence&&step.status);
+   if(i)assert.equal(route.steps[i-1].to,step.from);
+ });
+}
+const pair=new URLSearchParams({transmission:"tang-heian"});
+pair.append("compare","work:everlasting-sorrow");
+pair.append("compare","work:genji");
+const compared=queryNetwork(pair);
+assert.deepEqual(compared.commonThemes,["宫廷","记忆与失落"]);
+assert.equal(compared.documentedLinks[0].type,"文学影响");
+pair.set("compare","work:kawabata-lecture");
+pair.append("compare","work:song-offerings");
+assert.equal(queryNetwork(pair).documentedLinks.length,0);
+assert.throws(()=>queryNetwork(new URLSearchParams({transmission:"missing"})));
