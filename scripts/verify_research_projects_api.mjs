@@ -141,7 +141,7 @@ try{
   const linkedProject=await call('A','',createFromSource);
   assert.equal(linkedProject.status,201);
   const linkedDetail=(await call('A','?id='+linkedProject.data.id)).data;
-  assert.equal(linkedDetail.question,createFromSource.question);
+  assert.equal(linkedDetail.project.question,createFromSource.question);
   assert.deepEqual(linkedDetail.workbench.bench.materials,[createFromSource.source]);
   console.log('PASS: private project access, consent, community suspension, owner-only controls, note isolation, revocation, concurrency, archive and deletion.');
 }finally{await mf.dispose();}
