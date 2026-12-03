@@ -614,14 +614,14 @@ try{
   await until("!!document.querySelector('.reader-edit textarea')");
   await js(setReact('[data-reader-field=originalSource]','QA edition p.1'));
   await js(setReact('[data-reader-field=translationSource]','QA translated p.2'));
-  await js(setReact('[data-reader-field=original]','Synthetic original'));
+  await js(setReact('[data-reader-field=original]','The last rose fell at dusk. She kept a petal to remember a friend.'));
   await js(setReact('[data-reader-field=translation]','合成译文'));
   await js(setReact('[data-reader-field=annotation]','QA note'));
   await js("document.querySelector('.reader-consent input').click()");
   await js(readerButton('保存研习记录与位置'));
   await until("document.querySelector('.reading-workbench')?.innerText.includes('已保存云端研习记录与阅读位置')");
   await js(readerButton('重新读取云端'));
-  await until("document.querySelector('.reader-text')?.textContent==='Synthetic original' && document.querySelector('[data-reader-field=annotation]')?.value==='QA note'");
+  await until("document.querySelector('.reader-text')?.textContent==='The last rose fell at dusk. She kept a petal to remember a friend.' && document.querySelector('[data-reader-field=annotation]')?.value==='QA note'");
   await js(readerButton('编辑当前段落与版本'));
   await js(setReact('[data-reader-field=translation]','修改译文'));
   await until("document.querySelector('.reading-workbench [role=alert]')?.textContent.includes('旧选段')");
@@ -642,7 +642,7 @@ try{
   await js(readerButton('新增对照段落'));
   await until("document.querySelector('.reader-pagination span')?.textContent.includes('2 / 2')");
   await js(readerButton('上一段'));
-  await until("document.querySelector('.reader-pagination span')?.textContent.includes('1 / 2') && document.querySelector('.reader-text')?.textContent==='Synthetic original'");
+  await until("document.querySelector('.reader-pagination span')?.textContent.includes('1 / 2') && document.querySelector('.reader-text')?.textContent==='The last rose fell at dusk. She kept a petal to remember a friend.'");
   await js(readerButton('下一段'));
   await until("document.querySelector('.reader-pagination span')?.textContent.includes('2 / 2')");
   await js("(()=>{const confirm=window.confirm;try{window.confirm=()=>true;"+readerButton('重新读取云端')+";}finally{window.confirm=confirm;}})()");
@@ -669,11 +669,11 @@ try{
   await js("Array.from(document.querySelectorAll('#gs-results a')).find(a=>new URL(a.href).searchParams.get('work')==='world_en-hamlet').click()");
   await until("!!document.querySelector('[role=dialog]')");
   await js("Array.from(document.querySelectorAll('[role=dialog] a')).find(a=>a.textContent.startsWith('打开专业研习')).click()");
-  await until("document.querySelector('.reader-text')?.textContent==='Synthetic original'");
+  await until("document.querySelector('.reader-text')?.textContent==='The last rose fell at dusk. She kept a petal to remember a friend.'");
   await js(readerButton('将已保存原文选段记为笔记'));
   await until("Array.from(document.querySelectorAll('.reader-work a')).some(a=>a.textContent==='分析选段')");
   await js("Array.from(document.querySelectorAll('.reader-work a')).find(a=>a.textContent==='分析选段').click()");
-  await until("document.querySelector('#dh-original-text')?.value==='Synthetic original'");
+  await until("document.querySelector('#dh-original-text')?.value==='The last rose fell at dusk. She kept a petal to remember a friend.'");
   await js("Array.from(document.querySelectorAll('.dh-work button')).find(b=>b.textContent==='保存到我的阅读资料').click()");
   await until("Array.from(document.querySelectorAll('.dh-work a')).some(a=>a.textContent==='将此原文版本用于训练')");
   await js(`(()=>{const labels=Array.from(document.querySelectorAll('.dh-work summary'));labels.find(s=>s.textContent==='把原文段落加入研究项目').click();const create=labels.find(s=>s.textContent==='用这份资料新建研究项目');create.click();create.parentElement.querySelector('textarea').value='如何理解这个选段？';create.parentElement.querySelector('button').click();})()`);
@@ -698,8 +698,8 @@ try{
   await fill(evidenceForm+' [data-source-id]',sourceId);
   await fill(evidenceForm+' [data-passage]','p1');
   await js(`document.querySelector('${evidenceForm} [data-peek]').click()`);
-  await until(`document.querySelector('${evidenceForm} [data-source-preview]')?.textContent.includes('Synthetic original')`);
-  await fill(evidenceForm+' [name=quote]','Synthetic original');
+  await until(`document.querySelector('${evidenceForm} [data-source-preview]')?.textContent.includes('The last rose fell at dusk. She kept a petal to remember a friend.')`);
+  await fill(evidenceForm+' [name=quote]','The last rose fell at dusk. She kept a petal to remember a friend.');
   await fill(evidenceForm+' [name=reason]','引用同一选段。');
   await js(`document.querySelector('${evidenceForm}').requestSubmit()`);
   await until("document.querySelector('[data-remove-evidence]')!==null");
@@ -714,7 +714,7 @@ try{
   await js("document.querySelector('[data-archive]').click()");
   await until("!!document.querySelector('[data-report]')");
   await js("document.querySelector('[data-report]').click()");
-  await until("document.querySelector('[data-report-body]')?.textContent.includes('Synthetic original')");
+  await until("document.querySelector('[data-report-body]')?.textContent.includes('The last rose fell at dusk. She kept a petal to remember a friend.')");
   assert.equal(await js("!!document.querySelector('[data-report-body] a[href*=passage]')"),true);
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
   console.log('PASS: reading → note → saved text → project → exact evidence → archived report at width '+width);
@@ -727,16 +727,20 @@ try{
   await selectLabel('题型','cn-mc');
   await selectLabel('题量','3');
   await js(groundedButton('预览实际发送材料')+'.click()');
-  await until(`document.querySelector('${grounded} .community-preview')?.textContent.includes('Synthetic original')`);
+  await until(`document.querySelector('${grounded} .community-preview')?.textContent.includes('The last rose fell at dusk. She kept a petal to remember a friend.')`);
   assert.equal(await js(groundedButton('确认并生成')+'.disabled'),true);
   const questionTitles=['识别材料','核对措辞','区分原文和评论'];
   const stems=width===390
-    ? ['阅读片段「Synthetic original」，它由哪个词开头？','片段「Synthetic original」的词序与哪项完全一致？','以下哪项是选段「Synthetic original」的末尾词？']
-    : ['对照「Synthetic original」，辨认其中首个词汇。','哪项完整复现了「Synthetic original」中的两个词？','在「Synthetic original」中，排在 Synthetic 之后的是哪一个词？'];
-  const choices=[['Synthetic','Different','Paraphrase','Creative'],['Synthetic original','Original text','Synthetic copy','Creative original'],['original','Synthetic','creative','edition']];
-  const explanations=['引文以 Synthetic 开始，其他选项都未出现在段首。','只有 Synthetic original 与材料的两词顺序完全相符。','original 是引文的第二个词，也是最后一个词。'];
+    ? ['根据「The last rose fell at dusk. She kept a petal to remember a friend.」，花在什么时候落下？','根据「She kept a petal to remember a friend.」，她留下什么？','根据「She kept a petal to remember a friend.」，留下花瓣的目的是什么？']
+    : ['「The last rose fell at dusk. She kept a petal to remember a friend.」中，由花瓣引出的主要情感是什么？','对照「The last rose fell at dusk. She kept a petal to remember a friend.」，哪项准确复述了两个动作的先后？','根据「The last rose fell at dusk. She kept a petal to remember a friend.」，哪项解读有明确文字依据？'];
+  const choices=width===390
+    ? [['黄昏','拂晓','正午','深夜'],['一片花瓣','一封信','整株玫瑰','一张照片'],['纪念朋友','记录季节','观察花色','装饰房间']]
+    : [['对朋友的怀念','对新旅程的期盼','对夜色的恐惧','对离开城市的欣慰'],['玫瑰落下后，她留下花瓣','她保存花瓣后，玫瑰才落下','朋友到达后，她摘下玫瑰','日出时，她把花瓣扔掉'],['留下花瓣是为了记住朋友','朋友曾托她保管花瓣','玫瑰由朋友赠送','她准备明天把玫瑰送给朋友']];
+  const explanations=width===390
+    ? ['at dusk 明确交代时间为黄昏。','a petal 指一片花瓣。','to remember a friend 明确交代动作的目的。']
+    : ['to remember a friend 交代留花瓣是为了纪念朋友。','前一句写落花，后一句写留下花瓣。','原文只交代留花瓣的目的，没有交代送花者、嘱托或计划。'];
   const callsBefore=researchCalls;
-  fakeResearch({items:stems.map((stem,i)=>({title:questionTitles[i]+' · 阶段七 '+width,text:'',questions:[{stem,options:choices[i],answer:'A',analysis:explanations[i],tag:'物哀',evidence:[{source:'S1',paragraph:1,quote:'Synthetic original'}]}]}))});
+  fakeResearch({items:stems.map((stem,i)=>({title:questionTitles[i]+' · 阶段七 '+width,text:'',questions:[{stem,options:choices[i],answer:'A',analysis:explanations[i],tag:'物哀',evidence:[{source:'S1',paragraph:1,quote:'The last rose fell at dusk. She kept a petal to remember a friend.'}]}]}))});
   fakeResearch({reviews:stems.map((_,i)=>({n:i+1,ok:true,answer:'A',reason:explanations[i]}))});
   await js(`document.querySelector('${grounded} .community-preview input[type=checkbox]').click();${groundedButton('确认并生成')}.click()`);
   await until(`!!(${groundedButton('保存到我的题库')})`);
