@@ -32,7 +32,7 @@
 .cti-link-list{display:grid;gap:7px;padding-left:20px;margin:0;font-size:13px;line-height:1.6}
 .cti-actions{display:flex;flex-wrap:wrap;gap:7px}
 .cti-actions a{font-size:12px;min-height:36px}
-.cti-archive-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cti-archive-columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .cti-archive-columns>div{display:grid;align-content:start;gap:8px;min-width:0}
 .cti-archive-columns h4{margin:0;font-size:13px}
 .cti-archive-columns a{display:grid;gap:3px;padding:8px;border:1px solid var(--line,#ded8cb);border-radius:8px;color:inherit;text-decoration:none;min-width:0}
@@ -41,5 +41,5 @@
 .cti-message button{padding:6px 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface);cursor:pointer}
 .cti-footer{display:grid;gap:5px;padding:13px 16px;border-left:3px solid var(--hezhi-gold-dark,#8b6a35);background:var(--surface,#f8f5ed);font-size:13px;line-height:1.7}
 .cti-footer strong{font-weight:650}
-@media(max-width:900px){.cti-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.cti-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.cti-archive-columns{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.cross-track-integration{padding:8px;gap:11px}.cti-heading{display:grid;padding:14px}.cti-refresh{justify-self:start}.cti-grid{grid-template-columns:minmax(0,1fr)}.cti-panel-heading{align-items:flex-start;flex-wrap:wrap}.cti-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.cti-source{align-items:flex-start;flex-direction:column}.cti-source-action{align-self:flex-start}.cti-archive-columns{grid-template-columns:minmax(0,1fr)}}

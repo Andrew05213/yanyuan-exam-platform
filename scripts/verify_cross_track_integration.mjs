@@ -24,10 +24,17 @@ try{
  const packet={subject:"文学口试",blocks:[{text:"",questions:[{id:"q1",sourceId:"q1",stem:"问题一",answer:"A",tag:"物哀",kind:"mc"},{id:"q2",sourceId:"q2",stem:"问题二",answer:"C",tag:"物哀",kind:"mc"}]}]};
  await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at,revision) VALUES(?,?,?,?,?,?,?,?,?)").bind("attempt-a","A","written-attempt","pku","A 训练记录",JSON.stringify({packet,answers:{q1:"B",q2:"B"}}),stamp,stamp,1).run();
  await db.prepare("INSERT INTO study_day_plans(user_id,day,version,payload,updated_at) VALUES(?,?,?,?,?)").bind("A","2026-12-03","v1",JSON.stringify({date:"2026-12-03",budgetMinutes:60,tasks:[],extra:[]}),stamp).run();
+ await db.prepare("INSERT INTO literature_reading_desks(user_id,work_id,revision,payload) VALUES(?,?,?,?)").bind("A","genji",2,JSON.stringify({schema:1,position:"passage-a",passages:[{id:"passage-a",original:"原文",translation:"译文"}]})).run();
  await db.prepare("INSERT INTO dh_analyses(user_id,id,text_id,revision,kind,result,created_at) VALUES(?,?,?,?,?,?,?)").bind("A","analysis-a","text-a",1,"statistics",JSON.stringify({rows:[]}),stamp).run();
+ await db.prepare("INSERT INTO private_reference_libraries(user_id,version,payload,updated_at) VALUES(?,?,?,?)").bind("A","ref-v1",JSON.stringify({items:[{id:"ref-a",title:"A 学术文献",authors:["作者 A"],year:"2024",status:"reading",updatedAt:stamp}]}),stamp).run();
+ await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at,revision) VALUES(?,?,?,?,?,?,?,?,?)").bind("mistake-a","A","error-set","pku","A 错题档案",JSON.stringify({entries:[]}),stamp,stamp,1).run();
  assert.equal((await call(null)).status,401);
  const a=await call("A");assert.equal(a.status,200,JSON.stringify(a.body));assert.match(a.cache,/no-store/);
- assert.equal(a.body.summary.notes,1);assert.equal(a.body.summary.texts,1);assert.equal(a.body.summary.projects,1);assert.equal(a.body.summary.reports,1);assert.equal(a.body.summary.trainingRecords,1);assert.equal(a.body.summary.studyPlanDays,1);assert.equal(a.body.summary.analyses,1);assert.equal(a.body.summary.references,0);
+ assert.equal(a.body.summary.notes,1);assert.equal(a.body.summary.texts,1);assert.equal(a.body.summary.projects,1);assert.equal(a.body.summary.reports,1);assert.equal(a.body.summary.trainingRecords,2);assert.equal(a.body.summary.mistakeRecords,1);assert.equal(a.body.summary.studyPlanDays,1);assert.equal(a.body.summary.readingWorks,1);assert.equal(a.body.summary.analyses,1);assert.equal(a.body.summary.references,1);
+ assert.ok(a.body.recentReading.some(x=>x.workId==="genji"&&x.revision===2&&x.passageCount===1));
+ assert.ok(a.body.recentAnalyses.some(x=>x.id==="analysis-a"&&x.href.includes("run=analysis-a")));
+ assert.ok(a.body.recentReferences.some(x=>x.id==="ref-a"&&x.title==="A 学术文献"));
+ assert.ok(a.body.recentPlanDays.some(x=>x.day==="2026-12-03"));
  assert.ok(a.body.sources.notes.some(x=>x.id==="note-a"&&x.version===stamp));assert.ok(a.body.sources.texts.some(x=>x.id==="text-a"&&x.version==="1"));assert.ok(a.body.sources.reports.some(x=>x.id==="report-a"&&x.projectId==="project-a"&&x.version===stamp));
  assert.ok(a.body.recommendations.tags.some(x=>x.tag==="物哀"&&x.uniqueWrong===2));assert.ok(a.body.recommendations.resources.some(x=>x.tag==="物哀"&&x.materials.some(m=>m.id==="genji")));
  const serialized=JSON.stringify(a.body);for(const secret of ["PRIVATE_NOTE_BODY_A","PRIVATE_TEXT_BODY_A","PRIVATE_REPORT_BODY_A","PRIVATE_NOTE_BODY_B","PRIVATE_TEXT_BODY_B","PRIVATE_REPORT_BODY_B"])assert.ok(!serialized.includes(secret),"private body leaked: "+secret);
