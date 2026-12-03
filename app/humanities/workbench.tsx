@@ -3,11 +3,13 @@ import {useEffect,useState} from "react";
 import {detectLanguage,languages,passages,statistics,type Language} from "../../lib/humanities/statistics";
 import {Literary,type LiteratureRun} from "./literary";
 import {ComparisonDesk} from "./comparison";
+import {ProjectLink} from "../literature/atlas/project-link";
+import {trainingHref} from "../literature/atlas/integration-links";
 import {entities,domainEntity} from "../literature/atlas/network";
 import {graphLink} from "./links";
 import "./workspace.css";
-type Metadata={domainEntity:string;title:string;author:string;translator:string;source:string;tags:string;language:Language;format:string};
-const blank=():Metadata=>({domainEntity:"",title:"",author:"",translator:"",source:"",tags:"",language:"und",format:"paste"});
+type Metadata={fileId:string;filename:string;domainEntity:string;title:string;author:string;translator:string;source:string;tags:string;language:Language;format:string};
+const blank=():Metadata=>({fileId:"",filename:"",domainEntity:"",title:"",author:"",translator:"",source:"",tags:"",language:"und",format:"paste"});
 type RecordItem={text_id:string;revision:number;metadata:string};
 type History={id:string;revision:number;created_at:string;kind:string};
 type Stats=ReturnType<typeof statistics>&{reviewedKeywords:string[]|null;note:string};
@@ -34,33 +36,50 @@ export default function Workbench(){
   const [message,say]=useState(""),[busy,setBusy]=useState(false);
   const [archive,setArchive]=useState<{reports:{id:string;title:string;kind:string;createdAt:string}[];limited:boolean}>({reports:[],limited:false});
   const [sourceFocus,setSourceFocus]=useState("");
+  const [projectPassage,setProjectPassage]=useState("");
+  const [file,setFile]=useState<File|null>(null);
   const [archiveEntity,setArchiveEntity]=useState("");
   const refresh=async()=>{const entity=new URLSearchParams(location.search).get("entity")??"";setArchiveEntity(entity);const [docs,reports]=await Promise.all([request(),request("?"+new URLSearchParams({archive:"1",entity}))]);setList(docs);setArchive(reports);};
   useEffect(()=>{const q=new URLSearchParams(location.search),run=q.get("run"),key=q.get("id"),rev=Number(q.get("revision"));
-    void act("读取资料",async()=>{await refresh();if(run)await showRun(run);else if(key&&Number.isSafeInteger(rev)&&rev>0){await open(key,rev);setSourceFocus(q.get("passage")??"");}});
+    void act("读取资料",async()=>{await refresh();const noteId=q.get("note");
+      if(noteId){
+        const item=await request("?"+new URLSearchParams({note:noteId}));
+        if(item.existingRevision)await open(item.textId,item.existingRevision);
+        else{
+          setId(item.textId);setBody(item.content);
+          setMeta({...blank(),title:item.title.slice(0,180),source:("笔记 "+item.id+" · v"+item.revision+" · "+(item.locator??"")).slice(0,500),domainEntity:item.domainEntity});
+          change(true);
+        }
+      }else if(run)await showRun(run);else if(key&&Number.isSafeInteger(rev)&&rev>0){await open(key,rev);setSourceFocus(q.get("passage")??"");}});
   },[]);
   useEffect(()=>{if(sourceFocus)document.getElementById("dh-source-"+sourceFocus)?.scrollIntoView({block:"center"});},[sourceFocus,body]);
-  async function act(label:string,fn:()=>Promise<void>){
+  async function act(label:string,fn:()=>Promise<void|string>){
     setBusy(true);say(label+"…");
-    try{await fn();say(label+"完成。");}catch(e){say(e instanceof Error?e.message:"操作失败。");}finally{setBusy(false);}
+    try{say(await fn()||label+"完成。");}catch(e){say(e instanceof Error?e.message:"操作失败。");}finally{setBusy(false);}
   }
   async function open(key:string,rev:number){
     const {doc,history}=await request("?"+new URLSearchParams({id:key,revision:String(rev)}));
-    setId(key);setRevision(rev);setMeta({...blank(),...doc.metadata});setBody(doc.body);setSourceFocus("");setHistory(history);setLiterary(null);setComparison(null);change(false);setStats(null);select("");
+    setFile(null);setProjectPassage("");setId(key);setRevision(rev);setMeta({...blank(),...doc.metadata});setBody(doc.body);setSourceFocus("");setHistory(history);setLiterary(null);setComparison(null);change(false);setStats(null);select("");
   }
   function edit(key:keyof Metadata,value:string){setMeta({...meta,[key]:value});change(true);setStats(null);}
   function discard(){return !dirty||window.confirm("放弃尚未保存的编辑？");}
   async function loadFile(file:File){
     if(!file.size||file.size>8*1024*1024)throw Error("文件为空或超过 8 MB。");
     const format=file.name.split(".").pop()?.toLowerCase();
-    let content="";
+    let content="",manual=false;
     if(format==="txt"){
       try{content=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());}catch{throw Error("TXT 编码无效，请另存为 UTF-8。");}
     }else if(format==="docx"){await script("/exam-imports.js");content=await ExamImports.docxText(file);}
-    else if(format==="pdf"){await script("/exam-pdf.js");content=(await readExamPdf(file,{signal:new AbortController().signal,progress:say,recognize:()=>{throw Error("PDF 含扫描页或不可提取页，请先识别并校对后导入。");}})).join("\n\n");}
+    else if(format==="pdf"){
+      await script("/exam-pdf.js");
+      const scanned=new Error("scanned page");
+      try{content=(await readExamPdf(file,{signal:new AbortController().signal,progress:say,recognize:()=>{throw scanned;}})).join("\n\n");}
+      catch(e){if(e!==scanned)throw e;manual=true;}
+    }
     else throw Error("仅支持 TXT、DOCX、PDF。");
-    if(!content.trim()||content.length>32000||content.includes("\0"))throw Error("提取文字为空、含二进制内容或超过 32000 字符。");
-    setBody(content);setMeta({...meta,title:meta.title||file.name,format,language:detectLanguage(content)});change(true);setStats(null);
+    if(!manual&&(!content.trim()||content.length>32000||content.includes("\0")))throw Error("提取文字为空、含二进制内容或超过 32000 字符。");
+    setFile(file);setBody(content);setMeta({...meta,fileId:"",filename:"",title:meta.title||file.name,format,language:detectLanguage(content)});change(true);setStats(null);
+    if(manual)return "PDF 含扫描页，未能提取完整文字。已选择原文件，请将校对后的文字粘贴到原文框再保存。";
   }
   async function showRun(key:string){
     const record=await request("?run="+encodeURIComponent(key));
@@ -80,9 +99,9 @@ export default function Workbench(){
     <details open={!!archiveEntity||undefined}><summary>我的数字人文成果档案（{archive.reports.length}）</summary><p>保存的统计、个人解读和比较报告，可在私人图谱中手动关联研究项目。AI 候选不进入此档案。</p>
     {archiveEntity&&<p>关联实体 · {domainEntity(archiveEntity)?.name??archiveEntity} · <a href="/humanities">显示全部成果</a></p>}
     {archive.limited&&<p>当前档案仅显示有界的最近成果；更多记录可从原始文本的历史分析打开。</p>}
-    {archive.reports.map(r=><div key={r.id}><button disabled={busy} onClick={()=>discard()&&act("读取成果",()=>showRun(r.id))}>{r.title} · {r.createdAt.slice(0,10)}</button> <a href={graphLink("dh_analysis",r.id)}>在图谱中查看</a></div>)}
+    {archive.reports.map(r=><div key={r.id}><button disabled={busy} onClick={()=>discard()&&act("读取成果",()=>showRun(r.id))}>{r.title} · {r.createdAt.slice(0,10)}</button> <a href={graphLink("dh_analysis",r.id)}>在图谱中查看</a><details><summary>关联此分析到研究项目</summary><ProjectLink entity={{id:r.id,name:r.title}} records={[]} source={{kind:"analysis",id:r.id}}/></details></div>)}
     <p><a href="/#knowledge-graph">打开私人知识图谱</a> · <a href="/#projects">个人研究项目</a></p></details><fieldset disabled={busy}><legend>我的阅读资料</legend>
-    <button onClick={()=>{if(discard()){setId("");setRevision(0);setMeta({...blank(),domainEntity:archiveEntity});setBody("");setHistory([]);setStats(null);setLiterary(null);setComparison(null);setSourceFocus("");change(false);}}}>新建文本</button>
+    <button onClick={()=>{if(discard()){setFile(null);setId("");setRevision(0);setMeta({...blank(),domainEntity:archiveEntity});setBody("");setHistory([]);setStats(null);setLiterary(null);setComparison(null);setSourceFocus("");change(false);}}}>新建文本</button>
     {list.map(item=><button key={item.text_id} onClick={()=>discard()&&act("读取",()=>open(item.text_id,item.revision))}>{JSON.parse(item.metadata).title} · v{item.revision}</button>)}</fieldset>
     <fieldset disabled={busy}><legend>原始文本 {revision?"· v"+revision:""}</legend><label>导入或重新上传<input type="file" accept=".txt,.pdf,.docx" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)act("提取文字",()=>loadFile(f));}}/></label>
     {([["title","标题"],["author","作者"],["translator","译者（可选）"],["source","来源"],["tags","标签"]] as const).map(([key,label])=><label key={key}>{label}<input value={meta[key]} onChange={e=>edit(key,e.target.value)}/></label>)}
@@ -93,7 +112,21 @@ export default function Workbench(){
     <label>语言<select value={meta.language} onChange={e=>edit("language",e.target.value)}>{Object.entries(languages).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
     <label>原文<textarea rows={6} value={body} onChange={e=>{setBody(e.target.value);setStats(null);change(true);}}/></label>
     <small>{body.length} / 32000 字符 · {meta.format}</small>
-    <button onClick={()=>act("保存资料",async()=>{const key=id||crypto.randomUUID();const r=await request("",{action:"save",id:key,revision,metadata:meta,body});await open(key,r.revision);await refresh();})}>保存到我的阅读资料</button>
+    <button onClick={()=>act("保存资料",async()=>{const key=id||crypto.randomUUID();
+      if(!body.trim()||body.length>32000)throw Error("请填写原文，最多 32000 字符。");
+      if(!meta.title.trim()||!meta.source.trim())throw Error("请填写资料标题与来源。");
+      let metadata=meta;
+      if(file){
+        const response=await fetch("/api/humanities?mode=original",{method:"POST",headers:{"X-File-Name":encodeURIComponent(file.name)},body:file});
+        const uploaded=await response.json<{id?:string;filename?:string;error?:string}>();
+        if(!response.ok||!uploaded.id)throw Error(uploaded.error||"原文件保存失败。");
+        metadata={...meta,fileId:uploaded.id,filename:uploaded.filename??file.name};
+      }
+      const r=await request("",{action:"save",id:key,revision,metadata,body});await open(key,r.revision);await refresh();})}>保存到我的阅读资料</button>
+    {meta.fileId&&<p><a href={"/api/humanities?"+new URLSearchParams({original:meta.fileId})}>下载原文件 · {meta.filename}</a></p>}
+    {id&&revision>0&&!dirty&&<><p><a href={trainingHref("text",id,String(revision))}>将此原文版本用于训练</a></p>
+      {parts[0]&&<details><summary>把原文段落加入研究项目</summary><label>选择段落<select value={projectPassage||parts[0].id} onChange={e=>setProjectPassage(e.target.value)}>{parts.map(p=><option key={p.id} value={p.id}>{p.id} · {p.text.slice(0,60)}</option>)}</select></label>
+        <ProjectLink entity={{id,name:meta.title}} records={[]} source={{kind:"text",id,revision,passage:projectPassage||parts[0].id}} key={id+":"+revision+":"+projectPassage}/></details>}</>}
     {id&&<button onClick={()=>window.confirm("删除本文、全部版本、分析记录及引用该文本的比较报告？")&&act("删除",async()=>{await request("",{action:"delete",id,revision});setId("");setRevision(0);setBody("");setMeta(blank());setStats(null);setHistory([]);setLiterary(null);setComparison(null);setSourceFocus("");change(false);await refresh();})}>删除文本</button>}</fieldset>
     {id&&revision&&!dirty&&<section><h2>原文与知识关联</h2><a href={graphLink("dh_text",id,String(revision))}>在私人图谱中查看此原文版本</a>
       {sourceFocus&&<div id={"dh-source-"+sourceFocus}><h3>证据定位 · {sourceFocus}</h3><p>{parts.find(p=>p.id===sourceFocus)?.text??"该段落不存在，请核对版本。"}</p></div>}

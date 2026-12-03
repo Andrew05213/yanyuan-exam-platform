@@ -25,3 +25,8 @@ const extraRecords=[{id:'oral1',kind:'oral-attempt',updatedAt:'2026-11-01',paylo
 const perf=buildLearningReport(extraRecords).performance;
 assert.equal(perf.oralRecords,2);assert.equal(perf.oralRated,1);assert.equal(perf.oralAIRated,1);assert.equal(perf.oral[0].score,73);assert.equal(perf.oralAI[1].score,null);assert.equal(perf.essayRecords,2);assert.equal(perf.essayRated,1);assert.equal(perf.essay[0].score,75);assert.equal(perf.essay[0].latest,75);assert.equal(perf.essay[1].score,null);assert.equal(buildLearningReport([...extraRecords,...extraRecords]).performance.essayRecords,2);
 assert.ok(!JSON.stringify(perf).includes('"answer"'));console.log('PASS: distinct oral rubric and transcript AI, locked essay first and latest review, missing grades and metadata-only report.');
+
+const {studyReferences}=await import("../lib/study-references.ts");
+const tagged={tag:"物哀",subject:"文学口试",uniqueWrong:2,sources:[{id:"paper1",kind:"written-attempt"}]};
+assert.equal(studyReferences([tagged])[0].materials[0].id,"genji");
+assert.equal(studyReferences([{...tagged,uniqueWrong:1},{...tagged,tag:"相似主题"}]).length,0);

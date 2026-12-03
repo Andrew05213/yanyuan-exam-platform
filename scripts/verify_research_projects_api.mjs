@@ -101,6 +101,10 @@ try{
   assert.equal((await work('A',8,'bench-archive')).status,200);
   const rid=(await call('A',query)).data.workbench.bench.reports[0].id;
   const reportQuery=query+'&mode=bench-report&report='+rid;
+  const archivedSource=async actor=>mf.dispatchFetch('https://study.test/api/humanities?'+new URLSearchParams({trainKind:'report',trainId:rid,trainVersion:(await call('A',query)).data.workbench.bench.reports[0].at}),{headers:{'oai-authenticated-user-id':actor}});
+  const reportSource=await archivedSource('A');assert.equal(reportSource.status,200);assert.match(JSON.stringify(await reportSource.json()),/仅适用|所选段落/);
+  assert.equal((await archivedSource('B')).status,404);
+
   const report=(await call('A',reportQuery)).data;
   assert.match(JSON.stringify(report.report),/反面.*PRIVATE_BODY_A/);
   assert.match(report.links[0].href,/reading-notes#note\/note_A/);
@@ -127,7 +131,17 @@ try{
   assert.equal((await bookLink('A',1,'bench-attach-entity','work:genji')).status,200);
   const bookView=await call('A','?id='+bookProject);
   assert.deepEqual(bookView.data.workbench.entities,[{id:'work:genji',title:'源氏物语'}]);
-  assert.equal((await bookLink('A',2,'bench-detach-entity','work:genji')).status,200);
+  assert.equal((await call('A','',{action:'bench-attach-source',id:bookProject,revision:2,source:{kind:'note',id:'note_A'}})).status,200);
+  assert.equal((await call('A','?id='+bookProject)).data.workbench.bench.materials[0].id,'note_A');
+  assert.equal((await bookLink('A',3,'bench-detach-entity','work:genji')).status,200);
   assert.deepEqual((await call('A','?id='+bookProject)).data.workbench.entities,[]);
+  const createFromSource={action:'create',title:'从原文发起研究',question:'季节描写如何变化？',source:{kind:'note',id:'note_A'}};
+  assert.equal((await call('B','',createFromSource)).status,404);
+  assert.equal((await call('A','',{...createFromSource,question:''})).status,400);
+  const linkedProject=await call('A','',createFromSource);
+  assert.equal(linkedProject.status,201);
+  const linkedDetail=(await call('A','?id='+linkedProject.data.id)).data;
+  assert.equal(linkedDetail.question,createFromSource.question);
+  assert.deepEqual(linkedDetail.workbench.bench.materials,[createFromSource.source]);
   console.log('PASS: private project access, consent, community suspension, owner-only controls, note isolation, revocation, concurrency, archive and deletion.');
 }finally{await mf.dispose();}

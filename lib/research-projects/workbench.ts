@@ -17,7 +17,7 @@ type Review={source:Pointer;version:string;view:string;locator:string;relevance:
 type Evidence={id:string;source:Pointer;version:string;side:"support"|"counter";quote:string;locator:string;reason:string};
 type Hypothesis={id:string;claim:string;revision:string;confirmed:boolean;evidence:Evidence[]};
 type Archived={id:string;at:string;report:Report;links:{title:string;href:string}[]};
-type Bench={entities?:string[];theme:string;purpose:string;plan:string;progress:string;review:Review[];hypotheses:Hypothesis[];draft:{background:string;method:string;limitations:string;conclusion:string};reports:Archived[]};
+type Bench={materials?:Pointer[];entities?:string[];theme:string;purpose:string;plan:string;progress:string;review:Review[];hypotheses:Hypothesis[];draft:{background:string;method:string;limitations:string;conclusion:string};reports:Archived[]};
 type Project={id:string;ownerId:string;status:string;revision:number;title:string;question:string;description:string;workbench?:Bench};
 
 export const blank=():Bench=>({theme:"",purpose:"",plan:"",progress:"",review:[],hypotheses:[],draft:{background:"",method:"",limitations:"",conclusion:""},reports:[]});
@@ -114,6 +114,7 @@ export async function options(db:Db,owner:string,kind:Kind,query:string,projectI
 }
 export async function benchView(db:Db,p:Project,owner:string){
  const bench=p.workbench??blank(),pointers=new Map<string,Pointer>();
+ for(const pointer of bench.materials??[])pointers.set(JSON.stringify(pointer),pointer);
  for(const item of [...bench.review,...bench.hypotheses.flatMap(h=>h.evidence)])pointers.set(JSON.stringify(item.source),item.source);
  const lookup=sourceResolver(db,owner);
  const audited=await Promise.all(Array.from(pointers,async ([key,ptr])=>{
@@ -128,6 +129,14 @@ export async function benchChange(db:Db,p:Project,b:Record<string,unknown>,origi
  const owner=p.ownerId,lookup=sourceResolver(db,owner);
  const hypothesis=()=>{const h=state.hypotheses.find(h=>h.id===b.hypothesis);if(!h)throw invalid("初步判断不存在。");return h;};
  switch(b.action){
+  case "bench-attach-source":{
+    const ptr=ref(b.source),current=state.materials??[];
+    await lookup(ptr);
+    if(current.some(item=>JSON.stringify(item)===JSON.stringify(ptr)))return state;
+    if(current.length>=20)throw invalid("每个项目最多直接关联 20 份资料。");
+    return {...state,materials:[...current,ptr]};
+  }
+  case "bench-detach-source":return {...state,materials:(state.materials??[]).filter(item=>JSON.stringify(item)!==JSON.stringify(ref(b.source)))};
   case "bench-attach-entity":{
     const entity=str(b.entity,200,true);
     if(!domainEntity(entity))throw missing();
@@ -210,6 +219,10 @@ async function createReport(db:Db,p:Project,owner:string,origin:string){
  }
  add("不足与局限",state.draft.limitations||"尚未填写。");
  add("结论",state.draft.conclusion);
+ for(const pointer of state.materials??[]){
+   const info=await lookup(pointer).catch(e=>{if(e instanceof AccessError&&e.status===404)return null;throw e;});
+   if(info)add("项目关联资料",info.title+" "+cite(pointer,info));
+ }
  add("参考资料",...links.map((link,i)=>"["+(i+1)+"] "+link.title+"\n"+link.href));
  const report={title:p.title,subtitle:"私人研究报告",metadata:["项目修订 "+p.revision],sections};
  return {report,links};

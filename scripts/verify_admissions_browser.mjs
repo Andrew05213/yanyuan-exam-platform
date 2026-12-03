@@ -666,6 +666,16 @@ try{
   await js("(()=>{const confirm=window.confirm;try{window.confirm=()=>true;"+readerButton('重新读取云端')+";}finally{window.confirm=confirm;}})()");
   await until("document.querySelector('.reader-pagination span')?.textContent.includes('1 / 1')");
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+  await js(readerButton('将已保存原文选段记为笔记'));
+  await until("Array.from(document.querySelectorAll('.reader-work a')).some(a=>a.textContent==='分析选段')");
+  await js("Array.from(document.querySelectorAll('.reader-work a')).find(a=>a.textContent==='分析选段').click()");
+  await until("document.querySelector('.dh-work textarea')?.value==='Synthetic original'");
+  await js("Array.from(document.querySelectorAll('.dh-work button')).find(b=>b.textContent==='保存到我的阅读资料').click()");
+  await until("Array.from(document.querySelectorAll('.dh-work a')).some(a=>a.textContent==='将此原文版本用于训练')");
+  await js("Array.from(document.querySelectorAll('.dh-work a')).find(a=>a.textContent==='将此原文版本用于训练').click()");
+  await until("document.querySelector('[aria-label=资料驱动出题]')?.textContent.includes('已选用明确版本')");
+  assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+  console.log('PASS: reading excerpt to private note, versioned analysis and explicit training handoff at width '+width);
   console.log('PASS: real literature SPA aligned reading, cloud position, stale annotation and no-charge AI preview at width '+width);
   await send('Page.navigate',{url:base+'/literature#relations'});
   await until("document.querySelector('[data-domain] details a')?.href.includes('Gitanjali')");
