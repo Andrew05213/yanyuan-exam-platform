@@ -715,6 +715,15 @@ try{
   await until("document.querySelector('.atlas-timeline')?.innerText.includes('夏目漱石')");
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
   console.log('PASS stage 4.1 literary map, source-backed place details, language/year filters and timeline at width '+width);
+  // Stage 6: unified personal archive and private-source handoff to training.
+  await send('Page.navigate',{url:base+'/literature#integration'});
+  await until("document.querySelector('.cross-track-integration h2')?.textContent.includes('两条主线联动')");
+  await until("document.querySelector('.cti-source[data-kind=private] .cti-source-action')!==null");
+  assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+  await js("document.querySelector('.cti-source[data-kind=private] .cti-source-action').click()");
+  await until("document.querySelector('[aria-label=资料驱动出题]')?.textContent.includes('已选用明确版本')");
+  assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+  console.log('PASS stage 6 cross-track hub, private note handoff and mobile/desktop layout at width '+width);
   await until("window.__hezhiSearchReady===true");
   await js("document.querySelector('[data-global-search-open]').click()");
   await until("document.querySelector('#global-search-dialog')?.open===true");

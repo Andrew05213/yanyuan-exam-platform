@@ -8,6 +8,7 @@ import {works} from "../../literature/data";
 import {mergeMaterials,type MaterialRow} from "../../literature/materials";
 import {readLibrary} from "../../../lib/references/store";
 import {buildLearningReport} from "../../../lib/learning-report";
+import {studyReferences} from "../../../lib/study-references";
 import {blank,graph,pageGraph,mutate,type Input,type State} from "../../../lib/knowledge-graph/core.mjs";
 export const dynamic="force-dynamic";
 type Db=ReturnType<typeof storage>;
@@ -85,7 +86,7 @@ async function sources(db:Db,uid:string){
  });
  const dh=await humanitiesGraph(db,uid);
  const input:Input={humanities:dh.input,domain:await publicDomainGraph(),
-  resources,notes:safeNotes,projects:inputProjects,projectReports:projectReports.slice(0,200),weaknesses:report.tags,
+  resources,notes:safeNotes,projects:inputProjects,projectReports:projectReports.slice(0,200),weaknesses:report.tags,studyReferences:studyReferences(report.tags),
   references:library.state.items.map(r=>({id:r.id,title:r.title,revision:r.revision,authors:r.authors,year:r.year,tags:r.tags,noteIds:r.noteIds,projectIds:r.projectIds})),
   records:graphRecords,studyTasks,examSources,questionSets:questionGroups,researchRuns:research,importLinks,
  };
