@@ -78,7 +78,7 @@
    const signed=await identity();
    if(sequenceAtStart!==sequence)return;
    if(view==='account'){
-    loading.replaceWith(...(signed?.authenticated?[make('p','已登录学习账号'),link('我的学习档案','/#saved'),link('我的研究项目','/#projects'),...(signed.authMode==='lan'?[link('管理账号','/auth/account')]:[]),...(signed.admin?[link('管理后台','/admin')]:[])]:[link('登录学习账号','/#today')]));
+    loading.replaceWith(...(signed?.authenticated?[make('p','已登录学习账号'),link('我的学习档案','/#saved'),link('我的研究项目','/#projects'),...(signed.authMode==='lan'?[link('管理账号','/auth/account')]:[]),...(signed.admin?[link('管理后台','/admin')]:[]),link('退出登录','/signout-with-chatgpt?return_to=%2F')]:[link('登录学习账号','/signin-with-chatgpt?'+new URLSearchParams({return_to:location.pathname+location.search+location.hash}))]));
     return;
    }
    if(view==='notifications'){
