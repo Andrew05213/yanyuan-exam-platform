@@ -39,7 +39,13 @@ try{
  await db.prepare("INSERT INTO question_bank(id,owner_id,subject,section,difficulty,source,review_status,payload,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)").bind('ai-graph-fixture','A','英语','reading','进阶','ai','approved',JSON.stringify({title:'Private reading question set',questions:[{},{}]}),1,stamp,stamp).run();
  const researchRun={title:'Private deep research task',question:'PRIVATE RESEARCH QUESTION',projectId:'own-project',selection:[{kind:'private',id:'same',version:'a'.repeat(64)}],analysis:null};
  await db.prepare("INSERT INTO private_research_runs(user_id,id,version,payload,updated_at) VALUES(?,?,?,?,?)").bind('A','research-graph-fixture','run-v1',JSON.stringify(researchRun),stamp).run();
+ const literaturePacket={subject:'文学口试',blocks:[{text:'',questions:[{id:'lit-q1',sourceId:'lit-q1',stem:'文学问题一',answer:'A',tag:'物哀',kind:'mc'},{id:'lit-q2',sourceId:'lit-q2',stem:'文学问题二',answer:'C',tag:'物哀',kind:'mc'}]}]};
+ await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at,revision) VALUES(?,?,?,?,?,?,?,?,?)").bind('graph-literature-attempt','A','written-attempt','pku','Literature weakness fixture',JSON.stringify({packet:literaturePacket,answers:{'lit-q1':'B','lit-q2':'B'}}),stamp,stamp,1).run();
  const unified=await call('A');assert.equal(unified.status,200,JSON.stringify(unified.body));
+ const weaknesses=await call('A',{kind:'weakness'}),literatureWeakness=weaknesses.body.nodes.find(n=>n.title==='文学口试 · 物哀');
+ assert.ok(literatureWeakness,'missing evidence-qualified literature weakness');
+ const literatureFocus=await call('A',{focus:literatureWeakness.id});
+ assert.ok(literatureFocus.body.focus.edges.some(e=>e.relation==='training_research_recommendation'&&e.to==='resource:'+JSON.stringify(['genji'])),'missing explicit training-to-literature graph edge');
  const [tasks,training,imports,questionSets,research]=await Promise.all([
   call('A',{kind:'study_task'}),call('A',{kind:'training'}),call('A',{kind:'exam_source'}),
   call('A',{kind:'question_set'}),call('A',{kind:'research_run'})
@@ -69,7 +75,7 @@ try{
 
  const projects=await call('A',{kind:'project'});assert.equal(projects.body.total,1);assert.equal((await call('B',{kind:'project'})).body.total,0);const pf=(await call('A',{focus:projects.body.nodes[0].id})).body.focus;assert.equal(pf.edges.filter(e=>e.relation==='project_note').length,1);
 
- const wrong=await call('A',{kind:'weakness'});assert.equal(wrong.body.total,1);assert.match(wrong.body.nodes[0].title,/actual-error-fixture/);assert.equal((await call('B',{kind:'weakness'})).body.total,0);
+ const wrong=await call('A',{kind:'weakness'});assert.equal(wrong.body.total,2);assert.ok(wrong.body.nodes.some(n=>/actual-error-fixture/.test(n.title)));assert.ok(wrong.body.nodes.some(n=>n.title==='文学口试 · 物哀'));assert.equal((await call('B',{kind:'weakness'})).body.total,0);
  const s=a.body.suggestions.find(x=>x.reason.includes('fixture_unique_tag'));assert.ok(s);const v=a.body.version;
  assert.equal((await call('A',{}, {version:v,action:'concept-create',title:'x'},{Origin:'https://other.invalid'})).status,403);
  const cr=await call('A',{}, {version:v,action:'concept-create',title:'<script>Concept</script>',description:'fixture'});assert.equal(cr.status,200,JSON.stringify(cr.body));let version=cr.body.version;
