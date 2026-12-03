@@ -25,7 +25,7 @@ function setup(){
  Object.assign(ctx,{HubEngine:ctx.window.HubEngine,WorkflowEngine:ctx.window.WorkflowEngine,DifficultyEngine:ctx.window.DifficultyEngine});
  const api=vm.runInContext('({Hub,AIGrading,StudyFlow,TierStudio,MistakeUI,WritingUI,PublicApp,DifficultyEngine,WorkflowEngine})',ctx);
  const {Hub,StudyFlow,TierStudio}=api;Hub.data=schools;StudyFlow.data=workflows;TierStudio.data=difficulty;
- Hub.pauseTimer=()=>{};Hub.renderPacket=()=>{};StudyFlow.renderMixed=()=>{api.renders=(api.renders||0)+1;};
+ Hub.attemptContext=()=>{};Hub.pauseTimer=()=>{};Hub.renderPacket=()=>{};StudyFlow.renderMixed=()=>{api.renders=(api.renders||0)+1;};
  Hub.packet={id:'test',schema:2,kind:'written',schoolId:'pku',title:'Test',minutes:30,count:2,totalPoints:100,createdAt:new Date().toISOString(),blocks:[{questions:[{id:1,kind:'mc',points:50,answer:'A',options:['a','b','c','d']},{id:2,kind:'writing',points:50}]}]};
  Hub.answers={1:'A'};Hub.packetMeta={revision:1};Hub.routeToken=1;StudyFlow.renderedPacketId='test';
  return {...api,nodes,screen,ctx,api};

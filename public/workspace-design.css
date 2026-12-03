@@ -1,0 +1,78 @@
+/* Shared tokens and controls for the learning shell and the reading, analysis and research pages. */
+:root {
+ --wachi-navy: #17293d;
+ --wachi-ivory: #f8f6f1;
+ --wachi-surface: #fffefa;
+ --wachi-line: #e0d8c9;
+ --wachi-muted: #536170;
+ --wachi-ochre: #775827;
+ --wachi-selected: #efe5d3;
+ --wachi-radius: 8px;
+ --wachi-serif: "Songti SC", "Noto Serif CJK SC", Georgia, "SimSun", serif;
+}
+.wachi-section {min-height:100vh;background:var(--wachi-ivory);color:var(--wachi-navy)}
+.wachi-header {display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px clamp(14px,4vw,36px);background:var(--wachi-surface);border-bottom:1px solid var(--wachi-line)}
+.wachi-brand {display:inline-flex;align-items:center;gap:9px;color:var(--wachi-navy);text-decoration:none;font:700 22px/1.2 var(--wachi-serif)}
+.wachi-brand img {flex:none}
+.wachi-header-actions,.wachi-activity-tabs {display:flex;gap:6px;flex-wrap:wrap}
+.wachi-header-actions button,.wachi-workspace-dialog button,.wachi-context button,.topbar .wachi-utility button {
+ color:var(--wachi-navy);background:var(--wachi-surface);border:1px solid var(--wachi-line);border-radius:var(--wachi-radius);padding:6px 10px;min-height:40px;font:inherit;font-size:13px;cursor:pointer;
+}
+.wachi-header-actions button:hover,.wachi-workspace-dialog button:hover,.wachi-context button:hover {background:var(--wachi-selected)}
+.wachi-section :where(a,button,summary):focus-visible,.wachi-workspace-dialog :where(a,button):focus-visible,.wachi-context :where(a,button,summary):focus-visible {outline:2px solid var(--wachi-ochre);outline-offset:2px}
+.wachi-section-layout {display:grid;grid-template-columns:170px minmax(0,1fr);min-height:calc(100vh - 65px)}
+.wachi-section-layout>aside {padding:14px 10px;border-right:1px solid var(--wachi-line);background:var(--wachi-surface)}
+.wachi-module-nav {position:sticky;top:12px;display:grid;gap:3px}
+.wachi-module-nav a,.wachi-mobile-nav a,.wachi-mobile-nav summary {display:flex;align-items:center;min-height:44px;padding:5px 10px;text-decoration:none;color:var(--wachi-navy);border-radius:var(--wachi-radius);font-size:14px}
+.wachi-module-nav a:hover,.wachi-module-nav [aria-current=page],.wachi-mobile-nav [aria-current=page] {background:var(--wachi-selected);font-weight:600}
+.wachi-main {min-width:0}
+.wachi-main :where(.shell,.dh-work) {width:min(100%,1440px);padding-inline:clamp(14px,3vw,30px);margin-inline:auto}
+.wachi-main :where(.intro h1,.notebook-intro h1,.dh-work h1) {font-family:var(--wachi-serif)}
+.wachi-mobile-nav {display:none}
+.wachi-skip {position:fixed;top:6px;left:8px;transform:translateY(-140%);z-index:999;background:var(--wachi-navy);color:white;padding:8px 12px}
+.wachi-skip:focus {transform:none}
+.wachi-context {color:var(--wachi-navy);background:var(--wachi-surface);border:1px solid var(--wachi-line);border-radius:var(--wachi-radius);margin:12px 0;overflow-wrap:anywhere}
+.wachi-context summary {font-weight:600;cursor:pointer;padding:8px 12px;min-height:40px}
+.wachi-context>div {padding:0 12px 12px}
+.wachi-context h3 {font:700 16px/1.45 var(--wachi-serif);margin:12px 0 3px}
+.wachi-context ul,.wachi-workspace-dialog ul {padding-inline-start:20px;list-style:disc;margin:5px 0}
+.wachi-context a,.wachi-workspace-dialog a {color:var(--wachi-navy);text-decoration:underline;text-underline-offset:3px}
+.wachi-context li small,.wachi-activity-list small {display:block;color:var(--wachi-muted);font-size:12px}
+.wachi-context [role=status]:empty {display:none}
+.wachi-workspace-dialog {position:fixed;inset:0;margin:auto;color:var(--wachi-navy);background:var(--wachi-surface);width:min(540px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--wachi-line);border-radius:var(--wachi-radius);padding:14px;overflow-wrap:anywhere;font-size:14px}
+.wachi-workspace-dialog::backdrop {background:#17293d65}
+.wachi-workspace-dialog>header {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.wachi-workspace-dialog h2 {font:700 22px/1.35 var(--wachi-serif);margin:0}
+.wachi-workspace-dialog>div>a {display:block;padding-block:6px}
+.wachi-workspace-dialog .wachi-activity-list {padding:0;list-style:none}
+.wachi-activity-list li {display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--wachi-line);padding:7px 0}
+.wachi-activity-list button {flex:none}
+.wachi-activity-tabs [aria-pressed=true],.wachi-workspace-resume {background:var(--wachi-selected);border-radius:var(--wachi-radius);font-weight:600}
+.wachi-workspace-resume {padding:8px;margin-top:8px}
+.wachi-utility {display:flex;gap:4px;align-items:center}
+@media(max-width:900px){
+ .wachi-header {flex-wrap:wrap;gap:6px}
+ .wachi-header-actions {column-gap:4px}
+ .wachi-section-layout {display:block;padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+ .wachi-section-layout>aside {display:none}
+ .wachi-mobile-nav {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;align-items:center;padding:4px 8px max(4px,env(safe-area-inset-bottom));position:fixed;inset:auto 0 0;z-index:20;background:var(--wachi-surface);border-top:1px solid var(--wachi-line)}
+ .wachi-mobile-nav a,.wachi-mobile-nav summary {justify-content:center;padding-inline:2px;font-size:13px}
+ .wachi-mobile-nav details>div {position:absolute;right:8px;bottom:calc(52px + env(safe-area-inset-bottom));min-width:155px;background:var(--wachi-surface);border:1px solid var(--wachi-line);border-radius:var(--wachi-radius);padding:5px}
+ .wachi-header-actions button,.wachi-context button,.wachi-workspace-dialog button,.wachi-context summary {min-height:44px}
+}
+@media(max-width:570px){
+ .wachi-utility {flex-wrap:wrap}
+ .topbar .wachi-utility button {padding-inline:4px;font-size:12px;min-height:36px}
+}
+@media print {.wachi-header,.wachi-section-layout>aside,.wachi-mobile-nav,.wachi-utility,.wachi-workspace-dialog,.wachi-context{display:none!important}.wachi-section-layout{display:block}}
+.wachi-account {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px 8px;min-width:0}
+@media(max-width:900px){
+ .topbar .wachi-account {grid-area:account}
+ .topbar .wachi-account .account-links {display:none}
+ .topbar .wachi-account .wachi-utility {justify-content:flex-end}
+ .topbar .wachi-utility button {min-height:44px}
+}
+@media(min-width:901px) and (max-width:1100px){.topbar .wachi-account .account-links {display:none}}
+.wachi-error {max-width:580px;margin:8vh auto;padding:24px;color:var(--wachi-navy);background:var(--wachi-surface);border:1px solid var(--wachi-line);border-radius:var(--wachi-radius);font:16px/1.6 system-ui,sans-serif}
+.wachi-error h1 {font-family:var(--wachi-serif)}
+.wachi-error button,.wachi-error a {margin-right:12px}
