@@ -3,7 +3,7 @@
 const ProjectWorkbench={
  mount(root,project,data,graph,refresh){
   const e=value=>escapeHTML(String(value??''));
-  const {bench,sources}=data,active=project.status==='active';
+  const {bench,sources,entities=[]}=data,active=project.status==='active';
   const labels={reference:'学术文献',note:'私人笔记',text:'原文段落',analysis:'数字人文成果',entity:'文学知识实体',ai:'AI 研究任务',report:'既有归档报告'};
   const url=(mode,params={})=>'?'+new URLSearchParams({id:project.id,mode,...params});
   const label=(name,title,value,max,required=false)=>'<label>'+title+'<textarea name="'+name+'" maxlength="'+max+'" rows="2" '+(required?'required':'')+'>'+e(value)+'</textarea></label>';
@@ -35,7 +35,7 @@ const ProjectWorkbench={
      button('删除初步判断','data-drop-hypothesis="'+e(h.id)+'"')+'</form>':'<p>'+e(h.revision)+'</p>')+'</article>').join('');
   root.innerHTML='<section class="hub-panel"><h2>独立研究工作台</h2><p role="status" data-bench-status tabindex="-1"></p><nav class="toolbar" aria-label="研究工作台相关资料">'+
    '<a href="#references">私人文献库</a><a href="/reading-notes">阅读笔记</a><a href="/humanities">数字人文</a><a href="'+e(graph)+'">私人知识图谱</a></nav>'+
-   '<details open><summary>研究问题、计划与进度</summary><p>'+e(project.question||'请在项目信息中填写研究问题。')+'</p>'+plan+'</details>'+
+   '<details open><summary>研究问题、计划与进度</summary><p>'+e(project.question||'请在项目信息中填写研究问题。')+'</p>'+plan+'<ul>'+entities.map(entity=>'<li><a href="/literature?entity='+encodeURIComponent(entity.id)+'#relations">'+e(entity.title)+'</a> '+(active?button('解除关联','data-detach-entity="'+e(entity.id)+'"'):'')+'</li>').join('')+'</ul>'+'</details>'+
    '<details><summary>文献综述（'+bench.review.length+'）</summary>'+review+'</details>'+
    '<details><summary>AI 研究助手</summary><p>用已有材料拆解问题、检索与整理资料、总结文献、比较观点或辅助报告。请求前可核对发送的材料，完成后由你审核。</p>'+
    (active?'<label>AI 任务<select data-ai-mode><option value="questions">拆解问题</option><option value="literature">整理资料</option><option value="summary">总结文献</option><option value="synthesis">比较观点</option><option value="report">辅助撰写报告</option></select></label>'+button('用当前问题创建 AI 任务','data-bench-ai'):'')+'<p><a href="#deep-research">打开已有 AI 研究任务</a></p></details>'+
@@ -101,6 +101,7 @@ const ProjectWorkbench={
       post(form,values);
     }catch(err){status.textContent=err.message;status.focus();}
   });
+  root.querySelectorAll('[data-detach-entity]').forEach(el=>el.onclick=()=>post(el,{action:'bench-detach-entity',entity:el.dataset.detachEntity}));
   root.querySelectorAll('[data-remove-review]').forEach(el=>el.onclick=()=>post(el,{action:'bench-unlink-review',source:bench.review[Number(el.dataset.removeReview)].source}));
   root.querySelectorAll('[data-remove-evidence]').forEach(el=>el.onclick=()=>post(el,{action:'bench-remove-evidence',hypothesis:el.dataset.hypothesis,evidence:el.dataset.removeEvidence}));
   root.querySelectorAll('[data-drop-hypothesis]').forEach(el=>el.onclick=()=>{if(confirm('移除此判断及其研究引用？原始资料会保留。'))post(el,{action:'bench-drop-hypothesis',hypothesis:el.dataset.dropHypothesis});});

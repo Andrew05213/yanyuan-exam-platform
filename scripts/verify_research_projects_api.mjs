@@ -121,5 +121,13 @@ try{
   const graph=await mf.dispatchFetch('https://study.test/api/knowledge-graph?kind=project_report',{headers:{'oai-authenticated-user-id':'A'}});
   assert.equal(graph.status,200);assert.match(await graph.text(),new RegExp(rid));
   console.log('PASS: Phase 5 project, source review, exact citations, counterevidence, immutable report, DOCX, graph, stale source and account isolation.');
+  const bookProject=(await call('A','',{action:'create',title:'对照作品'})).data.id;
+  const bookLink=(actor,revision,action,entity)=>call(actor,'',{id:bookProject,revision,action,entity});
+  assert.equal((await bookLink('B',1,'bench-attach-entity','work:genji')).status,404);
+  assert.equal((await bookLink('A',1,'bench-attach-entity','work:genji')).status,200);
+  const bookView=await call('A','?id='+bookProject);
+  assert.deepEqual(bookView.data.workbench.entities,[{id:'work:genji',title:'源氏物语'}]);
+  assert.equal((await bookLink('A',2,'bench-detach-entity','work:genji')).status,200);
+  assert.deepEqual((await call('A','?id='+bookProject)).data.workbench.entities,[]);
   console.log('PASS: private project access, consent, community suspension, owner-only controls, note isolation, revocation, concurrency, archive and deletion.');
 }finally{await mf.dispose();}

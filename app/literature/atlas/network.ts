@@ -1,13 +1,14 @@
 import {atlasAuthors,atlasPlaces,atlasEvents,atlasSources} from "./data.ts";
 import {transmissionEntities,transmissionRelations,transmissionRoutes,transmissionSources,comparisonNotes} from "./transmission-data.ts";
+import {catalogWorks,authorAliases,identityForMaterial,readerHref} from "./identity.ts";
 export type Kind="作家"|"作品"|"人物"|"地点"|"思想"|"事件"|"流派"|"机构";
-export type Entity={id:string;name:string;kind:Kind;alias:string;country:string;workId?:string};
-export type Source={id:string;title:string;publisher:string;editor:string;year:string;language:string;url:string;locator:string;note:string};
+export type Entity={id:string;name:string;kind:Kind;alias:string;country:string;workId?:string;language?:string};
+export type Source={id:string;title:string;publisher:string;editor:string;year:string;language:string;url:string;locator:string;note:string;origin?:string;version?:string;accessedAt?:string|null};
 export type Relation={from:string;to:string;type:string;source:string;evidence:string;year?:number;status:string};
 export const entities:Entity[]=[];
 export const relations:Relation[]=[];
-export const sources=atlasSources.map(s=>({...s,locator:s.note,language:"见原资料",year:"未载",editor:s.publisher}));
-export const definitions:Record<string,string>={创作:"作者创作作品",翻译:"译者完成指定译本",改编:"以已有作品为基础创作新作",师承:"文献记载的直接教习",交往:"有记录的人际接触",论争:"针对明确议题的公开争论",思想影响:"有传播与接受证据的观念影响",文学影响:"有文献依据的文学接受",引用:"作品明确引用其他作品",参与:"参与事件或运动",发生地:"作品叙事空间",所属作品:"人物出现于作品",思想关联:"有来源的思想解读",经历地点:"作家在当地的经历",作序:"为指定版本撰写序言",出版:"机构出版指定版本",引入:"讲演或作品引述已有文本",回应:"后作明确回应前作",自述亲近:"作者明确表达思想或精神亲近",接受:"可查证的出版、阅读或传播记录",传承:"资料记载的思想或学派传承"};
+export const sources:Source[]=atlasSources.map(s=>({...s,locator:s.note,language:"见原资料",year:"未载",editor:s.publisher}));
+export const definitions:Record<string,string>={创作:"作者创作作品",翻译:"译者完成指定译本",改编:"以已有作品为基础创作新作",师承:"文献记载的直接教习",交往:"有记录的人际接触",论争:"针对明确议题的公开争论",思想影响:"有传播与接受证据的观念影响",文学影响:"有文献依据的文学接受",引用:"作品明确引用其他作品",参与:"参与事件或运动",发生地:"作品叙事空间",所属作品:"人物出现于作品",思想关联:"有来源的思想解读",经历地点:"作家在当地的经历",作序:"为指定版本撰写序言",出版:"机构出版指定版本",引入:"讲演或作品引述已有文本",回应:"后作明确回应前作",自述亲近:"作者明确表达思想或精神亲近",接受:"可查证的出版、阅读或传播记录",传承:"资料记载的思想或学派传承",目录署名:"站内文学目录所登记的署名"};
 function node(id:string,name:string,kind:Kind,alias="",country=""){entities.push({id,name,kind,alias,country});}
 function edge(from:string,to:string,type:string,source:string,evidence:string,year?:number,status="有资料支持，待复核"){relations.push({from,to,type,source,evidence,year,status});}
 for(const p of atlasPlaces)node("place:"+p.id,p.name,"地点",p.localName,p.country);
@@ -32,8 +33,26 @@ entities.push(...transmissionEntities);
 relations.push(...transmissionRelations);
 sources.push(...transmissionSources);
 const byId=new Map(entities.map(n=>[n.id,n]));
+function mergeCatalogEntity(entity:Entity){
+ const known=byId.get(entity.id);
+ if(!known){byId.set(entity.id,entity);entities.push(entity);return;}
+ const aliases=new Set([known.alias,entity.alias,entity.name].filter(name=>name&&name!==known.name));
+ known.alias=Array.from(aliases).join(" · ");
+ known.workId??=entity.workId;
+ known.language??=entity.language;
+}
+for(const {work,id,authorId} of catalogWorks){
+ mergeCatalogEntity({id,name:work.title,alias:work.originalTitle??"",kind:"作品",country:"",workId:work.id,language:work.languageId});
+ if(!authorId)continue;
+ mergeCatalogEntity({id:authorId,name:work.author,alias:[work.originalAuthor,authorAliases[authorId]].filter(Boolean).join(" · "),kind:"作家",country:"",language:work.languageId});
+ if(relations.some(edge=>edge.from===authorId&&edge.to===id&&edge.type==="创作"))continue;
+ const sourceId="catalog:"+work.id;
+ sources.push({id:sourceId,title:work.title+" · 和知 AI 研习资料",publisher:"和知 AI",editor:work.author,year:"未记录",language:work.languageId??"und",url:readerHref(work.id),locator:"条目署名",note:work.sourceName,origin:work.source,version:"catalog:"+work.id,accessedAt:null});
+ edge(authorId,id,"目录署名",sourceId,work.author+" · "+work.title,undefined,"目录元数据，待对照原始出处");
+}
 export const domainEntity=(id:string)=>byId.get(id);
 export function queryNetwork(q:URLSearchParams){
+ if(q.has("work")){const match=identityForMaterial(q.get("work")!);if(!match)throw Error("作品不存在");return {work:byId.get(match.id),author:match.authorId?byId.get(match.authorId):null};}
  if(q.has("transmission"))return queryTransmission(q);
  const lookup=q.get("search");
  if(lookup!==null){const needle=lookup.normalize("NFKC").toLowerCase(),hits=entities.filter(n=>(n.name+" "+n.alias).normalize("NFKC").toLowerCase().includes(needle)&&(!q.get("country")||n.country===q.get("country")));const page=Math.max(0,Number(q.get("page"))||0);return {nodes:hits.slice(page*30,page*30+30),total:hits.length};}
@@ -48,9 +67,9 @@ export function queryNetwork(q:URLSearchParams){
  return {focus:byId.get(start),total:end?path.length:found.length,edges:selected.map(withEvidence)};
 }
 
-const sourcesById=new Map(sources.map(source=>[source.id,source]));
-function withEvidence(relation:Relation){
- return {...relation,left:byId.get(relation.from)!,right:byId.get(relation.to)!,definition:definitions[relation.type],citation:sourcesById.get(relation.source)!};
+export const sourcesById=new Map(sources.map(source=>[source.id,source]));
+export function withEvidence(relation:Relation){
+ return {...relation,left:byId.get(relation.from)!,right:byId.get(relation.to)!,definition:definitions[relation.type],citation:{...sourcesById.get(relation.source)!,version:sourcesById.get(relation.source)?.version??null,accessedAt:sourcesById.get(relation.source)?.accessedAt??null}};
 }
 function queryTransmission(q:URLSearchParams){
  const route=transmissionRoutes.find(r=>r.id===(q.get("transmission")||transmissionRoutes[0].id));

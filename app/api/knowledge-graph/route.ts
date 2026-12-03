@@ -1,3 +1,6 @@
+import {reviewAssociation} from "../../../lib/knowledge-graph/association-review";
+import {publicDomainGraph} from "../../../lib/knowledge-graph/domain";
+import {identityForMaterial} from "../../literature/atlas/identity";
 import {storage} from "../../../db/store";
 import {humanitiesGraph} from "../../../lib/humanities/graph-source";
 import {principal,AccessError,privateHeaders,sameOrigin,readLimitedText,fail} from "../../../lib/user-access";
@@ -19,7 +22,7 @@ async function sources(db:Db,uid:string){
   db.prepare("SELECT id,data,deleted FROM materials WHERE user_id=? AND id IN (SELECT value FROM json_each(?))").bind(uid,JSON.stringify(works.map(w=>w.id))).all<MaterialRow>(),
   db.prepare("SELECT id,data,deleted FROM materials WHERE user_id=? AND deleted=0 AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY id LIMIT 201").bind(uid,JSON.stringify(works.map(w=>w.id))).all<MaterialRow>(),
   db.prepare("SELECT id,title,work_id AS workId,tags,discipline,revision FROM entries WHERE user_id=? AND folder='active' ORDER BY updated_at DESC,id LIMIT 501").bind(uid).all<Input["notes"][number]>(),
-  db.prepare("SELECT id,json_remove(payload,'$.workbench') AS payload,revision FROM research_projects WHERE owner_id=? AND status IN ('active','archived') ORDER BY updated_at DESC,id LIMIT 201").bind(uid).all<{id:string;payload:string;revision:number}>(),
+  db.prepare("SELECT id,json_remove(payload,'$.workbench') AS payload,revision,json_extract(payload,'$.workbench.entities') AS entities FROM research_projects WHERE owner_id=? AND status IN ('active','archived') ORDER BY updated_at DESC,id LIMIT 201").bind(uid).all<{id:string;payload:string;revision:number;entities:string|null}>(),
   db.prepare("SELECT id,length(cast(payload AS blob)) AS size FROM archive_records WHERE owner_id=? AND kind IN ('error-set','written-attempt') ORDER BY updated_at DESC,id LIMIT 2001").bind(uid).all<{id:string;size:number}>(),
   db.prepare("SELECT id,kind,title,school_id AS schoolId,revision,updated_at AS updatedAt,json_extract(payload,'$.literatureWorkId') AS literatureWorkId,json_extract(payload,'$.packetId') AS packetId,json_extract(payload,'$.packet.id') AS nestedPacketId,json_extract(payload,'$.parentId') AS parentId FROM archive_records WHERE owner_id=? AND kind IN ('packet','oral-attempt','written-attempt','review-attempt','essay','error-set') ORDER BY updated_at DESC,id LIMIT 201").bind(uid).all<{id:string;kind:string;title:string;schoolId:string;revision:number;updatedAt:string;literatureWorkId:string|null;packetId:string|null;nestedPacketId:string|null;parentId:string|null}>(),
   db.prepare("SELECT r.id AS recordId,json_extract(q.value,'$.sourceId') AS sourceId FROM archive_records r,json_each(CASE WHEN r.kind='written-attempt' THEN json_extract(r.payload,'$.packet.blocks') ELSE json_extract(r.payload,'$.blocks') END) b,json_each(json_extract(b.value,'$.questions')) q WHERE r.owner_id=? AND r.kind IN ('packet','written-attempt') AND json_extract(q.value,'$.sourceId') LIKE 'private-import:%' ORDER BY r.updated_at DESC,r.id LIMIT 2001").bind(uid).all<{recordId:string;sourceId:string}>(),
@@ -32,12 +35,13 @@ async function sources(db:Db,uid:string){
   readLibrary(db,uid),
  ]);
  const projectReports=(await db.prepare("SELECT p.id AS projectId,json_extract(r.value,'$.id') AS id,json_extract(r.value,'$.at') AS at,json_extract(r.value,'$.report.title') AS title FROM research_projects p,json_each(p.payload,'$.workbench.reports') r WHERE p.owner_id=? AND p.status IN ('active','archived') ORDER BY at DESC,id LIMIT 201").bind(uid).all<{projectId:string;id:string;at:string;title:string}>()).results.filter(r=>safe(r.projectId)&&safe(r.id)&&typeof r.at==="string"&&typeof r.title==="string");
- const resources=await Promise.all(mergeMaterials([...builtins.results,...custom.results.slice(0,200)]).map(async r=>({id:r.id,title:r.title,author:r.author,era:r.era,theme:r.theme,version:await hash(JSON.stringify([r.title,r.author,r.era,r.theme,r.source]))})));
+ const resources=await Promise.all(mergeMaterials([...builtins.results,...custom.results.slice(0,200)]).map(async r=>({id:r.id,title:r.title,author:r.author,era:r.era,theme:r.theme,domainId:identityForMaterial(r.id)?.id,version:await hash(JSON.stringify([r.title,r.author,r.era,r.theme,r.source]))})));
  const safeNotes=notes.results.slice(0,500).filter(n=>safe(n.id));
  const inputProjects:Input["projects"]=[];
  for(const r of projects.results.slice(0,200)){
   const p=JSON.parse(r.payload);if(!safe(r.id)||typeof p.title!=="string")continue;
-  inputProjects.push({id:r.id,title:p.title,revision:r.revision,noteIds:(Array.isArray(p.links)?p.links:[]).filter((l:any)=>l?.ownerId===uid&&safe(l.noteId)).map((l:any)=>l.noteId).slice(0,100)});
+  const linked=r.entities?JSON.parse(r.entities):[];
+  inputProjects.push({id:r.id,title:p.title,revision:r.revision,domainIds:Array.isArray(linked)?linked.filter((id:unknown)=>typeof id==="string").slice(0,30):[],noteIds:(Array.isArray(p.links)?p.links:[]).filter((l:any)=>l?.ownerId===uid&&safe(l.noteId)).map((l:any)=>l.noteId).slice(0,100)});
  }
  let bytes=0;const ids:string[]=[];for(const r of records.results.slice(0,2000)){if(bytes+r.size>8000000)break;ids.push(r.id);bytes+=r.size;}
  const rows:{id:string;kind:string;updatedAt:string;createdAt:string;payload:any}[]=[];
@@ -80,7 +84,7 @@ async function sources(db:Db,uid:string){
   return {id:x.id,title:x.title,version:x.version,updatedAt:x.updatedAt,projectId:safe(x.projectId)?x.projectId:"",analysis:x.analysisType==="object",selection};
  });
  const dh=await humanitiesGraph(db,uid);
- const input:Input={humanities:dh.input,
+ const input:Input={humanities:dh.input,domain:await publicDomainGraph(),
   resources,notes:safeNotes,projects:inputProjects,projectReports:projectReports.slice(0,200),weaknesses:report.tags,
   references:library.state.items.map(r=>({id:r.id,title:r.title,revision:r.revision,authors:r.authors,year:r.year,tags:r.tags,noteIds:r.noteIds,projectIds:r.projectIds})),
   records:graphRecords,studyTasks,examSources,questionSets:questionGroups,researchRuns:research,importLinks,
@@ -112,6 +116,7 @@ export async function GET(request:Request){
 export async function POST(request:Request){
  try{
   const {id}=principal(request);sameOrigin(request);const b=JSON.parse(await readLimitedText(request,24000)),db=storage();
+  if(b?.action==="association-preview"||b?.action==="association-suggest")return reply(await reviewAssociation(principal(request),b));
   if(!b||typeof b!=="object"||(b.version!==null&&(typeof b.version!=="string"||b.version.length>64)))throw new AccessError("缺少有效版本。",400);
   const saved=await row(db,id);if((saved?.version??null)!==b.version)throw new AccessError("图谱已在其他位置修改，请重新加载。",409);
   const state:State=saved?JSON.parse(saved.payload):blank(),source=await sources(db,id);

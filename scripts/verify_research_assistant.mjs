@@ -173,4 +173,17 @@ try{
  stub({items:[{...second,evidence:[{passage:'p2',quote:'虚构结论'}]}]});
  assert.equal((await dh('literaryAI',{...invalidPreview,confirm:true})).status,502);
  console.log('PASS literary provider, two grounded kinds, manual review lineage, rejected invented quotations and provider failure');
+ const graph='/api/knowledge-graph';
+ const selection={left:'work:genji',right:'work:everlasting-sorrow'};
+ const linkPreview=await call(graph,'domain-user',{action:'association-preview',...selection});assert.equal(linkPreview.status,200);
+ const {nonce,fingerprint,input}=linkPreview.data;
+ const params={action:'association-suggest',...selection,nonce,fingerprint,confirm:true};
+ assert.equal((await call(graph,'unrelated-user',params)).status,409);
+ assert.equal((await call(graph,'domain-user',{...params,confirm:false})).status,409);
+ const proposal={findings:[{statement:'可比较叙事安排。',evidence:[{source:'S1',quote:input.material[0].excerpt.slice(0,10)}]}],limitations:['适用材料有限'],questions:['可以对照哪些段落？']};
+ stub(proposal);
+ assert.deepEqual((await call(graph,'domain-user',params)).data.result,proposal);
+ assert.equal((await db.prepare("SELECT version FROM private_knowledge_graphs WHERE user_id='domain-user'").first()),null);
+ assert.equal((await call(graph,'domain-user',params)).status,409);
+ console.log('PASS: AI association preview binds caller and sources, grounded output, no graph mutation, no duplicate request.');
 }finally{await mf.dispose();await mock.close();}

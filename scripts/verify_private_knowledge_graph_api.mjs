@@ -16,8 +16,14 @@ try{
  const catalog=await call('A',{kind:'resource'});assert.ok(catalog.body.nodes.length>0);const resource=catalog.body.nodes[0],rid=JSON.parse(resource.id.slice(resource.id.indexOf(':')+1))[0];
  await db.prepare("INSERT INTO materials(user_id,id,data,deleted,updated_at) VALUES(?,?,?,?,?)").bind('A',rid,'{}',1,stamp).run();
  assert.equal((await call('A',{focus:resource.id})).status,404);assert.equal((await call('B',{focus:resource.id})).status,200);
- const project={id:'own-project',title:'Own project fixture',links:[{ownerId:'A',noteId:'same'},{ownerId:'B',noteId:'same'}]};
+ const project={id:'own-project',title:'Own project fixture',workbench:{entities:['work:genji']},links:[{ownerId:'A',noteId:'same'},{ownerId:'B',noteId:'same'}]};
  await db.prepare("INSERT INTO research_projects(id,owner_id,payload,status,revision,updated_at) VALUES(?,?,?,?,?,?)").bind('own-project','A',JSON.stringify(project),'active',1,stamp).run();
+ const nativeKey='domain_entity:'+JSON.stringify(['work:genji']);
+ const canonical=await call('A',{focus:nativeKey});
+ assert.equal(canonical.status,200,JSON.stringify(canonical.body));
+ assert.ok(canonical.body.focus.edges.some(r=>r.relation==='project_entity'&&r.provenance==='user'));
+ assert.ok(canonical.body.focus.edges.some(r=>r.relation==='domain_relation'&&r.citation.title&&r.citation.locator));
+ assert.ok(!(await call('B',{focus:nativeKey})).body.focus.edges.some(r=>r.relation==='project_entity'));
  const error={packet:{subject:'国别'},entries:[{question:{id:'test-question',stem:'test',answer:'A',tag:'actual-error-fixture'},selected:'B',correct:'A'}]};
  await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind('graph-error','A','error-set','pku','Actual error',JSON.stringify(error),stamp,stamp).run();
   const remainingResource=catalog.body.nodes.find(n=>n.id!==resource.id);assert.ok(remainingResource);const rid2=JSON.parse(remainingResource.id.slice(remainingResource.id.indexOf(':')+1))[0];

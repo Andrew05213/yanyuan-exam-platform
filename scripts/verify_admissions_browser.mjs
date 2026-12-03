@@ -679,6 +679,14 @@ try{
   await js("Array.from(document.querySelectorAll('.domain-transmission ol a')).find(a=>a.textContent==='暧昧的日本与我').click()");
   await until("document.querySelector('[data-domain] h3')?.textContent==='暧昧的日本与我'");
   console.log('PASS sourced literary transmission, comparison and entity navigation at width '+width);
+  await send('Page.navigate',{url:base+'/literature?work=research_12#reader'});
+  await until("document.querySelector('.reader-work a')?.textContent.includes('查看作品')");
+  await js("document.querySelector('.reader-work a').click()");
+  await until("document.querySelector('[data-domain] h3')?.textContent==='我是猫'");
+  await js("Array.from(document.querySelectorAll('[data-domain] a')).find(a=>a.textContent==='在私人图谱中查看和建立关联').click()");
+  await until("Array.from(document.querySelectorAll('.kg-panel h2')).some(x=>x.textContent==='我是猫')");
+  assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+  console.log('PASS shared catalog to relation network and personal graph at width '+width);
   // Stage 4.1: real map markers, language filters, timeline events and evidence links.
   await send('Page.navigate',{url:base+'/literature#atlas'});
   await until("document.querySelector('.literary-atlas h2')?.textContent.includes('文学地图与作家时间轴')");

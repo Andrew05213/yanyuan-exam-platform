@@ -1,3 +1,5 @@
+import {entities} from "../../literature/atlas/network";
+import {entityHref} from "../../literature/atlas/identity";
 import {storage} from "../../../db/store";
 import {principal,AccessError,fail,privateHeaders} from "../../../lib/user-access";
 import {mergeMaterials,type MaterialRow} from "../../literature/materials";
@@ -8,7 +10,7 @@ import difficulty from "../../../public/difficulty.json";
 import schools from "../../../public/schools.json";
 
 export const dynamic="force-dynamic";
-const categories=["questions","bank","literature","notes","mistakes","archives","references","projects","imports"] as const;
+const categories=["questions","bank","literature","literary-entities","notes","mistakes","archives","references","projects","imports"] as const;
 type Category=typeof categories[number];
 type Hit={id:string;title:string;description:string;href:string;action?:string;stems?:string[]};
 type Group={category:Category;items:Hit[];next:number|null};
@@ -29,7 +31,7 @@ export async function GET(request:Request){try{
  const chosen=category==="all"?categories:categories.filter(c=>c===category);
  const groups=await Promise.all(chosen.map(async(c):Promise<Group>=>{
   // Filters apply only where the corresponding metadata exists. Missing metadata never counts as a match.
-  if(subject&&!["questions","bank","mistakes","archives"].includes(c)||language&&!["literature","notes","references"].includes(c)||school&&!["questions","mistakes","archives"].includes(c))return {category:c,items:[],next:null};
+  if(subject&&!["questions","bank","mistakes","archives"].includes(c)||language&&!["literature","literary-entities","notes","references"].includes(c)||school&&!["questions","mistakes","archives"].includes(c))return {category:c,items:[],next:null};
   if(c==="questions"){
    const items=(difficulty.items as Unit[]).filter(u=>(!subject||u.subject===subject)&&(!school||!u.schoolIds||u.schoolIds.includes(school))&&matches(q,u.title,u.subject,u.section,...u.questions.flatMap(x=>[x.stem,x.tag])));
    return page(c,items.map(u=>questionHit(u,false)),offset);
@@ -37,6 +39,9 @@ export async function GET(request:Request){try{
   if(c==="bank"){
    const rows=(await db.prepare("SELECT id,payload,subject,section,difficulty AS description FROM question_bank b WHERE owner_id=? AND (?='' OR subject=?) AND (instr(lower(COALESCE(json_extract(payload,'$.title'),'')),lower(?))>0 OR EXISTS(SELECT 1 FROM json_each(b.payload,'$.questions') j WHERE instr(lower(COALESCE(json_extract(j.value,'$.stem'),'')),lower(?))>0 OR instr(lower(COALESCE(json_extract(j.value,'$.tag'),'')),lower(?))>0)) ORDER BY updated_at DESC,id LIMIT 16 OFFSET ?").bind(user.id,subject,subject,q,q,q,offset).all<{id:string;payload:string;subject:string;section:string;description:string}>()).results;
    return sqlPage(c,rows.map(row=>{const u=JSON.parse(row.payload) as Unit;return questionHit({...u,id:row.id,subject:row.subject,section:row.section,tier:row.description,questions:Array.isArray(u.questions)?u.questions:[]},true);}),offset);
+  }
+  if(c==="literary-entities"){
+   return page(c,entities.filter(e=>(!language||e.language===language)&&matches(q,e.name,e.alias,e.kind,e.country)).map(e=>({id:e.id,title:e.name,description:[e.kind,e.alias].filter(Boolean).join(" · "),href:entityHref(e.id)})),offset);
   }
   if(c==="literature"){
    const rows=await db.prepare("SELECT id,data,deleted FROM materials WHERE user_id=? ORDER BY updated_at,id").bind(user.id).all<MaterialRow>();
