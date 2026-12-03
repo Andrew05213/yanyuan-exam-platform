@@ -705,12 +705,12 @@ try{
   await until("document.querySelector('[data-remove-evidence]')!==null");
   await fill('[data-bench=bench-update-hypothesis] [name=judgment]','判断仅适用于此选段。');
   await js("document.querySelector('[data-bench=bench-update-hypothesis] [name=confirmed]').click();document.querySelector('[data-bench=bench-update-hypothesis]').requestSubmit()");
-  await until("document.querySelector('[data-bench-update-hypothesis] [name=confirmed]')?.defaultChecked");
+  await until("document.querySelector('[data-project-workbench]')?.textContent.includes('本人已确认')");
   await js("Array.from(document.querySelectorAll('[data-project-workbench] summary')).find(x=>x.textContent.startsWith('研究报告与归档')).click()");
   await fill('[data-bench=bench-draft] [name=method]','回到原文定位。');
   await fill('[data-bench=bench-draft] [name=conclusion]','结论限于保留的文字证据。');
   await js("document.querySelector('[data-bench=bench-draft]').requestSubmit()");
-  await until("document.querySelector('[data-bench=bench-draft] [name=conclusion]')?.defaultValue==='结论限于保留的文字证据。'");
+  await until("document.querySelector('[data-bench-status]')?.textContent==='已保存。' && document.querySelector('[data-bench=bench-draft] [name=conclusion]')?.value==='结论限于保留的文字证据。'");
   await js("document.querySelector('[data-archive]').click()");
   await until("!!document.querySelector('[data-report]')");
   await js("document.querySelector('[data-report]').click()");
@@ -840,7 +840,7 @@ try{
 
 
  }
- mock.assertNoPendingInterceptors();assert.equal(researchCalls,6);
+ mock.assertNoPendingInterceptors();assert.equal(researchCalls,10);
  console.log('PASS: Chromium deep research preview, mock analysis, citation, review, expansion and reload.');
  console.log('PASS: Chromium desktop/mobile private report preview, DOCX bytes, real print-to-PDF and return navigation.');
  console.log('PASS: Chromium desktop/mobile exam text upload, parse, provenance, reviewed catalog, reload and deletion.');

@@ -54,7 +54,7 @@ jobs:
         env:
           CHROME_BIN: google-chrome
         shell: bash
-        run: node scripts/verify_admissions_browser.mjs | tee chromium-acceptance.log
+        run: node scripts/verify_admissions_browser.mjs 2>&1 | tee chromium-acceptance.log
       - name: Preserve Chromium acceptance results
         if: always()
         uses: actions/upload-artifact@v4
