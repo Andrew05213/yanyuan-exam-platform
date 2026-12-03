@@ -1,8 +1,8 @@
 'use strict';
 const KnowledgeGraph={
  serial:0,controller:null,root:null,data:null,busy:false,query:null,zoom:1,
- kinds:{resource:'资料',author:'署名',era:'时代',topic:'主题标签',note:'笔记',project:'研究项目',weakness:'历史错题知识点',concept:'自定义概念',reference:'学术文献',study_task:'每日学习任务',training:'训练与学习档案',exam_source:'原始试卷',question_set:'个人题库',research_run:'深度研究任务',dh_text:'数字人文文本',dh_analysis:'数字人文成果',dh_finding:'已确认意象与主题',dh_mapping:'人工词语对应'},
- relations:{related_to:'相关',supports:'支持',contrasts:'对照或反驳',cites:'引用',defines:'定义',authored_by:'署名',classified_in:'时代分类',has_theme:'资料主题',note_on:'笔记对应资料',tagged_with:'笔记标签',project_note:'项目关联笔记',observed_wrong_tag:'实际错题标签',reference_note:'文献关联笔记',reference_project:'文献关联项目',task_source:'任务来源',task_evidence:'完成凭据',training_resource:'训练关联作品',training_packet:'关联训练卷',review_parent:'复习对应错题',research_project:'研究项目',research_note:'研究笔记',research_reference:'研究文献',training_import:'原始试卷来源',dh_translated_by:'译者署名',dh_source:'分析来源',dh_confirmed:'个人确认解读',dh_correspondence:'人工词语对应',dh_finding_label:'个人解读标签'},
+ kinds:{project_report:'归档研究报告',resource:'资料',author:'署名',era:'时代',topic:'主题标签',note:'笔记',project:'研究项目',weakness:'历史错题知识点',concept:'自定义概念',reference:'学术文献',study_task:'每日学习任务',training:'训练与学习档案',exam_source:'原始试卷',question_set:'个人题库',research_run:'深度研究任务',dh_text:'数字人文文本',dh_analysis:'数字人文成果',dh_finding:'已确认意象与主题',dh_mapping:'人工词语对应'},
+ relations:{project_archived_report:'项目归档报告',related_to:'相关',supports:'支持',contrasts:'对照或反驳',cites:'引用',defines:'定义',authored_by:'署名',classified_in:'时代分类',has_theme:'资料主题',note_on:'笔记对应资料',tagged_with:'笔记标签',project_note:'项目关联笔记',observed_wrong_tag:'实际错题标签',reference_note:'文献关联笔记',reference_project:'文献关联项目',task_source:'任务来源',task_evidence:'完成凭据',training_resource:'训练关联作品',training_packet:'关联训练卷',review_parent:'复习对应错题',research_project:'研究项目',research_note:'研究笔记',research_reference:'研究文献',training_import:'原始试卷来源',dh_translated_by:'译者署名',dh_source:'分析来源',dh_confirmed:'个人确认解读',dh_correspondence:'人工词语对应',dh_finding_label:'个人解读标签'},
  manual:['related_to','supports','contrasts','cites','defines'],
  colors:{resource:'#426D9B',author:'#8769A7',era:'#8A7650',topic:'#B28C45',note:'#42957E',project:'#B76C4F',weakness:'#6D8197',concept:'#244A75',reference:'#8B6742',study_task:'#4C8A91',training:'#B56B54',exam_source:'#7D718F',question_set:'#9B8152',research_run:'#557B9D',dh_text:'#426D9B',dh_analysis:'#42957E',dh_finding:'#B28C45',dh_mapping:'#8769A7'},
  e(v){return escapeHTML(String(v??''));},
@@ -39,6 +39,7 @@ const KnowledgeGraph={
   root.querySelectorAll('[data-kg-node]').forEach(b=>{b.onclick=()=>this.load({focus:b.dataset.kgNode,edgeOffset:0,relation:''});});
  },
  href(n){
+  if(/^\/\?openProject=[A-Za-z0-9_-]{1,100}&openReport=[A-Za-z0-9_-]{1,100}#projects$/.test(n.href))return n.href;
   if(/^\/humanities\?(?:id=[A-Za-z0-9_-]{1,100}&revision=[1-9]\d*(?:&passage=p[1-9]\d*)?|run=[A-Za-z0-9_-]{1,100})$/.test(n.href))return n.href;
   return /^(\/literature|\/reading-notes#note\/[A-Za-z0-9_-]+|#projects|#mistakes|#references|#today|#exam-imports|#studio|#deep-research|\/?\?open(?:Import|Research)=[A-Za-z0-9_-]{1,100}#(?:exam-imports|deep-research)|#(?:packet|attempt|essay|mistake)\/[A-Za-z0-9_-]{1,100})$/.test(n.href)?n.href:'';
  },

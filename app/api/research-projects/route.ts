@@ -1,3 +1,5 @@
+import {benchChange,benchView,options,sourceResolver,ref,kinds,projectGraph,type Kind} from '../../../lib/research-projects/workbench';
+import {docx,markdown,printHtml} from '../../../lib/research-results/core.mjs';
 import {storage} from '../../../db/store';
 import {AccessError,fail,principal,privateHeaders,readLimitedText,sameOrigin} from '../../../lib/user-access';
 import {noteId} from '../../literature/notes';
@@ -15,7 +17,7 @@ const bad=()=>new AccessError('请检查项目字段。',400);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Member={userId:string;state:string;key:string};
 type Project={id:string;ownerId:string;title:string;question:string;description:string;status:string;revision:number;
-  members:Member[];milestones:{id:string;title:string;done:boolean}[];links:{ownerId:string;noteId:string}[]};
+  workbench?:Awaited<ReturnType<typeof benchChange>>;members:Member[];milestones:{id:string;title:string;done:boolean}[];links:{ownerId:string;noteId:string}[]};
 type Row={payload:string;updatedAt:string};
 type Note={id:string;title:string};
 type LinkedNote=Note&{folder:string};
@@ -81,16 +83,40 @@ export async function GET(request:Request){
     const requested=params.get('id');
     if(requested){
       const {project,updatedAt}=await loadProject(db,actor,safeId(requested));
+      const mode=params.get('mode');
+      if(mode){
+        if(project.ownerId!==actor)throw missing();
+        if(mode==='bench-search'){
+          const kind=params.get('kind') as Kind;
+          if(!kinds.includes(kind))throw bad();
+          return json({items:await options(db,actor,kind,params.get('q')??'',project.id)});
+        }
+        if(mode==='bench-source'){
+          let pointer;try{pointer=ref(JSON.parse(params.get('source')??''));}catch{throw bad();}
+          const found=await sourceResolver(db,actor)(pointer);
+          return json({...found,text:found.text.slice(0,2400)});
+        }
+        if(mode==='bench-report'){
+          const archived=project.workbench?.reports.find(r=>r.id===params.get('report'));
+          if(!archived)throw missing();
+          const format=params.get('format');
+          if(format==='docx')return new Response(docx(archived.report).buffer as ArrayBuffer,{headers:{...privateHeaders,'Content-Type':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','Content-Disposition':'attachment; filename="wachi-research.docx"'}});
+          if(format==='markdown')return new Response(markdown(archived.report),{headers:{...privateHeaders,'Content-Type':'text/markdown; charset=utf-8','Content-Disposition':'attachment; filename="wachi-research.md"'}});
+          if(format==='print')return new Response(printHtml(archived.report),{headers:{...privateHeaders,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"}});
+          return json(archived);
+        }
+        throw bad();
+      }
       if(!role(project,actor))return json({project:summary(project,actor,updatedAt),notes:[]});
       const offset=Number(params.get('noteOffset')??0),search=params.get('noteQuery')?.trim()??'';
       if(!Number.isSafeInteger(offset)||offset<0||offset>100000||search.length>120)throw bad();
       const [projectDetail,picker]=await Promise.all([detail(project,actor,db),notes(db,actor,offset,search)]);
-      return json({project:projectDetail,...picker});
+      return json({project:projectDetail,...picker,...(project.ownerId===actor?{workbench:await benchView(db,project,actor),projectGraph:projectGraph(project.id)}:{})});
     }
     const offset=Number(params.get('offset')??0);
     const search=params.get('q')?.trim()??'';
     if(!Number.isSafeInteger(offset)||offset<0||offset>10000||search.length>120)throw bad();
-    const rows=(await db.prepare("SELECT p.payload,p.updated_at AS updatedAt FROM research_projects p WHERE ("+membershipScope+
+    const rows=(await db.prepare("SELECT json_remove(p.payload,'$.workbench') AS payload,p.updated_at AS updatedAt FROM research_projects p WHERE ("+membershipScope+
       ") AND (?='' OR instr(lower(json_extract(p.payload,'$.title')),lower(?))>0)"+
       " ORDER BY p.updated_at DESC,p.id LIMIT 51 OFFSET ?").bind(...scopeArgs(actor),search,search,offset).all<Row>()).results;
     const member=await db.prepare("SELECT id FROM research_memberships WHERE user_id=? AND state='active' AND role IN ('member','moderator')").bind(actor).first<{id:string}>();
@@ -162,7 +188,15 @@ export async function POST(request:Request){
       }
       case 'unlink':
         next=unlinkPrivateNote(p,actor,expected,body.noteId);break;
-      default:throw bad();
+      default:
+        if(typeof body.action!=='string'||!body.action.startsWith('bench-'))throw bad();
+        if(!isOwner)throw missing();
+        const workbench=await benchChange(db,p,body,new URL(request.url).origin);
+        next={...p,workbench,revision:p.revision+1};
+        const sourceCount=new Set([...workbench.review,...workbench.hypotheses.flatMap(h=>h.evidence)].map(r=>JSON.stringify(r.source))).size;
+        if(sourceCount>30)throw new AccessError('每个项目最多可核对 30 份不同来源。',409);
+        if(new TextEncoder().encode(JSON.stringify(next)).length>850000)throw new AccessError('项目容量已满。',409);
+        break;
     }
     const result=await db.prepare('UPDATE research_projects AS p SET payload=?,status=?,revision=?,updated_at=? WHERE p.id=? AND p.revision=? AND ('+membershipScope+')')
       .bind(JSON.stringify(next),next.status,next.revision,now,id,expected,...scopeArgs(actor)).run();
