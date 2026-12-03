@@ -44,5 +44,5 @@ try{
  await post('A','references',{version:null,action:'create',kind:'article',title:'ReferenceFixture',authors:['Author'],year:'2024',venue:'Journal',status:'reading',tags:['topic'],noteIds:[],projectIds:[]});
  const ownRef=(await data('A',{q:'ReferenceFixture',category:'references'})).groups[0].items;assert.equal(ownRef.length,1);assert.ok(ownRef[0].href.includes('openReference='));
  assert.equal((await data('B',{q:'ReferenceFixture',category:'references'})).groups[0].items.length,0);
- const all=await data('A',{q:'SearchFixture'});assert.equal(all.groups.length,9);console.log('PASS: global search authentication, literal keyword, pagination, private note and question isolation, trash exclusion, metadata filters and no answer exposure.');
+ const all=await data('A',{q:'SearchFixture'});assert.equal(all.groups.length,10);const entity=(await data("A",{q:"Natsume Sōseki",category:"literary-entities"})).groups[0].items;assert.ok(entity.some(r=>r.id==="author:soseki"));console.log('PASS: global search authentication, literal keyword, pagination, private note and question isolation, trash exclusion, metadata filters and no answer exposure.');
 }finally{await mf.dispose();}

@@ -35,3 +35,11 @@ pair.set("compare","work:kawabata-lecture");
 pair.append("compare","work:song-offerings");
 assert.equal(queryNetwork(pair).documentedLinks.length,0);
 assert.throws(()=>queryNetwork(new URLSearchParams({transmission:"missing"})));
+
+const canonical=(work)=>queryNetwork(new URLSearchParams({work}));
+assert.equal(canonical("research_12").work.id,"work:soseki:我是猫");
+assert.equal(canonical("kokoro").author.id,canonical("research_12").author.id);
+assert.equal(canonical("research_3").work.id,"work:kawabata:雪国");
+assert.equal(canonical("world_en-pride").author.id,"author:austen");
+assert.equal(entities.filter(e=>e.name==="我是猫").length,1);
+assert.match(canonical("research_12").author.alias,/Natsume Sōseki/);

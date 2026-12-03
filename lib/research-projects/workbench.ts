@@ -17,7 +17,7 @@ type Review={source:Pointer;version:string;view:string;locator:string;relevance:
 type Evidence={id:string;source:Pointer;version:string;side:"support"|"counter";quote:string;locator:string;reason:string};
 type Hypothesis={id:string;claim:string;revision:string;confirmed:boolean;evidence:Evidence[]};
 type Archived={id:string;at:string;report:Report;links:{title:string;href:string}[]};
-type Bench={theme:string;purpose:string;plan:string;progress:string;review:Review[];hypotheses:Hypothesis[];draft:{background:string;method:string;limitations:string;conclusion:string};reports:Archived[]};
+type Bench={entities?:string[];theme:string;purpose:string;plan:string;progress:string;review:Review[];hypotheses:Hypothesis[];draft:{background:string;method:string;limitations:string;conclusion:string};reports:Archived[]};
 type Project={id:string;ownerId:string;status:string;revision:number;title:string;question:string;description:string;workbench?:Bench};
 
 export const blank=():Bench=>({theme:"",purpose:"",plan:"",progress:"",review:[],hypotheses:[],draft:{background:"",method:"",limitations:"",conclusion:""},reports:[]});
@@ -120,7 +120,7 @@ export async function benchView(db:Db,p:Project,owner:string){
   try{const {text:_,...info}=await lookup(ptr);return [key,info] as const;}
   catch(e){if(e instanceof AccessError&&e.status===404)return [key,null] as const;throw e;}
  }));
- return {bench:{...bench,reports:bench.reports.map(({id,at,report})=>({id,at,report:{title:report.title}}))},sources:Object.fromEntries(audited)};
+ return {entities:(bench.entities??[]).flatMap(id=>{const e=domainEntity(id);return e?[{id:e.id,title:e.name}]:[];}),bench:{...bench,reports:bench.reports.map(({id,at,report})=>({id,at,report:{title:report.title}}))},sources:Object.fromEntries(audited)};
 }
 export async function benchChange(db:Db,p:Project,b:Record<string,unknown>,origin:string):Promise<Bench>{
  if(p.status!=="active")throw new AccessError("请恢复项目后编辑。",409);
@@ -128,6 +128,14 @@ export async function benchChange(db:Db,p:Project,b:Record<string,unknown>,origi
  const owner=p.ownerId,lookup=sourceResolver(db,owner);
  const hypothesis=()=>{const h=state.hypotheses.find(h=>h.id===b.hypothesis);if(!h)throw invalid("初步判断不存在。");return h;};
  switch(b.action){
+  case "bench-attach-entity":{
+    const entity=str(b.entity,200,true);
+    if(!domainEntity(entity))throw missing();
+    const current=state.entities??[];
+    if(!current.includes(entity)&&current.length>=30)throw invalid("每个项目最多关联 30 个文学实体。");
+    return {...state,entities:Array.from(new Set([...current,entity]))};
+  }
+  case "bench-detach-entity":return {...state,entities:(state.entities??[]).filter(id=>id!==b.entity)};
   case "bench-plan":return {...state,theme:str(b.theme,160),purpose:str(b.purpose,1600),plan:str(b.plan,2400),progress:str(b.progress,1200)};
   case "bench-review":{
     const ptr=ref(b.source),found=await lookup(ptr);

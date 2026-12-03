@@ -1,10 +1,10 @@
 'use strict';
 const KnowledgeGraph={
  serial:0,controller:null,root:null,data:null,busy:false,query:null,zoom:1,
- kinds:{project_report:'归档研究报告',resource:'资料',author:'署名',era:'时代',topic:'主题标签',note:'笔记',project:'研究项目',weakness:'历史错题知识点',concept:'自定义概念',reference:'学术文献',study_task:'每日学习任务',training:'训练与学习档案',exam_source:'原始试卷',question_set:'个人题库',research_run:'深度研究任务',dh_text:'数字人文文本',dh_analysis:'数字人文成果',dh_finding:'已确认意象与主题',dh_mapping:'人工词语对应'},
- relations:{project_archived_report:'项目归档报告',related_to:'相关',supports:'支持',contrasts:'对照或反驳',cites:'引用',defines:'定义',authored_by:'署名',classified_in:'时代分类',has_theme:'资料主题',note_on:'笔记对应资料',tagged_with:'笔记标签',project_note:'项目关联笔记',observed_wrong_tag:'实际错题标签',reference_note:'文献关联笔记',reference_project:'文献关联项目',task_source:'任务来源',task_evidence:'完成凭据',training_resource:'训练关联作品',training_packet:'关联训练卷',review_parent:'复习对应错题',research_project:'研究项目',research_note:'研究笔记',research_reference:'研究文献',training_import:'原始试卷来源',dh_translated_by:'译者署名',dh_source:'分析来源',dh_confirmed:'个人确认解读',dh_correspondence:'人工词语对应',dh_finding_label:'个人解读标签'},
+ kinds:{domain_entity:'文学知识实体',project_report:'归档研究报告',resource:'资料',author:'署名',era:'时代',topic:'主题标签',note:'笔记',project:'研究项目',weakness:'历史错题知识点',concept:'自定义概念',reference:'学术文献',study_task:'每日学习任务',training:'训练与学习档案',exam_source:'原始试卷',question_set:'个人题库',research_run:'深度研究任务',dh_text:'数字人文文本',dh_analysis:'数字人文成果',dh_finding:'已确认意象与主题',dh_mapping:'人工词语对应'},
+ relations:{domain_relation:'目录关系',catalog_entity:'作品目录对应',text_entity:'文本所关联实体',project_entity:'项目所关联实体',project_archived_report:'项目归档报告',related_to:'相关',supports:'支持',contrasts:'对照或反驳',cites:'引用',defines:'定义',authored_by:'署名',classified_in:'时代分类',has_theme:'资料主题',note_on:'笔记对应资料',tagged_with:'笔记标签',project_note:'项目关联笔记',observed_wrong_tag:'实际错题标签',reference_note:'文献关联笔记',reference_project:'文献关联项目',task_source:'任务来源',task_evidence:'完成凭据',training_resource:'训练关联作品',training_packet:'关联训练卷',review_parent:'复习对应错题',research_project:'研究项目',research_note:'研究笔记',research_reference:'研究文献',training_import:'原始试卷来源',dh_translated_by:'译者署名',dh_source:'分析来源',dh_confirmed:'个人确认解读',dh_correspondence:'人工词语对应',dh_finding_label:'个人解读标签'},
  manual:['related_to','supports','contrasts','cites','defines'],
- colors:{resource:'#426D9B',author:'#8769A7',era:'#8A7650',topic:'#B28C45',note:'#42957E',project:'#B76C4F',weakness:'#6D8197',concept:'#244A75',reference:'#8B6742',study_task:'#4C8A91',training:'#B56B54',exam_source:'#7D718F',question_set:'#9B8152',research_run:'#557B9D',dh_text:'#426D9B',dh_analysis:'#42957E',dh_finding:'#B28C45',dh_mapping:'#8769A7'},
+ colors:{domain_entity:'#2F6A55',resource:'#426D9B',author:'#8769A7',era:'#8A7650',topic:'#B28C45',note:'#42957E',project:'#B76C4F',weakness:'#6D8197',concept:'#244A75',reference:'#8B6742',study_task:'#4C8A91',training:'#B56B54',exam_source:'#7D718F',question_set:'#9B8152',research_run:'#557B9D',dh_text:'#426D9B',dh_analysis:'#42957E',dh_finding:'#B28C45',dh_mapping:'#8769A7'},
  e(v){return escapeHTML(String(v??''));},
  leave(){this.serial++;this.controller?.abort();this.controller=null;this.root=null;this.data=null;this.busy=false;this.query=null;},
  render(){
@@ -40,6 +40,7 @@ const KnowledgeGraph={
  },
  href(n){
   if(/^\/\?openProject=[A-Za-z0-9_-]{1,100}&openReport=[A-Za-z0-9_-]{1,100}#projects$/.test(n.href))return n.href;
+  if(/^\/literature\?entity=[^&#]+#relations$/.test(n.href))return n.href;
   if(/^\/humanities\?(?:id=[A-Za-z0-9_-]{1,100}&revision=[1-9]\d*(?:&passage=p[1-9]\d*)?|run=[A-Za-z0-9_-]{1,100})$/.test(n.href))return n.href;
   return /^(\/literature|\/reading-notes#note\/[A-Za-z0-9_-]+|#projects|#mistakes|#references|#today|#exam-imports|#studio|#deep-research|\/?\?open(?:Import|Research)=[A-Za-z0-9_-]{1,100}#(?:exam-imports|deep-research)|#(?:packet|attempt|essay|mistake)\/[A-Za-z0-9_-]{1,100})$/.test(n.href)?n.href:'';
  },
@@ -48,7 +49,8 @@ const KnowledgeGraph={
   if(!f){root.innerHTML='<h2>知识网络</h2><p>从节点索引中选择一个节点，查看它的关系和来源。关系依据元数据或本人确认，不代表未经证实的学术事实。</p><p><a href="/literature">文学与研究资料</a> · <a href="/reading-notes">读书笔记</a> · <a href="#today">今日学习</a></p>';return;}
   const n=f.node,href=this.href(n),map=new Map([n,...f.neighbors].map(n=>[n.id,n])),targets=[...new Map([...d.nodes,...f.neighbors].filter(x=>x.id!==n.id).map(x=>[x.id,x])).values()];
   const targetOptions=targets.map(t=>'<option value="'+e(t.id)+'">'+e(t.title+' · '+this.kinds[t.kind])+'</option>').join('');
-  root.innerHTML='<h2>'+e(n.title)+'</h2><p class="kg-muted">'+e(this.kinds[n.kind])+' · '+e(n.source)+'</p>'+(n.detail?'<p>'+e(n.detail)+'</p>':'')+(href?'<p><a href="'+e(href)+'">打开原模块</a></p>':'')+'<div class="kg-bar"><button class="btn secondary" data-kg-zoom-out aria-label="缩小图谱">−</button><button class="btn secondary" data-kg-zoom-reset>重置缩放</button><button class="btn secondary" data-kg-zoom-in aria-label="放大图谱">＋</button><button class="btn secondary" data-kg-list-toggle>切换图谱/列表</button></div><div class="kg-svg" data-kg-svg></div><label>关系类别<select data-kg-relation><option value="">全部关系</option>'+this.options(this.relations,q.relation)+'</select></label><p class="kg-muted">邻接关系 '+f.total+' 条，本页最多16条。</p><div class="kg-edges">'+(f.edges.length?f.edges.map(l=>{const t=map.get(l.from===n.id?l.to:l.from);return '<article class="kg-edge"><span>'+e(this.relations[l.relation]||l.relation)+' · '+e(l.relation==='related_to'?'双向相关':l.from===n.id?'当前节点 → 关联节点':'关联节点 → 当前节点')+' · '+e(l.source)+(l.stale?' · 来源版本变化，请复核':'')+'</span>'+this.nodeButton(t,n.id)+(l.note?'<p>'+e(l.note)+'</p>':'')+(l.manual?'<details><summary>编辑或删除关系</summary><form data-kg-edit-link="'+e(l.id)+'" class="kg-fields"><label>关系<select name="relation">'+this.relationOptions(l.relation)+'</select></label><label>方向<select name="direction"><option value="same">保持原方向</option><option value="reverse">反转方向</option></select></label><label>说明 / 引用定位<textarea name="note" maxlength="1000">'+e(l.note)+'</textarea></label><button class="btn secondary">保存关系</button></form><button class="btn secondary" data-kg-delete-link="'+e(l.id)+'">删除关系</button></details>':'')+'</article>';}).join(''):'<p>没有当前筛选下的关系。</p>')+'</div><div class="kg-bar">'+(q.edgeOffset?'<button class="btn secondary" data-kg-edge-prev>上一组关系</button>':'')+(f.nextOffset!==null?'<button class="btn secondary" data-kg-edge-next>下一组关系</button>':'')+'</div><details open><summary>添加人工确认的关系</summary><p class="kg-muted">先在左侧搜索目标节点，再从下方选择。学术判断由本人负责，引用须填出处或定位。</p>'+(targets.length?'<form data-kg-link><label>目标节点<select name="to">'+targetOptions+'</select></label><label>关系<select name="relation">'+this.relationOptions('related_to')+'</select></label><label>说明 / 引用定位<textarea name="note" maxlength="1000"></textarea></label><button class="btn primary">保存关系</button></form>':'<p>请先搜索其他节点。</p>')+'</details>'+(n.kind==='concept'?'<details><summary>编辑自定义概念</summary><form data-kg-edit-concept><label>名称<input name="title" required maxlength="200" value="'+e(n.title)+'"></label><label>说明<textarea name="description" maxlength="1000">'+e(n.detail)+'</textarea></label><button class="btn secondary">保存概念</button></form><button class="btn secondary" data-kg-delete-concept>删除概念及人工关联</button></details>':'');
+  root.innerHTML='<h2>'+e(n.title)+'</h2><p class="kg-muted">'+e(this.kinds[n.kind])+' · '+e(n.source)+'</p>'+(n.detail?'<p>'+e(n.detail)+'</p>':'')+(href?'<p><a href="'+e(href)+'">打开原模块</a></p>':'')+'<div class="kg-bar"><button class="btn secondary" data-kg-zoom-out aria-label="缩小图谱">−</button><button class="btn secondary" data-kg-zoom-reset>重置缩放</button><button class="btn secondary" data-kg-zoom-in aria-label="放大图谱">＋</button><button class="btn secondary" data-kg-list-toggle>切换图谱/列表</button></div><div class="kg-svg" data-kg-svg></div><label>关系类别<select data-kg-relation><option value="">全部关系</option>'+this.options(this.relations,q.relation)+'</select></label><p class="kg-muted">邻接关系 '+f.total+' 条，本页最多16条。</p><div class="kg-edges">'+(f.edges.length?f.edges.map(l=>{const t=map.get(l.from===n.id?l.to:l.from);return '<article class="kg-edge"><span>'+e(l.kind||this.relations[l.relation]||l.relation)+' · '+e(l.relation==='related_to'?'双向相关':l.from===n.id?'当前节点 → 关联节点':'关联节点 → 当前节点')+' · '+e(l.source)+(l.stale?' · 来源版本变化，请复核':'')+'</span>'+this.nodeButton(t,n.id)+(l.note?'<p>'+e(l.note)+'</p>':'')+(l.citation?this.citation(l.citation,l.year):'')+(l.manual?'<details><summary>编辑或删除关系</summary><form data-kg-edit-link="'+e(l.id)+'" class="kg-fields"><label>关系<select name="relation">'+this.relationOptions(l.relation)+'</select></label><label>方向<select name="direction"><option value="same">保持原方向</option><option value="reverse">反转方向</option></select></label><label>说明 / 引用定位<textarea name="note" maxlength="1000">'+e(l.note)+'</textarea></label><button class="btn secondary">保存关系</button></form><button class="btn secondary" data-kg-delete-link="'+e(l.id)+'">删除关系</button></details>':'')+'</article>';}).join(''):'<p>没有当前筛选下的关系。</p>')+'</div><div class="kg-bar">'+(q.edgeOffset?'<button class="btn secondary" data-kg-edge-prev>上一组关系</button>':'')+(f.nextOffset!==null?'<button class="btn secondary" data-kg-edge-next>下一组关系</button>':'')+'</div><details open><summary>添加人工确认的关系</summary><p class="kg-muted">先在左侧搜索目标节点，再从下方选择。学术判断由本人负责，引用须填出处或定位。</p>'+(targets.length?'<form data-kg-link><label>目标节点<select name="to">'+targetOptions+'</select></label><label>关系<select name="relation">'+this.relationOptions('related_to')+'</select></label><label>说明 / 引用定位<textarea name="note" maxlength="1000"></textarea></label><button class="btn primary">保存关系</button></form>':'<p>请先搜索其他节点。</p>')+'</details>'+(n.kind==='concept'?'<details><summary>编辑自定义概念</summary><form data-kg-edit-concept><label>名称<input name="title" required maxlength="200" value="'+e(n.title)+'"></label><label>说明<textarea name="description" maxlength="1000">'+e(n.detail)+'</textarea></label><button class="btn secondary">保存概念</button></form><button class="btn secondary" data-kg-delete-concept>删除概念及人工关联</button></details>':'');
+  if(n.kind==='domain_entity')this.association(root,n,targets.filter(t=>t.kind==='domain_entity'));
   const canvas=root.querySelector('[data-kg-svg]');this.diagram(canvas,f);
   root.querySelector('[data-kg-zoom-out]').onclick=()=>{this.zoom=Math.max(.7,this.zoom-.2);this.diagram(canvas,f);};
   root.querySelector('[data-kg-zoom-in]').onclick=()=>{this.zoom=Math.min(2,this.zoom+.2);this.diagram(canvas,f);};
@@ -63,6 +65,47 @@ const KnowledgeGraph={
   const conceptId=n.kind==='concept'?JSON.parse(n.id.slice(n.id.indexOf(':')+1))[0]:null;
   root.querySelector('[data-kg-edit-concept]')?.addEventListener('submit',ev=>{ev.preventDefault();void this.write('concept-update',{id:conceptId,...Object.fromEntries(new FormData(ev.target))});});
   root.querySelector('[data-kg-delete-concept]')?.addEventListener('click',()=>{if(confirm('删除概念及其人工关系？原始资料不受影响。'))void this.write('concept-delete',{id:conceptId},{focus:'',edgeOffset:0});});
+ },
+ citation(c,year){
+  const e=v=>this.e(v),meta=[c.publisher,c.year,c.locator,year&&'事件 '+year].filter(Boolean).join(' · ');
+  return '<p><a href="'+e(c.url)+'">'+e(c.title)+'</a> · '+e(meta)+'</p>';
+ },
+ association(root,entity,targets){
+  if(!targets.length)return;
+  const e=v=>this.e(v),panel=document.createElement('details');
+  panel.innerHTML='<summary>请 AI 建议可核对的关系</summary><label>从当前索引中选择对象<select>'+targets.map(t=>'<option value="'+e(JSON.parse(t.id.slice(t.id.indexOf(':')+1))[0])+'">'+e(t.title)+'</option>').join('')+'</select></label><button type="button" class="btn secondary" data-assoc-preview>预览公开目录资料</button><div data-assoc-result role="status"></div>';
+  root.append(panel);
+  const output=panel.querySelector('[data-assoc-result]'),select=panel.querySelector('select'),button=panel.querySelector('[data-assoc-preview]');
+  const request=(action,extra={})=>this.request({action,left:JSON.parse(entity.id.slice(entity.id.indexOf(':')+1))[0],right:select.value,...extra},this.controller.signal);
+  select.onchange=()=>output.replaceChildren();
+  async function operate(run){
+   button.disabled=true;select.disabled=true;
+   try{await run();}catch(error){output.textContent=error.message;}
+   finally{button.disabled=false;select.disabled=false;}
+  }
+  button.onclick=()=>void operate(async()=>{
+   output.textContent='正在准备可发送资料…';
+   const preview=await request('association-preview');
+   if(!panel.isConnected)return;
+   const confirmLabel=e(preview.destination.host+' · '+preview.destination.model);
+   output.innerHTML='<p>将发送以下公开目录资料至 '+confirmLabel+'。</p><ul>'+preview.input.material.map(row=>'<li>'+e(row.title)+' · '+e(row.source)+'<br>'+e(row.excerpt)+'</li>').join('')+'</ul><button type="button" class="btn primary">确认并请求建议</button>';
+   output.querySelector('button').onclick=()=>void operate(async()=>{
+     output.textContent='正在请求建议…';
+     const response=await request('association-suggest',{nonce:preview.nonce,fingerprint:preview.fingerprint,confirm:true});
+     if(!panel.isConnected)return;
+     const finding=response.result.findings[0],limitations=response.result.limitations;
+     output.innerHTML='<p>'+limitations.map(e).join('<br>')+'</p>';
+     if(!finding){output.insertAdjacentHTML('afterbegin','<p>资料不足，暂无可审阅建议。</p>');return;}
+     const citations=finding.evidence.map(item=>[item.quote,response.sources.find(x=>x.key===item.source)?.locator].filter(Boolean).join(' · '));
+     output.insertAdjacentHTML('afterbegin','<p>'+e(finding.statement)+'</p><p>'+citations.map(e).join('<br>')+'</p><button type="button" class="btn secondary">填入私人关系表单</button>');
+     output.querySelector('button').onclick=()=>{
+       const form=root.querySelector('[data-kg-link]'),to=targets.find(t=>JSON.parse(t.id.slice(t.id.indexOf(':')+1))[0]===select.value);
+       form.elements.to.value=to.id;form.elements.relation.value='related_to';
+       form.elements.note.value=('AI 草稿待审核 · '+finding.statement+'\n'+citations.join('\n')).slice(0,1000);
+       form.elements.note.focus();
+     };
+   });
+  });
  },
  diagram(root,f){
   const e=v=>this.e(v),ns=[f.node,...f.neighbors],count=Math.max(1,ns.length-1),points=ns.map((n,i)=>({n,x:i?300+215*Math.cos((i-1)*2*Math.PI/count-Math.PI/2):300,y:i?210+155*Math.sin((i-1)*2*Math.PI/count-Math.PI/2):210})),map=new Map(points.map(p=>[p.n.id,p]));

@@ -1,5 +1,5 @@
-import { researchCatalog } from "./research";
-import {worldWorks,metadataFor,type LiteratureMaterial} from "./world-literature";
+import { researchCatalog } from "./research.ts";
+import {worldWorks,metadataFor,type LiteratureMaterial} from "./world-literature.ts";
 
 export const eras = [
 {title:"上代",date:"奈良时代及以前",text:"从神话、歌谣与《万叶集》入手，比较神话叙事如何建立王权谱系，以及和歌怎样写出个人与日常经验。"},
