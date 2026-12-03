@@ -718,7 +718,7 @@ try{
   // Stage 6: unified personal archive and private-source handoff to training.
   await send('Page.navigate',{url:base+'/literature#integration'});
   await until("document.querySelector('.cross-track-integration h2')?.textContent.includes('两条主线联动')");
-  await until("document.querySelector('.cti-source[data-kind=private] .cti-source-action')!==null");
+  await until("document.querySelector('.cti-source[data-kind=private][data-id=research-fixture] .cti-source-action')!==null");
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
   await js("document.querySelector('.cti-source[data-kind=private] .cti-source-action').click()");
   await until("document.querySelector('[aria-label=资料驱动出题]')?.textContent.includes('已选用明确版本')");

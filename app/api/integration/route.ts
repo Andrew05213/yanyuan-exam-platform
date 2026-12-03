@@ -46,7 +46,7 @@ export async function GET(request:Request){
    recommendations:{tags:learning.tags.filter(tag=>tag.uniqueWrong>=2).slice(0,8),resources:studyReferences(learning.tags),evidence:learning.evidence,truncated:learningTruncated},
    projects:projects.results.filter(project=>safe(project.id)).map(project=>({...project,title:project.title||"未命名研究项目"})),
    recentTraining:trainingRows.results.filter(record=>safe(record.id)).map(record=>({...record,kindLabel:labels[record.kind]||"学习档案",href:recordHref(record.kind,record.id)})),
-   limits:{notes:sourceNotes.length>=9,texts:sourceTexts.length>=9,reports:sourceReports.length>=9,projects:projects.results.length>=8,training:trainingRows.results.length>=8},
+   limits:{notes:Number(noteCount?.count)>sourceNotes.length,texts:Number(textCount?.count)>sourceTexts.length,reports:Number(reportCount?.count)>sourceReports.length,projects:Number(projectCount?.count)>projects.results.length,training:Number(trainingCount?.count)>trainingRows.results.length},
   },{headers:privateHeaders});
  }catch(error){return fail(error,"两条主线联动资料暂不可用，请稍后重试。");}
 }

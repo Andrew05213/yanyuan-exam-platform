@@ -27,7 +27,7 @@
 .cti-recommendations>article>div:first-child{display:grid;gap:3px}
 .cti-material-links{display:flex;flex-wrap:wrap;gap:7px}
 .cti-material-links a{display:inline-flex;align-items:center;gap:5px;padding:6px 9px;border-radius:7px;background:#f2eee5;color:#263d56;font-size:12px;text-decoration:none}
-.cti-unmapped,.cti-limit,.cti-privacy{color:var(--muted,#667085);font-size:12px;line-height:1.6}
+.cti-evidence-links{display:flex;align-items:center;flex-wrap:wrap;gap:7px}.cti-evidence-links span{font-size:11px;color:var(--muted,#667085)}.cti-evidence-links a{font-size:11px;color:var(--hezhi-navy,#17324f);text-decoration:underline;text-underline-offset:2px}.cti-unmapped,.cti-limit,.cti-privacy{color:var(--muted,#667085);font-size:12px;line-height:1.6}
 .cti-privacy{padding-top:8px;border-top:1px solid var(--line,#ded8cb)}
 .cti-link-list{display:grid;gap:7px;padding-left:20px;margin:0;font-size:13px;line-height:1.6}
 .cti-actions{display:flex;flex-wrap:wrap;gap:7px}
