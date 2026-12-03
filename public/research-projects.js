@@ -37,7 +37,7 @@ const ResearchProjects={
    '<form data-project-search><label>搜索项目<input name="q" type="search" maxlength="120" value="'+e(search)+'"></label><button class="btn secondary">搜索</button></form>'+
    (data.collaborationCode?'<p>我的协作编号 <code>'+e(data.collaborationCode)+'</code></p>':'')+
    (data.projects.length?'<ul class="project-list">'+data.projects.map(p=>'<li><button class="text-button" type="button" data-project="'+e(p.id)+'">'+e(p.title)+'</button><span>'+
-    (p.role==='invited'?'待接受邀请':p.role==='collaborator'?'协作项目':p.status==='archived'?'已归档':'进行中')+'</span></li>').join('')+'</ul>':'<p>暂无项目。</p>')+
+    (workbench?'<div data-project-workbench></div>':'')+(p.role==='invited'?'待接受邀请':p.role==='collaborator'?'协作项目':p.status==='archived'?'已归档':'进行中')+'</span></li>').join('')+'</ul>':'<p>暂无项目。</p>')+
    '<div class="toolbar">'+(offset?'<button class="btn secondary" type="button" data-offset="'+Math.max(0,offset-50)+'">上一页</button>':'')+
    (data.next===null?'':'<button class="btn secondary" type="button" data-offset="'+data.next+'">下一页</button>')+'</div></section>';
   for(const button of root.querySelectorAll('[data-project]'))button.onclick=()=>this.open(root,button.dataset.project);
@@ -54,7 +54,7 @@ const ResearchProjects={
    finally{button.disabled=false;}
   };
  },
- detail(root,{project:p,notes,nextNoteOffset},offset,search){
+ detail(root,{project:p,notes,nextNoteOffset,workbench,projectGraph},offset,search){
   const e=escapeHTML;
   const button=(action,label,props='')=>'<button type="button" class="btn secondary" data-action="'+action+'" '+props+'>'+label+'</button>';
   const owner=p.role==='owner';
@@ -69,7 +69,7 @@ const ResearchProjects={
   root.innerHTML='<div class="toolbar"><button type="button" class="btn secondary" data-back>返回项目列表</button>'+
    (owner?button(active?'archive':'restore',active?'归档':'恢复项目')+button('delete','删除项目'):p.role==='collaborator'?button('leave','退出协作'):'')+'</div>'+
    editor+'<p role="status" aria-live="polite"></p>'+(owner&&active?'<section class="hub-panel"><h2>数字人文成果</h2><p>可在私人图谱中查看或手动关联比较报告、阅读资料和已确认的解读；不会分享给协作者。</p><a href="/?kgFocus='+encodeURIComponent('project:'+JSON.stringify([p.id]))+'#knowledge-graph">查看及关联个人研究成果</a> · <a href="/humanities">数字人文工作台</a></section>':'')+
-   (p.role==='invited'?'<div class="toolbar">'+button('respond','接受邀请','data-accept="true"')+button('respond','拒绝邀请')+'</div>':
+   (workbench?'<div data-project-workbench></div>':'')+(p.role==='invited'?'<div class="toolbar">'+button('respond','接受邀请','data-accept="true"')+button('respond','拒绝邀请')+'</div>':
     '<section class="hub-panel"><h2>里程碑</h2><ul class="project-list">'+p.milestones.map(m=>'<li>'+e(m.title)+' <span>'+(m.done?'已完成':'待完成')+'</span>'+
      (owner&&active?button('milestone-toggle',m.done?'标为待完成':'标为完成','data-key="'+e(m.id)+'" data-done="'+!m.done+'"'):'')+'</li>').join('')+'</ul>'+
      (owner&&active?'<form data-action="milestone-add"><label>新里程碑<input name="title" required maxlength="120"></label><button class="btn secondary">添加里程碑</button></form>':'')+'</section>'+
@@ -79,6 +79,12 @@ const ResearchProjects={
     (owner?'<section class="hub-panel"><h2>协作者</h2><ul class="project-list">'+p.members.map((m,i)=>'<li>协作者 '+(i+1)+' <span>'+e({active:'已接受',pending:'待接受',revoked:'已撤销',declined:'已拒绝'}[m.state])+'</span>'+
        (active&&['pending','active'].includes(m.state)?button('revoke','撤销','data-key="'+e(m.id)+'"'):'')+'</li>').join('')+'</ul>'+
       (active?'<form data-action="invite"><label>对方的协作编号<input name="code" required maxlength="36" autocomplete="off"></label><button class="btn secondary">发出邀请</button></form>':'')+'</section>':''));
+  if(workbench)ProjectWorkbench.mount(root.querySelector('[data-project-workbench]'),p,workbench,projectGraph,async states=>{
+   if(!root.isConnected)return;
+   await this.open(root,p.id);
+   const dock=root.querySelector('[data-project-workbench]');
+   if(dock){const groups=dock.querySelectorAll('.hub-panel > details');states.forEach((value,i)=>{if(groups[i])groups[i].open=value;});const status=dock.querySelector('[data-bench-status]');status.textContent='已保存。';status.focus();}
+  });
   root.querySelector('[data-back]').onclick=()=>this.open(root);
   const searchForm=root.querySelector('[data-note-search]');
   if(searchForm)searchForm.onsubmit=event=>{event.preventDefault();void this.open(root,p.id,0,new FormData(searchForm).get('q'));};

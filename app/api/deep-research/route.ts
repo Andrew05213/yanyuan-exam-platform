@@ -35,10 +35,13 @@ async function search(db:Db,uid:string,words:string[],projectId:string){
  const p=projectId?await db.prepare("SELECT payload FROM research_projects WHERE owner_id=? AND id=? AND status='active'").bind(uid,projectId).first<{payload:string}>():null;
  if(projectId&&!p)throw missing();
  const parsed=p?JSON.parse(p.payload):null,ids=parsed?(Array.isArray(parsed.links)?parsed.links:[]).filter((l:any)=>l.ownerId===uid&&safeId(l.noteId)).map((l:any)=>l.noteId):null;
+ const benchSources=parsed?[...(parsed.workbench?.review??[]),...(parsed.workbench?.hypotheses??[]).flatMap((h:any)=>h.evidence??[])].map((r:any)=>r.source):[];
+ const relatedRefs=new Set(benchSources.filter((r:any)=>r?.kind==="reference").map((r:any)=>r.id));
+ if(ids)ids.push(...benchSources.filter((r:any)=>r?.kind==="note"&&safeId(r.id)).map((r:any)=>r.id));
  const hay="title||' '||content||' '||coalesce(tags,'')||' '||coalesce(language,'')",match=words.map(()=>"instr(lower("+hay+"),lower(?))>0").join(" OR ");
  const ns=await db.prepare("SELECT id,title,content,revision FROM entries WHERE user_id=? AND folder='active' AND ("+match+")"+(ids?" AND id IN (SELECT value FROM json_each(?))":"")+" ORDER BY updated_at DESC,id LIMIT 31").bind(uid,...words,...(ids?[JSON.stringify(ids)]:[])).all<{id:string;title:string;content:string;revision:number}>();
  const hits=await Promise.all(ns.results.slice(0,30).filter(n=>safeId(n.id)&&n.content.trim()).map(async n=>({kind:"private",id:n.id,title:n.title,version:await digest([n.title,n.content,n.revision]),excerpt:n.content.slice(0,200)})));
- const refs=(await readLibrary(db,uid)).state.items.filter(r=>(!projectId||r.projectIds.includes(projectId))&&words.some(w=>refText(r).normalize("NFKC").toLowerCase().includes(w.toLowerCase())));
+ const refs=(await readLibrary(db,uid)).state.items.filter(r=>(!projectId||r.projectIds.includes(projectId)||relatedRefs.has(r.id))&&words.some(w=>refText(r).normalize("NFKC").toLowerCase().includes(w.toLowerCase())));
  const rh=await Promise.all(refs.slice(0,30).map(async r=>({kind:"reference",id:r.id,title:r.title,version:await digest([r.title,refText(r),r.revision]),excerpt:"书目元数据（非全文） · "+r.authors.join("；")+" "+r.year})));
  return {hits:[...hits,...rh],truncated:ns.results.length>30||refs.length>30,method:"local-keyword"};
 }
