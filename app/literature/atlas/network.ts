@@ -7,7 +7,7 @@ export type Relation={from:string;to:string;type:string;source:string;evidence:s
 export const entities:Entity[]=[];
 export const relations:Relation[]=[];
 export const sources=atlasSources.map(s=>({...s,locator:s.note,language:"见原资料",year:"未载",editor:s.publisher}));
-export const definitions:Record<string,string>={创作:"作者创作作品",翻译:"译者完成指定译本",改编:"以已有作品为基础创作新作",师承:"文献记载的直接教习",交往:"有记录的人际接触",论争:"针对明确议题的公开争论",思想影响:"有传播与接受证据的观念影响",文学影响:"有文献依据的文学接受",引用:"作品明确引用其他作品",参与:"参与事件或运动",发生地:"作品叙事空间",所属作品:"人物出现于作品",思想关联:"有来源的思想解读",经历地点:"作家在当地的经历",作序:"为指定版本撰写序言",出版:"机构出版指定版本",引入:"讲演或作品引述已有文本",回应:"后作明确回应前作",自述亲近:"作者明确表达思想或精神亲近",接受:"可查证的出版、阅读或传播记录"};
+export const definitions:Record<string,string>={创作:"作者创作作品",翻译:"译者完成指定译本",改编:"以已有作品为基础创作新作",师承:"文献记载的直接教习",交往:"有记录的人际接触",论争:"针对明确议题的公开争论",思想影响:"有传播与接受证据的观念影响",文学影响:"有文献依据的文学接受",引用:"作品明确引用其他作品",参与:"参与事件或运动",发生地:"作品叙事空间",所属作品:"人物出现于作品",思想关联:"有来源的思想解读",经历地点:"作家在当地的经历",作序:"为指定版本撰写序言",出版:"机构出版指定版本",引入:"讲演或作品引述已有文本",回应:"后作明确回应前作",自述亲近:"作者明确表达思想或精神亲近",接受:"可查证的出版、阅读或传播记录",传承:"资料记载的思想或学派传承"};
 function node(id:string,name:string,kind:Kind,alias="",country=""){entities.push({id,name,kind,alias,country});}
 function edge(from:string,to:string,type:string,source:string,evidence:string,year?:number,status="有资料支持，待复核"){relations.push({from,to,type,source,evidence,year,status});}
 for(const p of atlasPlaces)node("place:"+p.id,p.name,"地点",p.localName,p.country);

@@ -1,6 +1,7 @@
 import type {Entity, Relation, Source} from "./network.ts";
 
 export const transmissionSources: Source[] = [
+  {id:"dogen-saet",title:"Dōgen (1200–1253)",editor:"Rein Raud",publisher:"St Andrews Encyclopaedia of Theology",year:"2024",language:"en",locator:"生平章节，访宋及返日段落",note:"天童如净与道元的师承",url:"https://www.saet.ac.uk/Buddhism/Dogen"},
   {id:"genji-exhibition", title:"The Tale of Genji: A Japanese Classic Illuminated", editor:"The Metropolitan Museum of Art", publisher:"The Metropolitan Museum of Art", year:"2019", language:"en", locator:"Exhibition overview", note:"展览总览", url:"https://www.metmuseum.org/exhibitions/listings/2019/tale-of-genji"},
   {id:"genji-met", title:"The Tale of Genji: A Japanese Classic Illuminated", editor:"John T. Carpenter、Melissa McCormick 等", publisher:"The Metropolitan Museum of Art", year:"2019", language:"en", locator:"Chapter One，图 7、8 附近", note:"平安宫廷的白居易接受", url:"https://resources.metmuseum.org/resources/metpublications/pdf/The_Tale_of_Genji_A_Japanese_Classic_Illuminated.pdf#page=90"},
   {id:"kawabata-lecture", title:"Japan, the Beautiful and Myself", editor:"川端康成", publisher:"Nobel Prize Outreach", year:"1968", language:"en", locator:"讲演英译版开头及论禅段落", note:"川端康成诺贝尔讲演", url:"https://www.nobelprize.org/prizes/literature/1968/kawabata/lecture/"},
@@ -15,6 +16,8 @@ export const transmissionEntities: Entity[] = [
   {id:"work:genji", name:"源氏物语", alias:"源氏物語 The Tale of Genji", kind:"作品", country:"日本", workId:"genji"},
   {id:"character:hikaru-genji", name:"光源氏", alias:"光源氏 Hikaru Genji Shining Prince", kind:"人物", country:"日本"},
   {id:"thought:zen", name:"禅", alias:"禅宗 Zen Chan", kind:"思想", country:""},
+  {id:"school:caodong", name:"曹洞宗（中国）", alias:"Caodong Chan 曹洞禪", kind:"流派", country:"中国"},
+  {id:"person:rujing", name:"天童如净", alias:"天童如浄 Tiantong Rujing Nyojō", kind:"人物", country:"中国"},
   {id:"author:dogen", name:"道元", alias:"道元禅師 Dōgen Dogen", kind:"作家", country:"日本"},
   {id:"work:dogen-seasons", name:"道元的四季和歌", alias:"Innate Spirit", kind:"作品", country:"日本"},
   {id:"work:kawabata-lecture", name:"美丽的日本与我", alias:"美しい日本の私 Japan, the Beautiful and Myself", kind:"作品", country:"日本"},
@@ -28,6 +31,9 @@ export const transmissionRelations: Relation[] = [
   {from:"work:everlasting-sorrow",to:"work:genji",type:"文学影响",source:"genji-met",evidence:"展览图录第一章将《长恨歌》列为《源氏物语》的关键中国文学来源。",status:"学术图录支持"},
   {from:"author:murasaki",to:"work:genji",type:"创作",source:"genji-exhibition",evidence:"展览总览将作品署名为紫式部，并将其置于十一世纪初的日本宫廷。",status:"馆方资料证实"},
   {from:"character:hikaru-genji",to:"work:genji",type:"所属作品",source:"genji-exhibition",evidence:"展览总览将光源氏列为故事的主要虚构人物。",status:"馆方资料证实"},
+  {from:"thought:zen",to:"school:caodong",type:"思想关联",source:"dogen-saet",evidence:"文章将曹洞作为中国禅的传承之一，讨论其与道元修行的联系。",status:"学术资料支持"},
+  {from:"school:caodong",to:"person:rujing",type:"传承",source:"dogen-saet",evidence:"文章将天童如净归入曹洞禅传统。",status:"学术资料支持"},
+  {from:"person:rujing",to:"author:dogen",type:"师承",source:"dogen-saet",evidence:"道元访宋期间从如净学习，1227 年获认可后返回日本。",year:1227,status:"学术资料支持"},
   {from:"thought:zen",to:"author:dogen",type:"思想关联",source:"kawabata-lecture",evidence:"川端在讲演中把道元咏物的四季和歌置于他的禅修背景中。",status:"作者解读"},
   {from:"author:dogen",to:"work:dogen-seasons",type:"创作",source:"kawabata-lecture",evidence:"讲演开篇第一首和歌署名道元。",status:"原始讲演证实"},
   {from:"work:dogen-seasons",to:"work:kawabata-lecture",type:"引入",source:"kawabata-lecture",evidence:"川端以道元四季和歌开篇，并在后文重提该诗。",year:1968,status:"原始讲演证实"},
@@ -44,8 +50,10 @@ export const transmissionRoutes: Route[] = [
     {from:"author:bai-juyi",to:"work:everlasting-sorrow",method:"诗歌创作",where:"唐代中国",language:"汉文",when:"唐代"},
     {from:"work:everlasting-sorrow",to:"work:genji",method:"文学接受",where:"中国至日本平安宫廷",language:"汉文至日文",when:"十一世纪初"},
   ]},
-  {id:"zen-literature",title:"禅、和歌与现代日本文学论述",description:"通过川端和大江的讲演，考察旧文本如何被重新解释，以及后一篇讲演如何改写前一篇的自我表述。",steps:[
-    {from:"thought:zen",to:"author:dogen",method:"讲演中的思想关联",where:"日本",language:"日文讲演及英文档案",when:"历史关系见原文"},
+  {id:"zen-literature",title:"禅、和歌与现代日本文学论述",description:"从中国曹洞禅与道元的访宋师承出发，考察禅与和歌在川端讲演中的重新阐释，以及大江后来对题名的回应。",steps:[
+    {from:"thought:zen",to:"school:caodong",method:"思想支系",where:"中国",language:"汉文传统",when:"形成时间见相关史料"},
+    {from:"school:caodong",to:"person:rujing",method:"宗派传承",where:"南宋",language:"汉文传统",when:"十三世纪"},
+    {from:"person:rujing",to:"author:dogen",method:"访学与师承",where:"中国至日本",language:"汉文文献及英文学术资料",when:"1227 年返日"},
     {from:"author:dogen",to:"work:dogen-seasons",method:"和歌创作",where:"日本",language:"日文",when:"具体写作时间未核定"},
     {from:"work:dogen-seasons",to:"work:kawabata-lecture",method:"讲演引述",where:"斯德哥尔摩",language:"日文讲演及英文档案",when:"1968"},
     {from:"work:kawabata-lecture",to:"work:oe-lecture",method:"题名回应",where:"斯德哥尔摩",language:"英文档案",when:"1994"},
@@ -57,6 +65,9 @@ export const transmissionRoutes: Route[] = [
 ];
 
 export const comparisonNotes: Record<string,{background:string;form:string;themes:string[];source:string}> = {
+  "author:kawabata":{background:"战后日本小说家，1968 年诺贝尔文学奖得主。",form:"获奖讲演借古典和歌和宗教经验讨论文学。",themes:["文学中的自我定位","日本文化表述"],source:"kawabata-lecture"},
+  "author:oe":{background:"战后日本小说家，1994 年诺贝尔文学奖得主。",form:"获奖讲演从战后历史出发，反思文学的公共责任。",themes:["文学中的自我定位","日本文化表述"],source:"oe-lecture"},
+  "thought:zen":{background:"由禅宗实践、文献与多种传承组成的思想传统。",form:"从学术条目阅读访学、传承及修行，再与文学家在讲演中的选材对照。",themes:["禅与文学"],source:"dogen-saet"},
   "work:everlasting-sorrow":{background:"唐代宫廷故事进入叙事诗。",form:"长篇叙事诗以宫廷爱情和死亡组织情节。",themes:["宫廷","记忆与失落"],source:"genji-met"},
   "work:genji":{background:"平安日本的宫廷文化。",form:"长篇物语以人物关系展开宫廷生活。",themes:["宫廷","记忆与失落"],source:"genji-exhibition"},
   "work:kawabata-lecture":{background:"川端在获奖讲演中介绍日本古典文学与美学。",form:"由和歌与茶道等例子进入禅与文学。",themes:["文学中的自我定位","日本文化表述"],source:"kawabata-lecture"},

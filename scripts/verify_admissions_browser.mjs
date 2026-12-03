@@ -643,7 +643,7 @@ try{
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
   await send('Page.navigate',{url:base+'/literature#transmission'});
   await until("document.querySelector('.domain-transmission ol')?.textContent.includes('长恨歌')");
-  await until("document.querySelector('.domain-transmission [aria-label=跨文化文本对照]')?.textContent.includes('学术图录支持')");
+  await until("document.querySelector('.domain-transmission [aria-label=跨文化对照]')?.textContent.includes('学术图录支持')");
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
   await js("(()=>{const s=document.querySelector('.domain-transmission select');s.value='zen-literature';s.dispatchEvent(new Event('change',{bubbles:true}));})()");
   await until("document.querySelector('.domain-transmission ol')?.textContent.includes('暧昧的日本与我')");

@@ -52,10 +52,10 @@ export function Transmission(){
       </li>)}</ol>
       <ProjectLink key={data.route.id} entity={{id:data.route.id,name:data.route.title}} records={data.route.steps}/>
     </section>}
-    <section aria-label="跨文化文本对照">
+    <section aria-label="跨文化对照">
       <h3>对照阅读</h3>
-      <div className="domain-columns">{[0,1,2].map(i=><label key={i}>作品 {i+1}<select value={selected[i]??""} onChange={e=>setSelected(Array.from({length:3},(_,k)=>k===i?e.target.value:selected[k]??""))}>
-        <option value="">请选择</option>{data.options.filter(o=>o.id===selected[i]||!selected.includes(o.id)).map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
+      <div className="domain-columns">{[0,1,2].map(i=><label key={i}>对照对象 {i+1}<select value={selected[i]??""} onChange={e=>setSelected(Array.from({length:3},(_,k)=>k===i?e.target.value:selected[k]??""))}>
+        <option value="">请选择</option>{data.options.filter(o=>o.id===selected[i]||!selected.includes(o.id)).map(o=><option key={o.id} value={o.id}>{o.kind} · {o.name}</option>)}
       </select></label>)}</div>
       {!loading&&!error&&data.selected.length>=2&&<>
         <div className="domain-columns">{data.selected.map(item=><article key={item.entity.id}><h4><a href={entityHref(item.entity)}>{item.entity.name}</a></h4>
