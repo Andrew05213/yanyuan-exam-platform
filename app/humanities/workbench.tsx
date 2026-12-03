@@ -110,7 +110,7 @@ export default function Workbench(){
     </select></label>
     {meta.domainEntity&&<a href={"/literature?"+new URLSearchParams({entity:meta.domainEntity})+"#relations"}>核对文学实体及来源</a>}
     <label>语言<select value={meta.language} onChange={e=>edit("language",e.target.value)}>{Object.entries(languages).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
-    <label>原文<textarea rows={6} value={body} onChange={e=>{setBody(e.target.value);setStats(null);change(true);}}/></label>
+    <label>原文<textarea id="dh-original-text" rows={6} value={body} onChange={e=>{setBody(e.target.value);setStats(null);change(true);}}/></label>
     <small>{body.length} / 32000 字符 · {meta.format}</small>
     <button onClick={()=>act("保存资料",async()=>{const key=id||crypto.randomUUID();
       if(!body.trim()||body.length>32000)throw Error("请填写原文，最多 32000 字符。");
