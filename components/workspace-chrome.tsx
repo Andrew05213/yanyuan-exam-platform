@@ -39,9 +39,9 @@ export function WorkspaceChrome({section,children}:{section:"literature"|"notes"
    <div className="wachi-main" id="wachi-content" tabIndex={-1}>{children}</div>
   </div>
   <nav className="wachi-mobile-nav" aria-label="快捷导航">
-   {modules.slice(0,3).map(([label,href])=><a key={href} href={href} aria-current={href===current?"page":undefined}>{label}</a>)}
+   <a href="/#today">首页</a><a href="/#studio">备考</a><a href="/literature" aria-current={current==="/literature"?"page":undefined}>文学</a><a href="/#library-center">我的</a>
    <details><summary>更多</summary><div>
-    {modules.slice(3).map(([label,href])=><a key={href} href={href}>{label}</a>)}
+    {modules.slice(2).map(([label,href])=><a key={href} href={href}>{label}</a>)}
     <a href="/reading-notes" aria-current={current==="/reading-notes"?"page":undefined}>研究与读书笔记</a>
     <a href="/#references">学术文献</a>
    </div></details>

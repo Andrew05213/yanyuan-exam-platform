@@ -35,6 +35,7 @@ const Today={
       </div>
      </section>
     </div>
+    <p class="ukiyo-credit">页面画作：葛饰北斋《神奈川冲浪里》 · <a href="https://www.metmuseum.org/art/collection/search/45434" target="_blank" rel="noopener noreferrer">大都会艺术博物馆藏</a></p>
     <section class="dashboard-explore" aria-labelledby="dashboard-explore-title">
      <h2 id="dashboard-explore-title">学科探索</h2>
      <div class="dashboard-disciplines">

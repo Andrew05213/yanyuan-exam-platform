@@ -16,9 +16,9 @@
   <link rel="stylesheet" href="research-results.css?v=7052be3c8418">
   <link rel="stylesheet" href="exam-touch.css?v=35b0da4149d5">
   <link rel="stylesheet" href="exam-editor.css?v=c8686ae23755">
-  <link rel="stylesheet" href="workspace-shell.css?v=6b3d46288ce4">
+  <link rel="stylesheet" href="workspace-shell.css?v=2c22229db3e3">
   <link rel="stylesheet" href="work-tabs.css?v=f118e99dc557">
-  <link rel="stylesheet" href="workspace-design.css?v=24accc7ad094">
+  <link rel="stylesheet" href="workspace-design.css?v=9ab0e4632980">
   <link rel="stylesheet" href="global-search.css?v=1c45ee23d42c">
   <link rel="stylesheet" href="exam-workspace.css?v=da18b4bfcba3">
   <link rel="preload" href="bank.json" as="fetch" crossorigin>
@@ -66,7 +66,7 @@
 <button class="nav-item" data-view="mistakes">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4zM9 8h6M9 12h4"/></svg><span>错题库</span>
         </button></div>
-<div class="nav-group" role="group" aria-label="保送训练"><span class="nav-group-label">保送训练</span><button class="nav-item" data-view="studio">
+<details class="nav-group ukiyo-group" open><summary>保送备考</summary><button class="nav-item" data-view="studio">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h4M12 17h8M15 4v6M8 14v6"/></svg><span>组卷工作台</span>
         </button>
 <button class="nav-item" data-view="schools">
@@ -82,11 +82,15 @@
 <button class="nav-item" data-view="exam-imports"><span>试卷导入</span></button>
 <button class="nav-item" data-view="community">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V6a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v11M4 19h16M8 11h8M8 15h5"/></svg><span>共享题库</span>
-        </button></div>
-<div class="nav-group" role="group" aria-label="学术研习"><span class="nav-group-label">学术研习</span><a class="nav-item" href="/literature"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 2 2-2h7v14h-7l-2 2-2-2H3zM12 7v14"/></svg><span>全球文学研习</span></a>
+        </button></details>
+<details class="nav-group ukiyo-group"><summary>全球文学</summary><a class="nav-item" href="/literature"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 2 2-2h7v14h-7l-2 2-2-2H3zM12 7v14"/></svg><span>全球文学研习</span></a>
 <a class="nav-item" href="/reading-notes"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12v18H5zM8 8h6M8 12h6M8 16h4M17 6h3"/></svg><span>研究与读书笔记</span></a>
 <a class="nav-item" href="/literature#integration"><span>两条主线联动</span></a>
-<a class="nav-item" href="/humanities"><span>数字人文</span></a>
+<a class="nav-item" href="/literature#atlas"><span>文学地图与时间轴</span></a>
+<a class="nav-item" href="/literature#relations"><span>文学关系</span></a>
+<a class="nav-item" href="/literature#transmission"><span>思想传播</span></a>
+</details>
+<details class="nav-group ukiyo-group"><summary>数字人文与研究</summary><a class="nav-item" href="/humanities"><span>文本分析与对照</span></a>
 <button class="nav-item" data-view="projects"><span>研究工作台</span></button>
 <button class="nav-item" data-view="library-center"><span>统一资料库</span></button>
 <button class="nav-item" data-view="task-center"><span>任务中心</span></button>
@@ -94,7 +98,7 @@
 <button class="nav-item" data-view="knowledge-graph"><span>知识图谱</span></button>
 <button class="nav-item" data-view="deep-research"><span>AI 深度研究</span></button>
 <button class="nav-item" data-view="research-results"><span>研究成果</span></button>
-<a class="nav-item" href="/literature#community"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg><span>研究社区 · AI 助手</span></a></div>
+<a class="nav-item" href="/literature#community"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg><span>研究社区 · AI 助手</span></a></details>
 <div class="nav-group" role="group" aria-label="参考资料"><span class="nav-group-label">参考资料</span><details class="resource-nav" id="resource-nav"><summary class="nav-item nav-more"><span>参考资料</span><span aria-hidden="true">⌄</span></summary><div class="resource-menu"><button class="nav-item" data-view="standards"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg><span>考试标准</span></button><button class="nav-item" data-view="library">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h5v16H5zM14 4h5v16h-5zM10 8h4M10 12h4"/></svg><span>三科模拟卷</span>
         </button>
@@ -145,7 +149,7 @@
   <script src="workflows-engine.js?v=9c953275830f" defer></script>
   <script src="offline-workspace.js?v=45ae1a27fca5" defer></script>
   <script src="exam-touch.js?v=9e57ec437215" defer></script>
-  <script src="workflow-app.js?v=1ab9ba31512e" defer></script>
+  <script src="workflow-app.js?v=a7472c308f95" defer></script>
   <script src="mistakes.js?v=8711ef1a29d1" defer></script>
   <script src="writing.js?v=64f882dba1da" defer></script>
   <script src="difficulty-engine.js?v=bd41bb933704" defer></script>
@@ -158,7 +162,7 @@
   <script src="quality.js?v=e7aea48aa8e1" defer></script>
   <script src="study-long-term.js?v=d639eb3208e2" defer></script>
   <script src="study-planner.js?v=dbe9d63fc67c" defer></script>
-  <script src="today.js?v=2aad545ca55b" defer></script>
+  <script src="today.js?v=e9eb0179fd07" defer></script>
   <script src="admissions.js?v=f89aee7c683e" defer></script>
   <script src="project-workbench.js?v=f4b2a99add9c" defer></script>
   <script src="research-projects.js?v=e279b673ce88" defer></script>
@@ -177,6 +181,6 @@
   <script src="global-search.js?v=dd27f1e1da40" defer></script>
   <script src="work-tabs.js?v=fd7a27fa6819" defer></script>
   <script src="library-center.js?v=8683bc2ff1be" defer></script>
-  <script src="app.js?v=ea47ad1672e5" defer></script>
+  <script src="app.js?v=a7472c308f95" defer></script>
 </body>
 </html>

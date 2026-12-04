@@ -83,8 +83,30 @@ function navigate(view,setHash=true){
   else if(view==='exam-imports')ExamImports.render();
   else if(['schools','studio','oral','saved','mistakes','writing','community','standards','report','feedback'].includes(view))Hub.render(view);
   else ({library:renderLibrary,sources:renderSources,blueprint:renderBlueprint,records:renderRecords}[view]||renderLibrary)();
+  renderSectionNavigation(view);
   window.scrollTo({top:0,behavior:'instant'});
   if(typeof WorkTabs!=='undefined')WorkTabs.after();
+}
+function renderSectionNavigation(view){
+  const groups=[
+    [['admissions','招生与择校'],['schools','学校中心']],
+    [['studio','组卷与题库'],['exam-imports','试卷导入'],['community','共享题库'],['library','模拟卷']],
+    [['oral','口试训练'],['writing','作文与翻译'],['mistakes','错题复习']],
+    [['projects','研究项目'],['references','学术文献'],['deep-research','AI 深度研究'],['research-results','研究成果']],
+    [['library-center','我的资料'],['saved','学习档案'],['knowledge-graph','知识图谱'],['task-center','任务中心']]
+  ];
+  const group=groups.find(items=>items.some(([id])=>id===view));
+  if(!group)return;
+  const nav=document.createElement('nav');
+  nav.className='section-navigation';
+  nav.setAttribute('aria-label','本板块');
+  for(const [id,label] of group){
+    const link=document.createElement('a');
+    link.href='#'+id;link.textContent=label;
+    if(id===view)link.setAttribute('aria-current','page');
+    nav.append(link);
+  }
+  document.querySelector('#screen').prepend(nav);
 }
 function paperCard(p,index){
   const cls=p.subject==='数学'?'math':p.subject==='英语'?'english':'chinese';

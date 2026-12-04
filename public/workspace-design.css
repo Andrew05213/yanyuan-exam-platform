@@ -1,8 +1,8 @@
 /* Shared tokens and controls for the learning shell and the reading, analysis and research pages. */
 :root {
  --wachi-navy: #17293d;
- --wachi-ivory: #f8f6f1;
- --wachi-surface: #fffefa;
+ --wachi-ivory: #f1ede4;
+ --wachi-surface: #fffdf8;
  --wachi-line: #e0d8c9;
  --wachi-muted: #536170;
  --wachi-ochre: #775827;
@@ -79,3 +79,9 @@
 .wachi-workspace-dialog pre {max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto}
 .wachi-workspace-dialog fieldset {margin:12px 0;padding:10px;border:1px solid var(--wachi-line)}
 .wachi-workspace-dialog textarea {display:block;width:100%;margin-block:6px 10px}
+
+/* A quiet paper and indigo palette shared by reading and study surfaces. */
+.wachi-section,.academic-shell {background-color:#f1ede4}
+.wachi-header {border-top:4px solid #294a67;background:#fbf8f0}
+.wachi-brand {color:#213e58}
+.wachi-module-nav a[aria-current=page],.wachi-mobile-nav [aria-current=page] {background:#e4eced;color:#193d58}

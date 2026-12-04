@@ -254,3 +254,27 @@ dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto
 .essay-crop-surface img { display: block; max-width: 100%; max-height: 62vh; width: auto; height: auto; user-select: none; pointer-events: none; }
 .essay-crop-selection { position: absolute; border: 2px solid #d3a850; background: rgba(226, 191, 117, .25); box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .2); pointer-events: none; box-sizing: border-box; }
 .essay-crop-surface { overflow: hidden; }
+
+/* Navigation groups retain direct links while making the two study tracks easier to scan. */
+.ukiyo-group {width:100%;display:block}
+.ukiyo-group > summary {cursor:pointer;list-style:none;color:#f3e9d6;font-weight:700;padding:10px 12px;min-height:44px}
+.ukiyo-group > summary::-webkit-details-marker {display:none}
+.ukiyo-group > summary::after {content:"⌄";float:right}
+.ukiyo-group:not([open]) > summary::after {content:"›"}
+.ukiyo-group > .nav-item {padding-left:22px}
+.ukiyo-group + .nav-group {border:0;padding-left:0}
+.academic-shell,.academic-main {background-color:#f1ede4}
+.topbar {border-top:4px solid #294a67}
+
+.dashboard-hero {position:relative;overflow:hidden;isolation:isolate;background-color:#f5f1e7}
+.dashboard-hero::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#fbf8f0 0%,#fbf8f0ed 47%,#fbf8f055 100%),url('/assets/hokusai-great-wave.jpg') right 40% / auto 100% no-repeat;pointer-events:none}
+.dashboard-hero h1,.dashboard-hero p {color:#173b55}
+.ukiyo-credit {font-size:12px;color:#536170;margin:4px 0 16px}
+.ukiyo-credit a {color:#294a67}
+@media(max-width:900px){.dashboard-hero::before{background:linear-gradient(90deg,#fbf8f0f5 0%,#fbf8f0d9 62%,#fbf8f080 100%),url('/assets/hokusai-great-wave.jpg') right center / auto 100% no-repeat}}
+
+.section-navigation {display:flex;gap:6px;overflow-x:auto;margin:0 0 20px;border-bottom:1px solid #d6cebe}
+.section-navigation a {display:block;flex:0 0 auto;padding:10px 14px;color:#294a67;text-decoration:none;min-height:44px}
+.section-navigation a[aria-current=page] {font-weight:700;border-bottom:2px solid #ad4a2f;color:#173b55}
+.sidebar .ukiyo-group {display:block}
+.sidebar .ukiyo-group > .nav-item {padding-left:22px}
