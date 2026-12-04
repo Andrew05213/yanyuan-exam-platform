@@ -44,10 +44,19 @@ try {
     if(file.startsWith('0012_')){
       await db.prepare("INSERT INTO entries(user_id,id,title,content,status,updated_at) VALUES('migration-check','legacy-note','旧笔记','原正文','已读','2026-11-20T02:00:00Z')").run();
     }
+    if(file.startsWith('0032_')){
+      await db.prepare("INSERT INTO ai_usage_events(id,request_id,user_id,provider_id,provider_name,model,task,status,currency,input_tokens,pricing_snapshot,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
+        .bind('usage-00000000-0000-4000-8000-000000000001','legacy-qa','legacy-qa','provider-00000000-0000-4000-8000-000000000001','原 Provider','legacy-model','writing','success','USD',42,'{}','2026-11-01T00:00:00Z').run();
+    }
     for(const sql of readFileSync(path.join(root,'drizzle',file),'utf8').split('--> statement-breakpoint').map(s=>s.trim()).filter(Boolean)) {
       await db.prepare(sql).run();
     }
   }
+  const migrated=await db.prepare("SELECT model,input_tokens,execution_trace FROM ai_usage_events WHERE user_id='legacy-qa'").first();
+  assert.deepEqual(migrated,{model:'legacy-model',input_tokens:42,execution_trace:null});
+  const legacyHistory=await call('/api/ai-history','legacy-qa');
+  assert.equal(legacyHistory.body.items[0].status,'logged');
+  await db.prepare("DELETE FROM ai_usage_events WHERE user_id='legacy-qa'").run();
   const materials='/api/literature/materials';
   const getMaterials=async who=>{const r=await mf.dispatchFetch('https://study.test'+materials,{headers:{'oai-authenticated-user-id':who,'oai-authenticated-user-email':who+'@example.test'}});assert.equal(r.status,200);return r.json();};
   const catalog=await getMaterials('A');const hamlet=catalog.find(w=>w.id==='world_en-hamlet');assert.equal(hamlet.languageId,'en');assert.equal(catalog.find(w=>w.id==='genji').languageId,'ja');
@@ -124,6 +133,28 @@ try {
   assert.match(successful.body.feedback,/提供了文本支持/);
   stub('{}');
   assert.equal((await call(review,'B','POST',practice)).status,502);
+  const history='/api/ai-history';
+  assert.equal((await call(history,null)).status,401);
+  const calls=(await call(history,'B')).body.items;
+  assert.equal(calls.length,2);
+  const failedCall=calls.find(item=>item.status==='failed'),reviewCall=calls.find(item=>item.status==='review');
+  assert.match(failedCall.error,/校验/);
+  assert.equal((await call(history+'?id='+reviewCall.id,'A')).status,404);
+  assert.equal((await call(history,'A','POST',{id:reviewCall.id,action:'confirm'})).status,404);
+  assert.match((await call(history+'?id='+reviewCall.id,'B')).body.result,/提供了文本支持/);
+  assert.equal((await call(history,'B','POST',{id:reviewCall.id,action:'confirm'})).body.status,'confirmed');
+  assert.equal((await call(history,'B','POST',{id:reviewCall.id,action:'revise',note:'采用建议，修改论证范围。'})).body.status,'revised');
+  const detail=await call(history+'?id='+reviewCall.id,'B');
+  assert.equal(detail.body.revisionNote,'采用建议，修改论证范围。');
+  const staff=await call('/api/admin/usage?view=events','admin');
+  assert.equal(staff.status,200);
+  assert.ok(staff.body.rows.some(row=>row.id===reviewCall.id&&row.decision==='revised'&&row.template==='literature-interview-feedback-v1'));
+  assert.ok(staff.body.rows.some(row=>row.id===failedCall.id&&row.failure==='invalid-output'));
+  assert.doesNotMatch(JSON.stringify(staff.body),/修改论证范围|提供了文本支持/);
+  assert.equal((await call(history,'B','POST',{id:reviewCall.id,action:'clear-copy'})).status,200);
+  assert.equal((await call(history+'?id='+reviewCall.id,'B')).body.result,null);
+  const completed=(await call(history,'A')).body.items.find(item=>item.template==='topic-question-v1');
+  assert.deepEqual((await call(history+'?id='+completed.id,'A')).body.result,generated.body.items);
   const rows=(await db.prepare('SELECT user_id,task,status,input_tokens,cached_input_tokens,output_tokens,estimated_cost_micros FROM ai_usage_events ORDER BY user_id,status').all()).results;
   assert.equal(rows.length,4);
   assert.deepEqual(rows.map(row=>[row.user_id,row.task,row.status]),[

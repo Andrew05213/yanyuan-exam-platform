@@ -108,6 +108,7 @@ export function Practice({work,save,enabled,previous,owner}:{
       <p>表达提纲：提出判断 → 引用选段 → 解释细节 → 说明解释的边界。</p>
       <label>摘录一句原文或一项数据，注明出处<textarea maxLength={4000} value={evidence} onChange={e=>edit({evidence:e.target.value,feedback:""})}/></label>
       <label>你的首次回答<textarea maxLength={4000} value={answer} onChange={e=>edit({answer:e.target.value,feedback:""})}/></label>
+      <p>获取 AI 点评时会发送题目、选段和回答。通过校验的点评会保留在本人的 AI 使用记录中。</p>
       <button type="button" disabled={!enabled||!evidence.trim()||!answer.trim()} onClick={review}>获取 AI 点评和追问</button>
       <Dictation key={round.id} append={text=>setRound(current=>({...current,answer:(current.answer+text).slice(0,4000),feedback:""}))}/>
       {feedback&&<p style={{whiteSpace:"pre-wrap"}}>{feedback}</p>}

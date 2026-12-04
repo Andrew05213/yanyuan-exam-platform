@@ -62,8 +62,13 @@ export const aiTaskSettings=sqliteTable('ai_task_settings',{
 
 export const aiUsageEvents=sqliteTable('ai_usage_events',{
  id:text('id').primaryKey(),requestId:text('request_id').notNull(),userId:text('user_id').notNull(),providerId:text('provider_id').notNull(),providerName:text('provider_name').notNull(),model:text('model').notNull(),task:text('task').notNull(),status:text('status').notNull(),currency:text('currency').notNull(),
- inputTokens:integer('input_tokens'),cachedInputTokens:integer('cached_input_tokens'),outputTokens:integer('output_tokens'),estimatedCostMicros:text('estimated_cost_micros'),pricingSnapshot:text('pricing_snapshot').notNull(),elapsedMs:integer('elapsed_ms'),createdAt:text('created_at').notNull(),
+ inputTokens:integer('input_tokens'),cachedInputTokens:integer('cached_input_tokens'),outputTokens:integer('output_tokens'),estimatedCostMicros:text('estimated_cost_micros'),pricingSnapshot:text('pricing_snapshot').notNull(),elapsedMs:integer('elapsed_ms'),createdAt:text('created_at').notNull(),executionTrace:text('execution_trace'),
 },t=>[uniqueIndex('ai_usage_request_idx').on(t.providerId,t.requestId),index('ai_usage_user_date_idx').on(t.userId,t.createdAt),index('ai_usage_provider_date_idx').on(t.providerId,t.createdAt),index('ai_usage_date_idx').on(t.createdAt)]);
+
+export const aiPrivateResults=sqliteTable('ai_private_results',{
+ usageId:text('usage_id').notNull().primaryKey().references(()=>aiUsageEvents.id,{onDelete:'cascade'}),
+ ownerId:text('owner_id').notNull(),result:text('result').notNull(),createdAt:text('created_at').notNull(),
+},t=>[index('ai_private_results_owner_date_idx').on(t.ownerId,t.createdAt)]);
 
 export const adminAuditEvents=sqliteTable('admin_audit_events',{
  id:text('id').primaryKey(),actorId:text('actor_id').notNull(),action:text('action').notNull(),providerId:text('provider_id').notNull(),createdAt:text('created_at').notNull(),

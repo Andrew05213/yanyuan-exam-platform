@@ -225,6 +225,13 @@
       "when": 1795890000005,
       "tag": "0031_workspace_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1795890000006,
+      "tag": "0032_ai_execution_history",
+      "breakpoints": true
     }
   ]
 }

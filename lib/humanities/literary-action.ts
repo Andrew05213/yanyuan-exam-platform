@@ -25,9 +25,10 @@ export async function literaryAction(actor:Principal,id:string,rev:number,b:any)
   const fingerprint=await digest([actor.id,id,rev,doc.digest,nonce,target.provider.id,target.provider.revision]);
   if(b.action==="literaryPreview")return {nonce,fingerprint,destination};
   if(b.fingerprint!==fingerprint||b.confirm!==true)throw new AccessError("发送资料或模型已变化，请重新确认。",409);
+  const runId=crypto.randomUUID();
   const items=await runStudyAI(target,actor,"dh-"+fingerprint,"research-assistant",[
     {role:"system",content:literaryPrompt},
     {role:"user",content:JSON.stringify(passages(doc.body).map(p=>({passage:p.id,chapter:p.chapter,text:p.text})))}
-  ],raw=>validatedFindings(JSON.parse(raw).items,doc.body,true),{since:new Date(Date.now()-86400000).toISOString(),limit:12});
-  return {run:await saveAnalysis(actor.id,id,rev,"literary-ai",{items,model:destination.model})};
+  ],raw=>validatedFindings(JSON.parse(raw).items,doc.body,true),{since:new Date(Date.now()-86400000).toISOString(),limit:12},{template:"literary-interpretation-v1",source:{kind:"document",id,revision:String(rev)},output:{kind:"analysis",id:runId}});
+  return {run:await saveAnalysis(actor.id,id,rev,"literary-ai",{items,model:destination.model},runId)};
 }

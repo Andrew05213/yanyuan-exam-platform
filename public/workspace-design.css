@@ -76,3 +76,6 @@
 .wachi-error {max-width:580px;margin:8vh auto;padding:24px;color:var(--wachi-navy);background:var(--wachi-surface);border:1px solid var(--wachi-line);border-radius:var(--wachi-radius);font:16px/1.6 system-ui,sans-serif}
 .wachi-error h1 {font-family:var(--wachi-serif)}
 .wachi-error button,.wachi-error a {margin-right:12px}
+.wachi-workspace-dialog pre {max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto}
+.wachi-workspace-dialog fieldset {margin:12px 0;padding:10px;border:1px solid var(--wachi-line)}
+.wachi-workspace-dialog textarea {display:block;width:100%;margin-block:6px 10px}

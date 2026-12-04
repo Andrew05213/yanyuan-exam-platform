@@ -71,7 +71,45 @@
  bar.append(title,close);dialog.append(bar,body);document.body.append(dialog);
  let sequence=0;
  const fmt=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+ const aiStates={running:'生成中',unknown:'调用状态未知',review:'待审核',confirmed:'已确认',revised:'已修订',failed:'生成失败',unavailable:'结果不可用',logged:'已记录'};
+ const aiTasks={writing:'作文批改',translation:'译文批改',oral:'口试反馈','oral-audio':'录音分析','question-generation':'AI 出题','research-assistant':'研究助手','literature-feedback':'文学反馈','admissions-followup':'择校情境追问'};
+ const aiTitle=item=>item.template==='question-audit-v1'?'独立审题':(aiTasks[item.task]||item.task);
+ async function aiDetail(id,offset,started){
+  const progress=make('p','正在读取结果…');body.replaceChildren(progress);
+  progress.setAttribute('role','status');
+  try{
+   const data=await request('/api/ai-history?'+new URLSearchParams({id}));
+   if(started!==sequence)return;
+   const back=button('返回调用列表',()=>void show('ai',offset));body.replaceChildren(back,make('h3',aiTitle(data)),make('p',(aiStates[data.status]||data.status)+' · '+data.model));
+   if(data.error){const alert=make('p',data.error);alert.setAttribute('role','alert');body.append(alert);}
+   if(data.source||data.sources.length){
+    const refs=make('details');refs.append(make('summary','输入资料记录'));
+    for(const source of [data.source,...data.sources].filter(Boolean))refs.append(make('p',source.kind+' · '+source.id+(source.revision?' · '+source.revision:'')));
+    body.append(refs);
+   }
+   if(data.href)body.append(link('前往原工作区核对结果',data.href));
+   if(typeof data.result==='string')body.append(make('pre',data.result));
+   else if(data.result!==null){
+    const report=make('details');report.open=true;report.append(make('summary','查看已校验的输出'),make('pre',JSON.stringify(data.result,null,2)));body.append(report);
+   }else if(!data.href&&!data.error)body.append(make('p','这条记录没有可读取的结果副本。'));
+   if(data.reviewable){
+    const decision=make('fieldset'),legend=make('legend','记录我的采纳决定'),note=make('textarea'),label=make('label','修订说明'),status=make('p');
+    status.setAttribute('role','status');note.maxLength=600;note.value=data.revisionNote||'';label.append(note);
+    async function update(action){
+     decision.disabled=true;status.textContent='正在保存…';
+     try{
+      await request('/api/ai-history',{id,action,note:note.value});
+      if(started===sequence)await aiDetail(id,offset,started);
+     }catch(error){status.textContent=error.message;}finally{decision.disabled=false;}
+    }
+    decision.append(legend,label,button('确认采纳',()=>void update('confirm')),button('记录修订',()=>void update('revise')),status);
+    if(data.canClear)decision.append(button('清除结果副本',()=>{if(window.confirm('清除这条历史中的结果副本？调用记录会保留。'))void update('clear-copy');}));
+    body.append(decision);
+   }
+  }catch(error){if(started===sequence){progress.textContent=error.message;body.append(button('返回调用列表',()=>void show('ai',offset)));}}
+ }
  async function show(view,offset=0){
+  title.textContent=view==='ai'?'AI 使用记录':views[view]||views.history;
   const sequenceAtStart=++sequence;
   const loading=make('p','正在读取…');loading.setAttribute('role','status');body.replaceChildren(loading);
   try{
@@ -92,6 +130,20 @@
     body.replaceChildren(make('p',today.dueCount?'待复习笔记 '+today.dueCount+' 篇。':'目前没有到期待复习的笔记。'),list,link('查看今日学习','/#today'));
     return;
    }
+   if(view==='ai'){
+    const data=await request('/api/ai-history?'+new URLSearchParams({offset:String(offset)}));
+    if(sequenceAtStart!==sequence)return;
+    const list=make('ul');list.className='wachi-activity-list';
+    body.replaceChildren(make('p',data.items.length?'选择一项核对模型、输入来源、结果和审核状态。':'暂无 AI 使用记录。'),list);
+    for(const item of data.items){
+     const row=make('li'),info=make('div');
+     info.append(make('strong',aiTitle(item)),make('small',(aiStates[item.status]||item.status)+' · '+item.model+' · '+fmt.format(new Date(item.createdAt))));
+     row.append(info,button('打开记录',()=>void aiDetail(item.id,offset,++sequence)));list.append(row);
+    }
+    if(offset)body.append(button('上一页',()=>void show('ai',Math.max(0,offset-20))));
+    if(data.next!==null&&data.next<=2000)body.append(button('下一页',()=>void show('ai',data.next)));
+    return;
+   }
    const mode=view==='favorites'?'favorites':'recent';
    const data=await request('/api/workspace?'+new URLSearchParams({view:mode,offset:String(offset)}));
    if(sequenceAtStart!==sequence)return;
@@ -99,6 +151,7 @@
    for(const [key,label] of [['recent','最近操作'],['favorites','收藏']]){
     const tab=button(label,()=>void show(key));tab.setAttribute('aria-pressed',String(mode===key));tabs.append(tab);
    }
+   tabs.append(button('AI 使用记录',()=>void show('ai')));
    body.replaceChildren(tabs);
    if(mode==='recent'&&data.items.length){const resume=link('继续上次工作 · '+data.items[0].title,data.items[0].href);resume.className='wachi-workspace-resume';body.append(resume);}
    if(!data.items.length)body.append(make('p',mode==='favorites'?'暂未收藏资料。':'暂无最近操作。'));

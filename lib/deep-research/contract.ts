@@ -1,7 +1,7 @@
 import {clean,task,terms,type ResearchTask,type ResearchResult,type Evidence} from "../research-assistant-contract";
 export type Selection={kind:"private"|"reference";id:string;version:string};
 export type Decision={index:number;status:"accepted"|"revise"|"rejected";note:string};
-export type Run={title:string;question:string;language:string;task:ResearchTask;plan:string;projectId:string;selection:Selection[];analysis:null|{result:ResearchResult;sourceDigest:string;sources:Omit<Evidence,"text">[];model:string;host:string;at:string;reviews:Decision[]}};
+export type Run={title:string;question:string;language:string;task:ResearchTask;plan:string;projectId:string;selection:Selection[];analysis:null|{executionId?:string;result:ResearchResult;sourceDigest:string;sources:Omit<Evidence,"text">[];model:string;host:string;at:string;reviews:Decision[]}};
 export const safeId=(v:unknown):v is string=>typeof v==="string"&&/^[a-zA-Z0-9_-]{1,100}$/.test(v);
 export function selection(v:unknown):Selection[]{
  if(!Array.isArray(v)||v.length>4)throw Error("请选择最多四份材料。");

@@ -5,8 +5,7 @@ export async function version(owner:string,id:string,rev:number){
   if(!row)throw new AccessError("找不到此版本。",404);
   return {...row,metadata:JSON.parse(row.metadata)};
 }
-export async function saveAnalysis(owner:string,id:string,revision:number,kind:string,result:unknown){
-  const key=crypto.randomUUID();
+export async function saveAnalysis(owner:string,id:string,revision:number,kind:string,result:unknown,key=crypto.randomUUID()){
   await storage().prepare("INSERT INTO dh_analyses VALUES(?,?,?,?,?,?,?)").bind(owner,key,id,revision,kind,JSON.stringify(result),new Date().toISOString()).run();
   return key;
 }

@@ -5,5 +5,5 @@ export const metadata: Metadata = {
   icons: { icon: "/assets/mark.svg" },
 };
 export default function RootLayout({children}: Readonly<{children: React.ReactNode}>) {
-  return <html lang="zh-CN"><head><link rel="stylesheet" href="/workspace-design.css?v=650bd85b4ed4"/></head><body>{children}</body></html>;
+  return <html lang="zh-CN"><head><link rel="stylesheet" href="/workspace-design.css?v=24accc7ad094"/></head><body>{children}</body></html>;
 }
