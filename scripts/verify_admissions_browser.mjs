@@ -764,6 +764,15 @@ try{
   await js("Array.from(document.querySelectorAll('article')).find(a=>a.textContent.includes('物哀')&&a.querySelector('a[href*=genji]')).querySelector('a[href*=genji]').click()");
   await until("document.querySelector('.reader-work h3')?.textContent.includes('源氏物语')");
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+  await js("document.querySelector('[data-workspace-open=history]').click()");
+  await until("!!document.querySelector('.wachi-activity-tabs')");
+  await js("Array.from(document.querySelectorAll('.wachi-activity-tabs button')).find(b=>b.textContent==='AI 使用记录').click()");
+  await until("Array.from(document.querySelectorAll('.wachi-activity-list li')).some(row=>row.textContent.includes('AI 出题'))");
+  await js("Array.from(document.querySelectorAll('.wachi-activity-list li')).find(row=>row.textContent.includes('AI 出题')).querySelector('button').click()");
+  await until("document.querySelector('.wachi-workspace-dialog pre')?.textContent.includes('物哀')");
+  await js("Array.from(document.querySelectorAll('.wachi-workspace-dialog button')).find(b=>b.textContent==='确认采纳').click()");
+  await until("document.querySelector('.wachi-workspace-dialog')?.textContent.includes('已确认')");
+  await js("document.querySelector('.wachi-workspace-dialog header button').click()");
   console.log('PASS: versioned material → consent → AI generation and audit → private bank → scored attempt → knowledge recommendation at width '+width);
   console.log('PASS: real literature SPA aligned reading, cloud position, stale annotation and no-charge AI preview at width '+width);
   await send('Page.navigate',{url:base+'/literature#relations'});

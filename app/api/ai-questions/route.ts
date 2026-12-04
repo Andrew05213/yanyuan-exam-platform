@@ -107,7 +107,7 @@ export async function GET(request: Request) {
     let model = "";
     let endpointHost = "";
     try {
-      const {provider,url} = await studyAIProvider();
+      const {provider,url} = await studyAIProvider('question-generation');
       ready = true;
       model = provider.model;
       endpointHost = new URL(url).hostname;
@@ -165,7 +165,7 @@ export async function POST(request: Request) {
     const selection=body.ground!==undefined?groundSelection(body.ground):null;
     if(body.action==="preview"&&!selection)return reply({error:"请选择材料。"},400);
     const sources=selection?await loadGroundSources(request,user.id,selection):null;
-    const groundTarget=selection?await studyAIProvider():null;
+    const groundTarget=selection?await studyAIProvider('question-generation'):null;
     const destination=groundTarget?{host:new URL(groundTarget.url).hostname,model:groundTarget.provider.model}:null;
     const fingerprint=groundTarget&&sources?await groundFingerprint({user:user.id,plan,selection,sources,provider:groundTarget.provider.id,revision:groundTarget.provider.revision,destination}):null;
     if(body.action==="preview")return reply({sources,plan,destination,fingerprint});
@@ -197,7 +197,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const target = groundTarget||await studyAIProvider();
+    const target = groundTarget||await studyAIProvider('question-generation');
     const {provider} = target;
     const stamp = new Date(now).toISOString();
     try {
@@ -227,7 +227,8 @@ export async function POST(request: Request) {
     ],text => sources?parseGroundedGeneration(text,plan,sources,id):parseGeneration(text,plan),{
       since:new Date(now-AI_GENERATION_LIMITS.dailySeconds*1000).toISOString(),
       limit:AI_GENERATION_LIMITS.maxPerDay,
-    });
+    },{template:sources?"grounded-question-v1":"topic-question-v1",output:{kind:"question-job",id},
+      sources:sources?.map(({kind,id,version})=>({kind:kind==="private"?"note":kind==="text"?"document":kind,id,revision:version}))});
     // The second call is independently billed and remains inside the existing daily usage cap.
     if(["英语","语文","数学"].includes(plan.subject)){
       checkExamQuality(items);
@@ -237,7 +238,7 @@ export async function POST(request: Request) {
         ],text=>checkAudit(text,items),{
           since:new Date(now-AI_GENERATION_LIMITS.dailySeconds*1000).toISOString(),
           limit:AI_GENERATION_LIMITS.maxPerDay,
-        });
+        },{template:"question-audit-v1",source:{kind:"question-job",id}});
       } catch {
         throw new AccessError("独立审题未通过或模型审核未完成；本次不保存题目，请减少题量后重试。",422);
       }

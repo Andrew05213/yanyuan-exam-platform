@@ -24,6 +24,13 @@ try{
  const saved=(await call('/api/archive?id='+record.id,'A')).body;eq(saved.payload.aiGrades['1'].assessment.score,80);eq(saved.payload.total,16);eq(saved.payload.objectiveScore,0);eq(saved.payload.pendingSubjective,0);
  eq((await call('/api/ai-grading','A',body)).body.status,'succeeded');eq(requests,1);
  eq((await call('/api/ai-grading?jobId='+result.body.jobId,'B')).status,404);
+ const gradingHistory=await call('/api/ai-history','A');
+ const trace=gradingHistory.body.items[0];
+ eq(trace.source,{kind:'record',id:record.id,revision:'1'});
+ eq(trace.status,'review');
+ eq((await call('/api/ai-history?id='+trace.id,'A')).body.result.assessment.score,80);
+ eq((await call('/api/ai-history?id='+trace.id,'admin')).status,404);
+
  const usage=await db.prepare('SELECT * FROM ai_usage_events').all();eq(usage.results.length,1);const event=usage.results[0];eq(event.user_id,'A');eq(event.input_tokens,100);eq(event.cached_input_tokens,40);eq(event.output_tokens,20);eq(event.estimated_cost_micros,'300');eq(event.status,'success');
  eq((await call('/api/archive','A',{...record,expectedRevision:saved.revision,payload:{...saved.payload,aiGrades:{1:{assessment:{score:100}}}}})).status,400);
  eq((await call('/api/archive','A',{id:'qa-oral',kind:'oral-attempt',schoolId:'pku',title:'Oral',payload:{answer:'My oral answer',item:{prompt:'Explain your choice'}},expectedRevision:0})).status,201);

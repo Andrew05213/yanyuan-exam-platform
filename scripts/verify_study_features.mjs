@@ -124,6 +124,28 @@ try {
   assert.match(successful.body.feedback,/提供了文本支持/);
   stub('{}');
   assert.equal((await call(review,'B','POST',practice)).status,502);
+  const history='/api/ai-history';
+  assert.equal((await call(history,null)).status,401);
+  const calls=(await call(history,'B')).body.items;
+  assert.equal(calls.length,2);
+  const failedCall=calls.find(item=>item.status==='failed'),reviewCall=calls.find(item=>item.status==='review');
+  assert.match(failedCall.error,/校验/);
+  assert.equal((await call(history+'?id='+reviewCall.id,'A')).status,404);
+  assert.equal((await call(history,'A','POST',{id:reviewCall.id,action:'confirm'})).status,404);
+  assert.match((await call(history+'?id='+reviewCall.id,'B')).body.result,/提供了文本支持/);
+  assert.equal((await call(history,'B','POST',{id:reviewCall.id,action:'confirm'})).body.status,'confirmed');
+  assert.equal((await call(history,'B','POST',{id:reviewCall.id,action:'revise',note:'采用建议，修改论证范围。'})).body.status,'revised');
+  const detail=await call(history+'?id='+reviewCall.id,'B');
+  assert.equal(detail.body.revisionNote,'采用建议，修改论证范围。');
+  const staff=await call('/api/admin/usage?view=events','admin');
+  assert.equal(staff.status,200);
+  assert.ok(staff.body.rows.some(row=>row.id===reviewCall.id&&row.decision==='revised'&&row.template==='literature-interview-feedback-v1'));
+  assert.ok(staff.body.rows.some(row=>row.id===failedCall.id&&row.failure==='invalid-output'));
+  assert.doesNotMatch(JSON.stringify(staff.body),/修改论证范围|提供了文本支持/);
+  assert.equal((await call(history,'B','POST',{id:reviewCall.id,action:'clear-copy'})).status,200);
+  assert.equal((await call(history+'?id='+reviewCall.id,'B')).body.result,null);
+  const completed=(await call(history,'A')).body.items.find(item=>item.template==='topic-question-v1');
+  assert.deepEqual((await call(history+'?id='+completed.id,'A')).body.result,generated.body.items);
   const rows=(await db.prepare('SELECT user_id,task,status,input_tokens,cached_input_tokens,output_tokens,estimated_cost_micros FROM ai_usage_events ORDER BY user_id,status').all()).results;
   assert.equal(rows.length,4);
   assert.deepEqual(rows.map(row=>[row.user_id,row.task,row.status]),[

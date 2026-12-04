@@ -1,10 +1,11 @@
 import {adminDb} from './admin-access';
 import {AdminInputError,estimateCostMicros,validateUsage,type Pricing,type UsageCounts,CURRENCIES} from './admin-contracts';
+import type {ExecutionTrace} from './ai-execution';
 import {AccessError,type Principal} from './user-access';
 
 export type BillingProvider={id:string;name:string;model:string;currency:string;revision:number;pricing:Pricing};
 const tasks=['writing','translation','oral','oral-audio','question-generation','literature-feedback','research-assistant','admissions-followup'] as const;
-export type UsageEvent={requestId:string;task:typeof tasks[number];status:'success'|'error'|'unknown';counts:UsageCounts;elapsedMs?:number|null};
+export type UsageEvent={requestId:string;task:typeof tasks[number];status:'success'|'error'|'unknown';counts:UsageCounts;elapsedMs?:number|null;trace?:ExecutionTrace};
 
 // Call only from server-side model execution, using a trusted user and a pricing
 // snapshot taken before the request. There is deliberately no public ingestion API.
@@ -18,7 +19,7 @@ export async function recordAIUsage(user:Principal,provider:BillingProvider,even
  const cost=estimateCostMicros(event.counts,provider.pricing),id='usage-'+crypto.randomUUID(),db=adminDb();
  const snapshot=JSON.stringify({revision:provider.revision,inputPriceMicros:provider.pricing.inputPriceMicros,cachedInputPriceMicros:provider.pricing.cachedInputPriceMicros,outputPriceMicros:provider.pricing.outputPriceMicros});
  const guard=quota?'(SELECT COUNT(*) FROM ai_usage_events WHERE user_id=? AND task=? AND created_at>=?) < ?':'1';
- const r=await db.prepare('INSERT INTO ai_usage_events(id,request_id,user_id,provider_id,provider_name,model,task,status,currency,input_tokens,cached_input_tokens,output_tokens,estimated_cost_micros,pricing_snapshot,elapsed_ms,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE '+guard+' ON CONFLICT(provider_id,request_id) DO NOTHING').bind(id,event.requestId,user.id,provider.id,provider.name,provider.model,event.task,event.status,provider.currency,event.counts.inputTokens,event.counts.cachedInputTokens,event.counts.outputTokens,cost,snapshot,event.elapsedMs??null,new Date().toISOString(),...(quota?[user.id,event.task,quota.since,quota.limit]:[])).run();
+ const r=await db.prepare('INSERT INTO ai_usage_events(id,request_id,user_id,provider_id,provider_name,model,task,status,currency,input_tokens,cached_input_tokens,output_tokens,estimated_cost_micros,pricing_snapshot,elapsed_ms,created_at,execution_trace) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE '+guard+' ON CONFLICT(provider_id,request_id) DO NOTHING').bind(id,event.requestId,user.id,provider.id,provider.name,provider.model,event.task,event.status,provider.currency,event.counts.inputTokens,event.counts.cachedInputTokens,event.counts.outputTokens,cost,snapshot,event.elapsedMs??null,new Date().toISOString(),event.trace?JSON.stringify(event.trace):null,...(quota?[user.id,event.task,quota.since,quota.limit]:[])).run();
  if(!r.meta.changes){const old=await db.prepare('SELECT id,user_id,task,input_tokens,cached_input_tokens,output_tokens FROM ai_usage_events WHERE provider_id=? AND request_id=?').bind(provider.id,event.requestId).first<any>();if(!old&&quota)throw new AccessError('AI 请求次数已达上限，请稍后重试。',429);if(!old||old.user_id!==user.id||old.task!==event.task||(mode!=='reserve'&&(old.input_tokens!==event.counts.inputTokens||old.cached_input_tokens!==event.counts.cachedInputTokens||old.output_tokens!==event.counts.outputTokens)))throw new AdminInputError('重复请求的用量内容不一致。');return {id:old.id,duplicate:true};}
  return {id,duplicate:false};
 }
@@ -30,7 +31,7 @@ function dateOnly(value:string){
 
 export async function finalizeAIUsage(user:Principal,provider:BillingProvider,event:UsageEvent){
  validateUsage(event.counts);const cost=estimateCostMicros(event.counts,provider.pricing),db=adminDb();
- const r=await db.prepare("UPDATE ai_usage_events SET status=?,input_tokens=?,cached_input_tokens=?,output_tokens=?,estimated_cost_micros=?,elapsed_ms=? WHERE provider_id=? AND request_id=? AND user_id=? AND task=? AND status='unknown' AND input_tokens IS NULL AND cached_input_tokens IS NULL AND output_tokens IS NULL").bind(event.status,event.counts.inputTokens,event.counts.cachedInputTokens,event.counts.outputTokens,cost,event.elapsedMs??null,provider.id,event.requestId,user.id,event.task).run();
+ const r=await db.prepare("UPDATE ai_usage_events SET status=?,input_tokens=?,cached_input_tokens=?,output_tokens=?,estimated_cost_micros=?,elapsed_ms=?,execution_trace=COALESCE(?,execution_trace) WHERE provider_id=? AND request_id=? AND user_id=? AND task=? AND status='unknown' AND input_tokens IS NULL AND cached_input_tokens IS NULL AND output_tokens IS NULL").bind(event.status,event.counts.inputTokens,event.counts.cachedInputTokens,event.counts.outputTokens,cost,event.elapsedMs??null,event.trace?JSON.stringify(event.trace):null,provider.id,event.requestId,user.id,event.task).run();
  if(!r.meta.changes){const old=await db.prepare('SELECT status,input_tokens,cached_input_tokens,output_tokens FROM ai_usage_events WHERE provider_id=? AND request_id=? AND user_id=? AND task=?').bind(provider.id,event.requestId,user.id,event.task).first<any>();if(!old||old.status!==event.status||old.input_tokens!==event.counts.inputTokens||old.cached_input_tokens!==event.counts.cachedInputTokens||old.output_tokens!==event.counts.outputTokens)throw new AdminInputError('用量状态已更新，不能覆盖。');}
 }
 export function usageQuery(params:URLSearchParams){
@@ -73,8 +74,8 @@ export async function readUsage(params:URLSearchParams){
  }else{
   const join=' FROM ai_usage_events e LEFT JOIN site_users u ON u.id=e.user_id WHERE '+eventWhere;
   const count=await db.prepare('SELECT COUNT(*) AS n'+join).bind(...eventValues).first<{n:number}>();total=count?.n||0;
-  const result=await db.prepare('SELECT e.id,e.request_id,e.user_id,u.email,u.display_name,e.provider_name,e.model,e.task,e.status,e.currency,e.input_tokens,e.cached_input_tokens,e.output_tokens,e.estimated_cost_micros,e.elapsed_ms,e.created_at'+join+' ORDER BY e.created_at DESC,e.id DESC LIMIT ? OFFSET ?').bind(...eventValues,q.limit,q.offset).all<any>();
-  rows=result.results.map(r=>({id:r.id,requestId:r.request_id,userId:r.user_id,email:r.email,displayName:r.display_name,providerName:r.provider_name,model:r.model,task:r.task,status:r.status,currency:r.currency,inputTokens:r.input_tokens,cachedInputTokens:r.cached_input_tokens,outputTokens:r.output_tokens,estimatedCostMicros:r.estimated_cost_micros,elapsedMs:r.elapsed_ms,createdAt:r.created_at}));
+  const result=await db.prepare("SELECT e.id,e.request_id,e.user_id,u.email,u.display_name,e.provider_name,e.model,e.task,e.status,e.currency,e.input_tokens,e.cached_input_tokens,e.output_tokens,e.estimated_cost_micros,e.elapsed_ms,e.created_at,json_extract(e.execution_trace,'$.template') AS template,json_extract(e.execution_trace,'$.failure') AS failure,json_extract(e.execution_trace,'$.decision') AS decision"+join+' ORDER BY e.created_at DESC,e.id DESC LIMIT ? OFFSET ?').bind(...eventValues,q.limit,q.offset).all<any>();
+  rows=result.results.map(r=>({id:r.id,requestId:r.request_id,userId:r.user_id,email:r.email,displayName:r.display_name,providerName:r.provider_name,model:r.model,task:r.task,status:r.status,currency:r.currency,inputTokens:r.input_tokens,cachedInputTokens:r.cached_input_tokens,outputTokens:r.output_tokens,estimatedCostMicros:r.estimated_cost_micros,elapsedMs:r.elapsed_ms,createdAt:r.created_at,template:r.template,failure:r.failure,decision:r.decision}));
  }
  return {range:{from:q.from,to:q.to,timeZone:'Asia/Shanghai'},view:q.view,totals:totals.results.map(r=>({currency:r.currency,...statistics(r)})),rows,pagination:{page:q.page,limit:q.limit,total,pages:Math.max(1,Math.ceil(total/q.limit))},costBasis:'configured_price_estimate',gradingServiceStatus:'integrated'};
 }

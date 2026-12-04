@@ -6,6 +6,7 @@ declare namespace Cloudflare {
     ADMIN_USER_IDS?: string;
     AI_CREDENTIALS_ENCRYPTION_KEY?: string;
     AI_MODEL_HOSTS?: string;
+    AI_TASK_PROVIDERS?: string;
     ORAL_AUDIO_PROVIDER_ID?: string;
     AI_OPENAI_RELAY_URL?: string;
     AI_OPENAI_RELAY_TOKEN?: string;
