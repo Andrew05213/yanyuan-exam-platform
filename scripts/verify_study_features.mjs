@@ -110,6 +110,7 @@ try {
   assert.equal((await call(questions+'?requestId='+request.requestId,'B')).body.recordedCalls,0);
   const recoveredJob=await call(questions+'?requestId='+request.requestId+'&result=1','A');
   assert.equal(recoveredJob.status,200);assert.deepEqual(recoveredJob.body.items,generated.body.items);
+  assert.deepEqual(recoveredJob.body.qualityAudit,generated.body.qualityAudit);
   assert.equal(recoveredJob.body.progress.calls.length,2);assert.equal(recoveredJob.body.deduplicated,true);
   const foreignJob=await call(questions+'?requestId='+request.requestId+'&result=1','B');
   assert.equal(foreignJob.body.items,null);assert.equal(foreignJob.body.progress.stage,'waiting');
@@ -154,7 +155,19 @@ try {
   assert.equal((await call(history,'B','POST',{id:reviewCall.id,action:'clear-copy'})).status,200);
   assert.equal((await call(history+'?id='+reviewCall.id,'B')).body.result,null);
   const completed=(await call(history,'A')).body.items.find(item=>item.template==='topic-question-v1');
-  assert.deepEqual((await call(history+'?id='+completed.id,'A')).body.result,generated.body.items);
+  const questionHistory=await call(history+'?id='+completed.id,'A');
+  assert.deepEqual(questionHistory.body.result,generated.body.items);
+  assert.deepEqual(questionHistory.body.qualityAudit,[{n:1,ok:true,answer:'C',reason:'第三人称单数'}]);
+  assert.equal((await call(history+'?id='+completed.id,'B')).status,404);
+  const legacyJob=await db.prepare("UPDATE ai_question_jobs SET result=? WHERE id=(SELECT json_extract(execution_trace,'$.output.id') FROM ai_usage_events WHERE id=?) AND owner_id=?")
+    .bind(JSON.stringify(generated.body.items),completed.id,'A').run();
+  assert.equal(legacyJob.meta.changes,1);
+  const legacyQuestionHistory=await call(history+'?id='+completed.id,'A');
+  assert.deepEqual(legacyQuestionHistory.body.result,generated.body.items);
+  assert.equal(legacyQuestionHistory.body.qualityAudit,undefined);
+  const legacyRecovered=await call(questions+'?requestId='+request.requestId+'&result=1','A');
+  assert.deepEqual(legacyRecovered.body.items,generated.body.items);
+  assert.deepEqual(legacyRecovered.body.qualityAudit,[]);
   const rows=(await db.prepare('SELECT user_id,task,status,input_tokens,cached_input_tokens,output_tokens,estimated_cost_micros FROM ai_usage_events ORDER BY user_id,status').all()).results;
   assert.equal(rows.length,4);
   assert.deepEqual(rows.map(row=>[row.user_id,row.task,row.status]),[

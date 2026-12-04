@@ -631,8 +631,11 @@ const AIStudio = {
       return;
     }
     const total = this.state.items.reduce((n, item) => n + item.questions.length, 0);
+    const audit=Array.isArray(this.state.meta?.qualityAudit)?this.state.meta.qualityAudit:[];
+    const auditHtml=this.state.previewMode==='review'&&audit.length?'<details class="hub-panel ai-quality-audit" open><summary>独立审题记录 · '+audit.length+' 道均通过</summary><ol>'+audit.map(row=>'<li><strong>第 '+this.escape(row.n)+' 题</strong><p>'+this.escape(row.reason)+'</p></li>').join('')+'</ol><p class="hub-form-note">自动审题只提供第二道检查，不替代你对材料、答案与解析的最终核对。</p></details>':'';
     box.innerHTML = `<div class="section-top"><div><span class="hub-kicker">生成结果 · 请核对后再保存</span><h2>${total} 题 · ${this.escape(this.state.meta?.model || '')} · ${((this.state.meta?.elapsedMs || 0) / 1000).toFixed(1)} 秒</h2><p class="hub-form-note">生成内容标注为“AI 生成 · 待审核”。保存后可在“我的题库”查看，并被并入组卷库存。</p></div><span class="version-pill">待审核</span></div>
       <div class="studio-actions"><button class="btn ${this.state.previewMode==='practice'?'primary':'secondary'}" type="button" data-ai-action="practice-mode" aria-pressed="${this.state.previewMode==='practice'}">练习预览（隐藏答案）</button><button class="btn ${this.state.previewMode==='review'?'primary':'secondary'}" type="button" data-ai-action="review-mode" aria-pressed="${this.state.previewMode==='review'}">审核模式（显示解析）</button><button class="btn secondary" type="button" data-ai-action="compose-ai">开始选中题目练习</button></div>
+      ${auditHtml}
       <div class="ai-preview-list">${this.state.items.map((item) => this.previewItem(item)).join('')}</div>
       <div class="studio-actions">
         <button class="btn primary" type="button" data-ai-action="save">保存选中到我的题库</button>

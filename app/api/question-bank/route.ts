@@ -70,7 +70,7 @@ export async function POST(request: Request) {
     const jobs=new Map<string,any[]>(),groundEvidence:Parameters<typeof verifySavedGroundEvidence>[2]=[];
     for(const item of items){if(!item.sourceJobId)continue;
       let generated=jobs.get(item.sourceJobId);
-      if(!generated){const row=await adminDb().prepare("SELECT result FROM ai_question_jobs WHERE id=? AND owner_id=? AND status='succeeded'").bind(item.sourceJobId,user.id).first<{result:string}>();if(!row)throw new AccessError("材料出题记录不存在。",404);generated=JSON.parse(row.result) as any[];jobs.set(item.sourceJobId,generated);}
+      if(!generated){const row=await adminDb().prepare("SELECT result FROM ai_question_jobs WHERE id=? AND owner_id=? AND status='succeeded'").bind(item.sourceJobId,user.id).first<{result:string}>();if(!row)throw new AccessError("材料出题记录不存在。",404);const stored=JSON.parse(row.result),items=Array.isArray(stored)?stored:stored?.items;if(!Array.isArray(items))throw new AccessError("材料出题记录无法核验，请重新生成。",503);generated=items as any[];jobs.set(item.sourceJobId,generated);}
       const original=generated.find(x=>x.id===item.id);
       if(!original||JSON.stringify(validateBankItem(original))!==JSON.stringify(item))throw new AccessError("材料出题结果与原始生成记录不一致。",409);
       groundEvidence.push(...item.questions.flatMap(q=>q.evidence||[]));
