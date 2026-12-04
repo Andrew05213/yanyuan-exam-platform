@@ -60,3 +60,13 @@ const agnon=queryNetwork(new URLSearchParams({id:"event:nobel-literature:1966"})
 assert.equal(agnon.edges.length,2);
 assert.ok(agnon.edges.every(edge=>edge.citation.url.endsWith("/1966/summary/")));
 assert.ok(queryNetwork(new URLSearchParams({id:"author:mo-yan"})).edges.some(edge=>edge.year===2012&&edge.type==="获奖"));
+
+const traced=queryNetwork(new URLSearchParams({transmission:"tang-haiku-imagism"})).route;
+assert.deepEqual(traced.steps.map(step=>step.type),["文学接受","推动","形式借鉴","流派支系"]);
+const branching=queryNetwork(new URLSearchParams({id:"school:romanticism"})).edges;
+assert.ok(branching.some(edge=>edge.to==="school:symbolism"&&edge.type==="传承"));
+assert.ok(branching.some(edge=>edge.to==="school:imagism"&&edge.type==="反拨"));
+const naturalism=queryNetwork(new URLSearchParams({id:"school:japan-naturalism"})).edges;
+assert.ok(naturalism.some(edge=>edge.to==="school:shirakaba"&&edge.type==="审美对照"));
+assert.equal(new Set(relations.map(edge=>JSON.stringify([edge.from,edge.to,edge.type]))).size,
+  new Set(relations.filter(edge=>!edge.source.startsWith("movement:")).map(edge=>JSON.stringify([edge.from,edge.to,edge.type]))).size+40);

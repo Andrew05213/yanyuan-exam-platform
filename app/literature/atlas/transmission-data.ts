@@ -87,6 +87,16 @@ export const transmissionRoutes: Route[] = [
     {from:"work:genji",to:"work:kawabata-lecture",method:"经典评述",where:"斯德哥尔摩",language:"日文讲演及英文档案",when:"1968"},
     {from:"work:kawabata-lecture",to:"work:oe-lecture",method:"题名回应",where:"斯德哥尔摩",language:"日文讲演及英文档案",when:"1994"},
   ]},
+  {id:"tang-haiku-imagism",title:"从唐诗、俳句到英语意象主义",description:"从芭蕉对李白的致意出发，沿日本短诗在英语现代诗中的形式借鉴继续阅读。",steps:[
+    {from:"author:li-bai",to:"author:catalog:research_2",method:"阅读与致意",where:"中国至日本",language:"汉文至日文",when:"十七世纪"},
+    {from:"author:catalog:research_2",to:"thought:haiku",method:"发句写作",where:"日本",language:"日文",when:"十七世纪"},
+    {from:"thought:haiku",to:"school:imagism",method:"形式借鉴",where:"日本至英美",language:"日文与英语",when:"二十世纪初"},
+    {from:"school:imagism",to:"school:modernism",method:"流派支系",where:"英美",language:"英语",when:"二十世纪初"},
+  ]},
+  {id:"romanticism-to-surrealism",title:"从浪漫主义到象征主义、超现实主义",description:"沿诗歌史的传承关系查阅三个流派，并可从关系网络继续探索达达主义与意象主义。",steps:[
+    {from:"school:romanticism",to:"school:symbolism",method:"审美传统延续",where:"欧洲，尤其法国",language:"法语等",when:"十九世纪"},
+    {from:"school:symbolism",to:"school:surrealism",method:"诗歌先驱与后继",where:"法国",language:"法语",when:"十九世纪末至二十世纪初"},
+  ]},
 ];
 
 export const comparisonNotes: Record<string,{background:string;form:string;themes:string[];source:string}> = {
