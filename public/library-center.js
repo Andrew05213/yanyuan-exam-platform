@@ -63,8 +63,21 @@ const LibraryCenter=(()=>{
  }
  function scheduler(root){
   const params=new URLSearchParams(location.search),doc=params.get('taskDocument')||'';
-  root.innerHTML='<section class="hub-panel"><form id="task-settings"><fieldset><legend>任务设置</legend><label>任务类型<select id="task-kind">'+options(tasks,doc?'document':'admissions')+'</select></label><p data-task-description></p><div data-task-settings></div></fieldset></form><p role="status" data-task-status></p></section><section class="hub-panel"><h2>运行记录</h2><ul class="project-list" data-task-log></ul></section>';
-  const fields=root.querySelector('fieldset'),kind=root.querySelector('#task-kind'),settings=root.querySelector('[data-task-settings]'),status=root.querySelector('[data-task-status]'),log=root.querySelector('[data-task-log]'),description=root.querySelector('[data-task-description]');
+  root.innerHTML='<section class="hub-panel"><div class="section-top"><h2>后台调度状态</h2><a href="/api/health">查看完整健康检查</a></div><p role="status" data-scheduler-health>正在检查后台触发…</p><button type="button" class="btn secondary" data-scheduler-refresh>重新检查</button></section><section class="hub-panel"><form id="task-settings"><fieldset><legend>任务设置</legend><label>任务类型<select id="task-kind">'+options(tasks,doc?'document':'admissions')+'</select></label><p data-task-description></p><div data-task-settings></div></fieldset></form><p role="status" data-task-status></p></section><section class="hub-panel"><h2>运行记录</h2><ul class="project-list" data-task-log></ul></section>';
+  const fields=root.querySelector('fieldset'),kind=root.querySelector('#task-kind'),settings=root.querySelector('[data-task-settings]'),status=root.querySelector('[data-task-status]'),log=root.querySelector('[data-task-log]'),description=root.querySelector('[data-task-description]'),healthStatus=root.querySelector('[data-scheduler-health]'),healthRefresh=root.querySelector('[data-scheduler-refresh]');
+  async function checkHealth(){
+   healthRefresh.disabled=true;healthStatus.textContent='正在检查后台调度…';
+   try{const response=await fetch('/api/health',{cache:'no-store'}),health=await response.json(),scheduler=health.checks?.scheduler,schema=health.checks?.schema;
+    if(schema?.status!=='ok')healthStatus.textContent='数据库结构尚未通过验收：请核对 0033/0034 迁移。';
+    else if(scheduler?.status==='ok')healthStatus.textContent='后台调度正常 · 最近触发 '+Hub.dateText(scheduler.lastScheduledAt,true)+' · 约 '+scheduler.ageMinutes+' 分钟前。';
+    else if(scheduler?.status==='unobserved')healthStatus.textContent='尚未观测到后台触发。请核对 Worker Cron 配置；首次触发后此处会显示时间。';
+    else if(scheduler?.status==='stale')healthStatus.textContent='后台触发已超过 70 分钟，尚不能确认定时任务正常运行。';
+    else if(scheduler?.status==='clock_skew')healthStatus.textContent='后台调度时间异常，请核对 Worker 运行环境时间。';
+    else healthStatus.textContent='后台调度状态暂不可用，请稍后重新检查。';
+   }catch{healthStatus.textContent='暂时无法读取后台调度状态，请检查网络后重试。';}
+   finally{healthRefresh.disabled=false;}
+  }
+  healthRefresh.onclick=()=>void checkHealth();void checkHealth();
   let data,docs=[],busy=false,firstTarget=doc;
   function draw(){
    const key=kind.value,row=data?.tasks.find(t=>t.kind===key);
