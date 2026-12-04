@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {auditInput,checkExamQuality,checkAudit} from '../lib/exam-quality.ts';
+import {auditInput,auditSystem,checkExamQuality,checkAudit} from '../lib/exam-quality.ts';
 const q={stem:'Which result follows?',options:['A. one','two','three','four'],answer:'A',analysis:'故选 A。'};
 const item={text:'',questions:[q]};
 assert.equal(checkExamQuality([item]).length,1);
@@ -11,6 +11,8 @@ assert.throws(()=>checkExamQuality([item,{...item,questions:[{...q,stem:'Which r
 assert.doesNotThrow(()=>checkExamQuality([{...item,subject:'数学',questions:[{...q,options:['-2','2','1/2','12']}]}]));
 const review={reviews:[{n:1,ok:true,answer:'A',reason:'独立计算确认'}]};
 assert.equal(checkAudit(JSON.stringify(review),[item]),true);
+for(const rule of ['英语阅读','完形填空','七选五','改错题','中译英','作文题','答案唯一性','原文段落'])assert.ok(auditSystem.includes(rule),rule);
+const evidence={kind:'text',id:'text-1',title:'原文',version:'2',language:'en',paragraph:3,quote:'An exact quote.'};const grounded=JSON.parse(auditInput([{...item,subject:'英语',section:'reading',difficulty:'进阶',text:'Passage text',paragraphs:['Paragraph 1'],questions:[{...q,evidence:[evidence]}]}]));assert.equal(grounded.items[0].paragraphs[0],'Paragraph 1');assert.equal(grounded.items[0].questions[0].evidence[0].paragraph,3);
 for(const bad of [{reviews:[]},{reviews:[{...review.reviews[0],answer:'B'}]},{reviews:[{...review.reviews[0],ok:false}]}])assert.throws(()=>checkAudit(JSON.stringify(bad),[item]));
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const ctx=vm.createContext({});for(const p of ['hub-engine','difficulty-engine'])vm.runInContext(read('public/'+p+'.js'),ctx);
