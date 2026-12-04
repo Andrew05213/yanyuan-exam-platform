@@ -191,3 +191,9 @@ export const workspaceTaskRuns=sqliteTable('workspace_task_runs',{
   primaryKey({columns:[t.ownerId,t.kind,t.slot]}),
   foreignKey({columns:[t.ownerId,t.kind],foreignColumns:[workspaceTasks.ownerId,workspaceTasks.kind]}).onDelete('cascade'),
 ]);
+
+export const workspaceSchedulerHeartbeat=sqliteTable('workspace_scheduler_heartbeat',{
+  id:text('id').primaryKey().notNull(),
+  scheduledAt:text('scheduled_at').notNull(),
+  recordedAt:text('recorded_at').notNull(),
+});
