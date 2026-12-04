@@ -20,6 +20,7 @@ const allowedHosts = (process.env.YANYUAN_ALLOWED_HOSTS || "")
 const localBindingConfig = {
   main: "./worker/index.ts",
   compatibility_flags: ["nodejs_compat"],
+  triggers: {crons:["*/15 * * * *"]},
   d1_databases: d1
     ? [
         {

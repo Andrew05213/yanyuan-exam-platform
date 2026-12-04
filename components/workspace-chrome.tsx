@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,type ReactNode} from "react";
 
-const modules=[["学习中心","/#today"],["全球文学","/literature"],["数字人文","/humanities"],["研究工作台","/#projects"],["知识中心","/#knowledge-graph"]] as const;
+const modules=[["学习中心","/#today"],["全球文学","/literature"],["数字人文","/humanities"],["研究工作台","/#projects"],["统一资料库","/#library-center"],["任务中心","/#task-center"],["知识中心","/#knowledge-graph"]] as const;
 
 function loadAsset(path:string,kind:"script"|"link",name:string){
  if(document.querySelector("[data-wachi-asset='"+name+"']"))return;
@@ -14,7 +14,7 @@ function loadAsset(path:string,kind:"script"|"link",name:string){
 
 export function WorkspaceChrome({section,children}:{section:"literature"|"notes"|"humanities";children:ReactNode}){
  useEffect(()=>{
-  loadAsset("/workspace-activity.js?v=68048c258caa","script","activity");
+  loadAsset("/workspace-activity.js?v=18fb5bb1e905","script","activity");
   loadAsset("/global-search.js?v=dd27f1e1da40","script","search");
   loadAsset("/global-search.css?v=1c45ee23d42c","link","search-style");
  },[]);

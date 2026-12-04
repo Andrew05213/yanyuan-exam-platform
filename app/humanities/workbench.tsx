@@ -1,5 +1,6 @@
 "use client";
 import {WorkspaceContext} from "../../components/workspace-chrome";
+import type {Suggestions} from "../../lib/library-center/suggestions";
 import {useEffect,useState} from "react";
 import {detectLanguage,languages,passages,statistics,type Language} from "../../lib/humanities/statistics";
 import {Literary,type LiteratureRun} from "./literary";
@@ -9,7 +10,7 @@ import {trainingHref} from "../literature/atlas/integration-links";
 import {entities,domainEntity} from "../literature/atlas/network";
 import {graphLink} from "./links";
 import "./workspace.css";
-type Metadata={fileId:string;filename:string;domainEntity:string;title:string;author:string;translator:string;source:string;tags:string;language:Language;format:string};
+type Metadata={noteIds?:string[];fileId:string;filename:string;domainEntity:string;title:string;author:string;translator:string;source:string;tags:string;language:Language;format:string};
 const blank=():Metadata=>({fileId:"",filename:"",domainEntity:"",title:"",author:"",translator:"",source:"",tags:"",language:"und",format:"paste"});
 type RecordItem={text_id:string;revision:number;metadata:string};
 type History={id:string;revision:number;created_at:string;kind:string};
@@ -38,6 +39,7 @@ export default function Workbench(){
   const [archive,setArchive]=useState<{reports:{id:string;title:string;kind:string;createdAt:string}[];limited:boolean}>({reports:[],limited:false});
   const [sourceFocus,setSourceFocus]=useState("");
   const [projectPassage,setProjectPassage]=useState("");
+  const [suggestions,setSuggestions]=useState<Suggestions|null>(null);
   const [file,setFile]=useState<File|null>(null);
   const [archiveEntity,setArchiveEntity]=useState("");
   const refresh=async()=>{const entity=new URLSearchParams(location.search).get("entity")??"";setArchiveEntity(entity);const [docs,reports]=await Promise.all([request(),request("?"+new URLSearchParams({archive:"1",entity}))]);setList(docs);setArchive(reports);};
@@ -60,9 +62,9 @@ export default function Workbench(){
   }
   async function open(key:string,rev:number){
     const {doc,history}=await request("?"+new URLSearchParams({id:key,revision:String(rev)}));
-    setFile(null);setProjectPassage("");setId(key);setRevision(rev);setMeta({...blank(),...doc.metadata});setBody(doc.body);setSourceFocus("");setHistory(history);setLiterary(null);setComparison(null);change(false);setStats(null);select("");
+    setFile(null);setSuggestions(null);setProjectPassage("");setId(key);setRevision(rev);setMeta({...blank(),...doc.metadata});setBody(doc.body);setSourceFocus("");setHistory(history);setLiterary(null);setComparison(null);change(false);setStats(null);select("");
   }
-  function edit(key:keyof Metadata,value:string){setMeta({...meta,[key]:value});change(true);setStats(null);}
+  function edit(key:Exclude<keyof Metadata,"noteIds">,value:string){setMeta({...meta,[key]:value});change(true);setStats(null);}
   function discard(){return !dirty||window.confirm("放弃尚未保存的编辑？");}
   async function loadFile(file:File){
     if(!file.size||file.size>8*1024*1024)throw Error("文件为空或超过 8 MB。");
@@ -79,9 +81,14 @@ export default function Workbench(){
     }
     else throw Error("仅支持 TXT、DOCX、PDF。");
     if(!manual&&(!content.trim()||content.length>32000||content.includes("\0")))throw Error("提取文字为空、含二进制内容或超过 32000 字符。");
-    setFile(file);setBody(content);setMeta({...meta,fileId:"",filename:"",title:meta.title||file.name,format,language:detectLanguage(content)});change(true);setStats(null);
+    const title=meta.title||file.name.slice(0,180);
+    setSuggestions(null);setFile(file);setBody(content);setMeta({...meta,fileId:"",filename:"",title,format,language:detectLanguage(content)});change(true);setStats(null);
     if(manual)return "PDF 含扫描页，未能提取完整文字。已选择原文件，请将校对后的文字粘贴到原文框再保存。";
+    try{setSuggestions(await request("",{action:"suggest",title,author:meta.author,filename:file.name.slice(0,180),body:content}));}
+    catch{return "文字已提取。关联建议暂不可用，可点击推荐资料关联重试。";}
   }
+  function suggest(){return act("匹配资料",async()=>{setSuggestions(await request("",{action:"suggest",title:meta.title,author:meta.author,filename:(file?.name??meta.filename).slice(0,180),body}));});}
+  useEffect(()=>{if(revision&&body&&new URLSearchParams(location.search).get("suggest")==="1")void suggest();},[id,revision]);
   async function showRun(key:string){
     const record=await request("?run="+encodeURIComponent(key));
     await open(record.text_id,record.revision);await refresh();
@@ -95,14 +102,14 @@ export default function Workbench(){
   for(const hit of row?.hits??[]){const name=chapterById.get(hit.passage)??"正文";sections.set(name,(sections.get(name)??0)+1);}
   const matched=new Map(row?.hits.map(h=>[h.start,h]));
   function jump(start:number){requestAnimationFrame(()=>document.getElementById("hit-"+start)?.scrollIntoView({block:"center"}));}
-  return <main className="dh-work"><a href="/literature">返回全球文学研习</a><h1>数字人文分析工作台</h1><p>导入、校对并分析文本，保存可引用的研究证据。</p>
+  return <main className="dh-work"><nav aria-label="资料导航"><a href="/literature">全球文学研习</a> · <a href="/#library-center">统一资料库</a>{id&&revision>0&&<> · <a href={"/?"+new URLSearchParams({taskDocument:id})+"#task-center"}>设置文档任务</a></>}</nav><h1>数字人文分析工作台</h1><p>导入、校对并分析文本，保存可引用的研究证据。</p>
     <p role="status" aria-live="polite">{message}</p>
     <details open={!!archiveEntity||undefined}><summary>我的数字人文成果档案（{archive.reports.length}）</summary><p>保存的统计、个人解读和比较报告，可在私人图谱中手动关联研究项目。AI 候选不进入此档案。</p>
     {archiveEntity&&<p>关联实体 · {domainEntity(archiveEntity)?.name??archiveEntity} · <a href="/humanities">显示全部成果</a></p>}
     {archive.limited&&<p>当前档案仅显示有界的最近成果；更多记录可从原始文本的历史分析打开。</p>}
     {archive.reports.map(r=><div key={r.id}><button disabled={busy} onClick={()=>discard()&&act("读取成果",()=>showRun(r.id))}>{r.title} · {r.createdAt.slice(0,10)}</button> <a href={graphLink("dh_analysis",r.id)}>在图谱中查看</a><details><summary>关联此分析到研究项目</summary><ProjectLink entity={{id:r.id,name:r.title}} records={[]} source={{kind:"analysis",id:r.id}}/></details></div>)}
     <p><a href="/#knowledge-graph">打开私人知识图谱</a> · <a href="/#projects">个人研究项目</a></p></details><fieldset disabled={busy}><legend>我的阅读资料</legend>
-    <button onClick={()=>{if(discard()){setFile(null);setId("");setRevision(0);setMeta({...blank(),domainEntity:archiveEntity});setBody("");setHistory([]);setStats(null);setLiterary(null);setComparison(null);setSourceFocus("");change(false);}}}>新建文本</button>
+    <button onClick={()=>{if(discard()){setFile(null);setSuggestions(null);setId("");setRevision(0);setMeta({...blank(),domainEntity:archiveEntity});setBody("");setHistory([]);setStats(null);setLiterary(null);setComparison(null);setSourceFocus("");change(false);}}}>新建文本</button>
     {list.map(item=><button key={item.text_id} onClick={()=>discard()&&act("读取",()=>open(item.text_id,item.revision))}>{JSON.parse(item.metadata).title} · v{item.revision}</button>)}</fieldset>
     <fieldset disabled={busy}><legend>原始文本 {revision?"· v"+revision:""}</legend><label>导入或重新上传<input type="file" accept=".txt,.pdf,.docx" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)act("提取文字",()=>loadFile(f));}}/></label>
     {([["title","标题"],["author","作者"],["translator","译者（可选）"],["source","来源"],["tags","标签"]] as const).map(([key,label])=><label key={key}>{label}<input value={meta[key]} onChange={e=>edit(key,e.target.value)}/></label>)}
@@ -111,7 +118,17 @@ export default function Workbench(){
     </select></label>
     {meta.domainEntity&&<a href={"/literature?"+new URLSearchParams({entity:meta.domainEntity})+"#relations"}>核对文学实体及来源</a>}
     <label>语言<select value={meta.language} onChange={e=>edit("language",e.target.value)}>{Object.entries(languages).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
-    <label>原文<textarea id="dh-original-text" rows={6} value={body} onChange={e=>{setBody(e.target.value);setStats(null);change(true);}}/></label>
+    <label>原文<textarea id="dh-original-text" rows={6} value={body} onChange={e=>{setBody(e.target.value);setSuggestions(null);setStats(null);change(true);}}/></label>
+    <button type="button" disabled={!body.trim()} onClick={()=>void suggest()}>推荐资料关联</button>
+    {!!meta.noteIds?.length&&<details><summary>已选择的笔记</summary><ul>{meta.noteIds.map((noteId,i)=><li key={noteId}><a href={"/reading-notes#note/"+encodeURIComponent(noteId)}>关联笔记 {i+1}</a><button type="button" onClick={()=>{setMeta({...meta,noteIds:meta.noteIds?.filter(id=>id!==noteId)});change(true);}}>移除关联</button></li>)}</ul></details>}
+    {suggestions&&<section aria-label="建议关联"><h3>建议关联</h3><p>根据作者名、书名、语种特征及主题匹配。请先核对，再选择要保存的关联。</p>
+      <button type="button" onClick={()=>edit("language",suggestions.language.id)}>采用语种：{suggestions.language.title}</button>
+      {suggestions.authors.map(a=><button type="button" key={a.id} title={a.reason} onClick={()=>{setMeta({...meta,author:a.title,domainEntity:meta.domainEntity||a.id});change(true);}}>采用作者：{a.title}</button>)}
+      {suggestions.works.map(w=><button type="button" key={w.id} title={w.reason} onClick={()=>edit("domainEntity",w.id)}>关联作品：{w.title}</button>)}
+      {suggestions.themes.map(t=><button type="button" key={t} onClick={()=>edit("tags",[...new Set([...meta.tags.split(/[、，,\s]+/).filter(Boolean),t])].join("、").slice(0,500))}>添加主题：{t}</button>)}
+      {suggestions.notes.map(n=><div key={n.id}><a href={"/reading-notes#note/"+encodeURIComponent(n.id)}>{n.title}</a> <button type="button" disabled={meta.noteIds?.includes(n.id)||(meta.noteIds?.length??0)>=12} onClick={()=>{setMeta({...meta,noteIds:[...(meta.noteIds??[]),n.id]});change(true);}}>关联此笔记</button></div>)}
+      {suggestions.projects.length>0&&<p>匹配的研究项目：{suggestions.projects.map(p=><span key={p.id}><a href={"/?openProject="+encodeURIComponent(p.id)+"#projects"}>{p.title}</a>{" · "}</span>)}保存原文后可在「把原文段落加入研究项目」中确认。</p>}
+    </section>}
     <small>{body.length} / 32000 字符 · {meta.format}</small>
     <button onClick={()=>act("保存资料",async()=>{const key=id||crypto.randomUUID();
       if(!body.trim()||body.length>32000)throw Error("请填写原文，最多 32000 字符。");

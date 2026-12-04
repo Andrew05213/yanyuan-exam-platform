@@ -116,7 +116,7 @@
    const signed=await identity();
    if(sequenceAtStart!==sequence)return;
    if(view==='account'){
-    loading.replaceWith(...(signed?.authenticated?[make('p','已登录学习账号'),link('我的学习档案','/#saved'),link('我的研究项目','/#projects'),...(signed.authMode==='lan'?[link('管理账号','/auth/account')]:[]),...(signed.admin?[link('管理后台','/admin')]:[]),link('退出登录','/signout-with-chatgpt?return_to=%2F')]:[link('登录学习账号','/signin-with-chatgpt?'+new URLSearchParams({return_to:location.pathname+location.search+location.hash}))]));
+    loading.replaceWith(...(signed?.authenticated?[make('p','已登录学习账号'),link('我的学习档案','/#saved'),link('我的研究项目','/#projects'),link('统一资料库','/#library-center'),link('任务中心','/#task-center'),...(signed.authMode==='lan'?[link('管理账号','/auth/account')]:[]),...(signed.admin?[link('管理后台','/admin')]:[]),link('退出登录','/signout-with-chatgpt?return_to=%2F')]:[link('登录学习账号','/signin-with-chatgpt?'+new URLSearchParams({return_to:location.pathname+location.search+location.hash}))]));
     return;
    }
    if(view==='notifications'){
@@ -127,7 +127,7 @@
     for(const note of today.due){
      const li=make('li');li.append(link(note.title,'/reading-notes#note/'+encodeURIComponent(note.id)));list.append(li);
     }
-    body.replaceChildren(make('p',today.dueCount?'待复习笔记 '+today.dueCount+' 篇。':'目前没有到期待复习的笔记。'),list,link('查看今日学习','/#today'));
+    body.replaceChildren(make('p',today.dueCount?'待复习笔记 '+today.dueCount+' 篇。':'目前没有到期待复习的笔记。'),list,link('查看今日学习','/#today'),link('查看定时任务和运行记录','/#task-center'));
     return;
    }
    if(view==='ai'){
@@ -173,7 +173,7 @@
    if(data.next!==null)body.append(button('下一页',()=>void show(mode,data.next)));
   }catch(error){if(sequenceAtStart===sequence){loading.textContent=error.message;body.append(button('重试',()=>void show(view,offset)));}}
  }
- const views={history:'最近操作与收藏',notifications:'学习提醒',account:'个人中心'};
+ const views={ai:'AI 使用记录',history:'最近操作与收藏',notifications:'学习提醒',account:'个人中心'};
  document.addEventListener('click',event=>{
   const trigger=event.target.closest?.('[data-workspace-open]');
   if(!trigger)return;
@@ -185,6 +185,11 @@
  });
  dialog.addEventListener('close',()=>{sequence++;body.replaceChildren();});
  dialog.addEventListener('click',event=>{if(event.target.closest('a'))dialog.close();});
+ const page=new URL(location.href);
+ if(page.searchParams.get('aiHistory')==='1'){
+  page.searchParams.delete('aiHistory');history.replaceState(null,'',page.pathname+page.search+page.hash);
+  dialog.showModal();void show('ai');
+ }
  scan(document);
  const watcher=new MutationObserver(records=>{
   for(const record of records)for(const added of record.addedNodes)if(added.nodeType===Node.ELEMENT_NODE)scan(added);
