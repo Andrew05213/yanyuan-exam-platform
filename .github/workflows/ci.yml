@@ -48,7 +48,20 @@ jobs:
         run: pnpm exec tsc --noEmit
       - name: Run isolated regression suites
         run: node scripts/verify-ci.mjs
-      - name: Exercise admissions in desktop and mobile Chromium
+      - name: Verify curated paper structure and answer keys
+        run: |
+          python3 -m venv "$RUNNER_TEMP/wachi-bank-check"
+          "$RUNNER_TEMP/wachi-bank-check/bin/python" -m pip install "numpy==2.4.2"
+          "$RUNNER_TEMP/wachi-bank-check/bin/python" scripts/verify_bank.py
+      - name: Exercise student workflows in desktop and mobile Chromium
         env:
           CHROME_BIN: google-chrome
-        run: node scripts/verify_admissions_browser.mjs
+        shell: bash
+        run: node scripts/verify_admissions_browser.mjs 2>&1 | tee chromium-acceptance.log
+      - name: Preserve Chromium acceptance results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium-acceptance
+          path: chromium-acceptance.log
+          if-no-files-found: ignore

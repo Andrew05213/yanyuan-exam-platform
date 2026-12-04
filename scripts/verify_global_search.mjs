@@ -13,11 +13,22 @@ const url='https://study.test/api/global-search';
 const call=(user,params)=>mf.dispatchFetch(url+'?'+new URLSearchParams(params),{headers:user?{'oai-authenticated-user-id':user,'oai-authenticated-user-email':user+'@qa.invalid'}:{}});
 async function data(user,params){const r=await call(user,params);assert.equal(r.status,200,await r.clone().text());assert.match(r.headers.get('cache-control'),/no-store/);return r.json();}
 try{
- const db=await mf.getD1Database('DB');for(const f of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())for(const sql of readFileSync('drizzle/'+f,'utf8').split('--> statement-breakpoint').map(s=>s.trim()).filter(Boolean))await db.prepare(sql).run();
+ const db=await mf.getD1Database('DB');
+ const migrations=readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort();
+ async function migrate(file){
+  for(const statement of readFileSync('drizzle/'+file,'utf8').split('--> statement-breakpoint').map(sql=>sql.trim()).filter(Boolean))await db.prepare(statement).run();
+ }
+ const workspaceMigration='0031_workspace_activity.sql';
+ assert.ok(migrations.includes(workspaceMigration));
+ for(const file of migrations.filter(file=>file<workspaceMigration))await migrate(file);
  const now=new Date().toISOString();
  for(let i=0;i<18;i++)await db.prepare("INSERT INTO entries(user_id,id,title,content,status,updated_at) VALUES(?,?,?,?,?,?)").bind('A','n'+i,'SearchFixture '+i,'literal 100%','在读',now).run();
  await db.prepare("INSERT INTO entries(user_id,id,title,content,status,updated_at) VALUES(?,?,?,?,?,?)").bind('B','foreign','SearchFixture foreign','PRIVATE_B','在读',now).run();
  await db.prepare("UPDATE entries SET folder='trash' WHERE user_id='A' AND id='n0'").run();
+ const legacyNote=await db.prepare("SELECT * FROM entries WHERE user_id='A' AND id='n1'").first();
+ for(const file of migrations.filter(file=>file>=workspaceMigration))await migrate(file);
+ assert.deepEqual(await db.prepare("SELECT * FROM entries WHERE user_id='A' AND id='n1'").first(),legacyNote);
+ console.log("PASS: upgrading a populated pre-workspace database preserves existing notes and account scope.");
  assert.equal((await call(null,{q:'SearchFixture'})).status,401);assert.equal((await call('A',{q:'',category:'notes'})).status,400);
  const first=(await data('A',{q:'SearchFixture',category:'notes'})).groups[0];assert.equal(first.items.length,15);assert.equal(first.next,15);
  const second=(await data('A',{q:'SearchFixture',category:'notes',offset:'15'})).groups[0];assert.equal(second.items.length,2);assert.equal(second.next,null);assert.equal(new Set([...first.items,...second.items].map(x=>x.id)).size,17);assert.ok(!JSON.stringify(first).includes('foreign'));
