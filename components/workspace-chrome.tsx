@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,type ReactNode} from "react";
 
-const modules=[["学习中心","/#today"],["全球文学","/literature"],["数字人文","/humanities"],["研究工作台","/#projects"],["统一资料库","/#library-center"],["任务中心","/#task-center"],["知识中心","/#knowledge-graph"]] as const;
+const modules=[["今日学习","/#today"],["保送备考","/#admissions"],["全球文学","/literature"],["数字人文","/humanities"],["研究工作台","/#projects"],["我的资料","/#library-center"]] as const;
 
 function loadAsset(path:string,kind:"script"|"link",name:string){
  if(document.querySelector("[data-wachi-asset='"+name+"']"))return;
@@ -36,12 +36,19 @@ export function WorkspaceChrome({section,children}:{section:"literature"|"notes"
     <a href="/reading-notes" aria-current={current==="/reading-notes"?"page":undefined}>研究与读书笔记</a>
     <a href="/#references">学术文献</a>
    </nav></aside>
-   <div className="wachi-main" id="wachi-content" tabIndex={-1}>{children}</div>
+   <div className="wachi-main" id="wachi-content" tabIndex={-1}>
+    <div className="ukiyo-banner" data-art={section==="literature"?"hodogaya":section==="humanities"?"sketchbook":"bridge"}>
+     <a className="ukiyo-credit" href={"https://www.metmuseum.org/art/collection/search/"+(section==="literature"?57003:section==="humanities"?57742:54349)} target="_blank" rel="noopener noreferrer">
+      葛饰北斋{section==="literature"?"《东海道程谷》":section==="humanities"?"《北斋漫画》第十四卷":"《河景与桥》"} · 大都会艺术博物馆藏
+     </a>
+    </div>
+    {children}
+   </div>
   </div>
   <nav className="wachi-mobile-nav" aria-label="快捷导航">
-   {modules.slice(0,3).map(([label,href])=><a key={href} href={href} aria-current={href===current?"page":undefined}>{label}</a>)}
+   <a href="/#today">首页</a><a href="/#studio">备考</a><a href="/literature" aria-current={current==="/literature"?"page":undefined}>文学</a><a href="/#library-center">我的</a>
    <details><summary>更多</summary><div>
-    {modules.slice(3).map(([label,href])=><a key={href} href={href}>{label}</a>)}
+    {modules.slice(3).filter(([label])=>label!=="我的资料").map(([label,href])=><a key={href} href={href}>{label}</a>)}
     <a href="/reading-notes" aria-current={current==="/reading-notes"?"page":undefined}>研究与读书笔记</a>
     <a href="/#references">学术文献</a>
    </div></details>

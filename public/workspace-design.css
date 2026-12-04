@@ -1,8 +1,8 @@
 /* Shared tokens and controls for the learning shell and the reading, analysis and research pages. */
 :root {
  --wachi-navy: #17293d;
- --wachi-ivory: #f8f6f1;
- --wachi-surface: #fffefa;
+ --wachi-ivory: #f1ede4;
+ --wachi-surface: #fffdf8;
  --wachi-line: #e0d8c9;
  --wachi-muted: #536170;
  --wachi-ochre: #775827;
@@ -79,3 +79,35 @@
 .wachi-workspace-dialog pre {max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto}
 .wachi-workspace-dialog fieldset {margin:12px 0;padding:10px;border:1px solid var(--wachi-line)}
 .wachi-workspace-dialog textarea {display:block;width:100%;margin-block:6px 10px}
+
+/* A quiet paper and indigo palette shared by reading and study surfaces. */
+.wachi-section,.academic-shell {background-color:#f1ede4}
+.wachi-header {border-top:4px solid #294a67;background:#fbf8f0}
+.wachi-brand {color:#213e58}
+.wachi-module-nav a[aria-current=page],.wachi-mobile-nav [aria-current=page] {background:#e4eced;color:#193d58}
+
+/* Museum artwork is decorative. Each banner links to its collection record. */
+[data-art="ejiri"] {--ukiyo-art:url("/assets/hokusai-ejiri.webp")}
+[data-art="hodogaya"] {--ukiyo-art:url("/assets/hokusai-hodogaya.webp")}
+[data-art="sketchbook"] {--ukiyo-art:url("/assets/hokusai-sketchbook.webp")}
+[data-art="bridge"] {--ukiyo-art:url("/assets/hokusai-bridge.webp")}
+.ukiyo-banner {
+ background:linear-gradient(90deg,#fbf8ef 30%,#fbf8eff7 58%,#fbf8ef70),var(--ukiyo-art) right 45% / min(44%,440px) auto no-repeat,#f9f6ee;
+ border:1px solid var(--wachi-line);
+ border-radius:var(--wachi-radius);
+ color:var(--wachi-navy);
+ padding:12px clamp(12px,3vw,26px);
+}
+.ukiyo-banner h2 {margin:0;font:700 clamp(20px,3vw,30px)/1.3 var(--wachi-serif)}
+.ukiyo-banner .ukiyo-credit {display:inline-block;margin:4px 0 0;color:#28475e;font-size:12px}
+.wachi-main > .ukiyo-banner {margin:0 0 16px}
+.ukiyo-workspace {margin:0 0 14px;min-width:0}
+.ukiyo-workspace .section-navigation {margin-bottom:0}
+.ukiyo-workspace [aria-current=page] {background:#e4eced}
+.dh-section-links {display:flex;flex-wrap:wrap;gap:6px 14px;margin-block:14px}
+.dh-section-links a {display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:900px) {
+ .wachi-mobile-nav {grid-template-columns:repeat(5,minmax(0,1fr))}
+ .ukiyo-banner {background-size:auto,48% auto}
+}
+@media print {.ukiyo-banner,.ukiyo-workspace,.dh-section-links {display:none!important}}
