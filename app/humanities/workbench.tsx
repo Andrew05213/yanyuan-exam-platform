@@ -103,12 +103,18 @@ export default function Workbench(){
   const matched=new Map(row?.hits.map(h=>[h.start,h]));
   function jump(start:number){requestAnimationFrame(()=>document.getElementById("hit-"+start)?.scrollIntoView({block:"center"}));}
   return <main className="dh-work"><nav aria-label="资料导航"><a href="/literature">全球文学研习</a> · <a href="/#library-center">统一资料库</a>{id&&revision>0&&<> · <a href={"/?"+new URLSearchParams({taskDocument:id})+"#task-center"}>设置文档任务</a></>}</nav><h1>数字人文分析工作台</h1><p>导入、校对并分析文本，保存可引用的研究证据。</p>
+    <nav className="dh-section-links" aria-label="数字人文工作区">
+      <a href="#dh-documents">文本资料</a>
+      <a href="#dh-analysis">文本分析</a>
+      {id&&revision&&!dirty&&<a href="#dh-comparison">跨语言与译本对照</a>}
+      <a href="#dh-archive">分析档案</a>
+    </nav>
     <p role="status" aria-live="polite">{message}</p>
-    <details open={!!archiveEntity||undefined}><summary>我的数字人文成果档案（{archive.reports.length}）</summary><p>保存的统计、个人解读和比较报告，可在私人图谱中手动关联研究项目。AI 候选不进入此档案。</p>
+    <details id="dh-archive" open={!!archiveEntity||undefined}><summary>我的数字人文成果档案（{archive.reports.length}）</summary><p>保存的统计、个人解读和比较报告，可在私人图谱中手动关联研究项目。AI 候选不进入此档案。</p>
     {archiveEntity&&<p>关联实体 · {domainEntity(archiveEntity)?.name??archiveEntity} · <a href="/humanities">显示全部成果</a></p>}
     {archive.limited&&<p>当前档案仅显示有界的最近成果；更多记录可从原始文本的历史分析打开。</p>}
     {archive.reports.map(r=><div key={r.id}><button disabled={busy} onClick={()=>discard()&&act("读取成果",()=>showRun(r.id))}>{r.title} · {r.createdAt.slice(0,10)}</button> <a href={graphLink("dh_analysis",r.id)}>在图谱中查看</a><details><summary>关联此分析到研究项目</summary><ProjectLink entity={{id:r.id,name:r.title}} records={[]} source={{kind:"analysis",id:r.id}}/></details></div>)}
-    <p><a href="/#knowledge-graph">打开私人知识图谱</a> · <a href="/#projects">个人研究项目</a></p></details><fieldset disabled={busy}><legend>我的阅读资料</legend>
+    <p><a href="/#knowledge-graph">打开私人知识图谱</a> · <a href="/#projects">个人研究项目</a></p></details><fieldset id="dh-documents" disabled={busy}><legend>我的阅读资料</legend>
     <button onClick={()=>{if(discard()){setFile(null);setSuggestions(null);setId("");setRevision(0);setMeta({...blank(),domainEntity:archiveEntity});setBody("");setHistory([]);setStats(null);setLiterary(null);setComparison(null);setSourceFocus("");change(false);}}}>新建文本</button>
     {list.map(item=><button key={item.text_id} onClick={()=>discard()&&act("读取",()=>open(item.text_id,item.revision))}>{JSON.parse(item.metadata).title} · v{item.revision}</button>)}</fieldset>
     <fieldset disabled={busy}><legend>原始文本 {revision?"· v"+revision:""}</legend><label>导入或重新上传<input type="file" accept=".txt,.pdf,.docx" onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)act("提取文字",()=>loadFile(f));}}/></label>
@@ -149,11 +155,11 @@ export default function Workbench(){
     {id&&revision&&!dirty&&<section><h2>原文与知识关联</h2><WorkspaceContext kind="document" id={id} revision={revision}/><a href={graphLink("dh_text",id,String(revision))}>在私人图谱中查看此原文版本</a>
       {sourceFocus&&<div id={"dh-source-"+sourceFocus}><h3>证据定位 · {sourceFocus}</h3><p>{parts.find(p=>p.id===sourceFocus)?.text??"该段落不存在，请核对版本。"}</p></div>}
     </section>}
-    <fieldset disabled={busy||dirty||!revision}><legend>词频与关键词</legend><label><input type="checkbox" checked={exclude} onChange={e=>setExclude(e.target.checked)}/>排除常见虚词</label><label>自定义停用词（空格分隔）<input value={custom} onChange={e=>setCustom(e.target.value)}/></label>
+    <fieldset id="dh-analysis" disabled={busy||dirty||!revision}><legend>词频与关键词</legend><label><input type="checkbox" checked={exclude} onChange={e=>setExclude(e.target.checked)}/>排除常见虚词</label><label>自定义停用词（空格分隔）<input value={custom} onChange={e=>setCustom(e.target.value)}/></label>
     <button onClick={()=>act("统计",async()=>{const r=await request("",{action:"statistics",id,revision,exclude,custom:custom.split(/\s+/).filter(Boolean)});await showRun(r.run);})}>计算并保存</button></fieldset>
     {history.length>0&&<details><summary>历史分析（{history.length}）</summary>{history.map(h=><button key={h.id} disabled={busy} onClick={()=>discard()&&act("读取历史",()=>showRun(h.id))}>v{h.revision} · {h.kind==="statistics"?"词频":h.kind==="literary-ai"?"AI 文学建议":h.kind==="literary-review"?"个人解读":h.kind==="comparison"?"跨语言比较":"分析"} · {h.created_at}</button>)}</details>}
     {id&&revision&&!dirty&&<Literary key={id+"-"+revision+"-"+(literary?.id??"new")} body={body} record={literary} busy={busy} act={act} submit={(action,extra)=>request("",{id,revision,action,...extra})} show={showRun}/>}
-    {id&&revision&&!dirty&&<ComparisonDesk key={id+"-"+revision} id={id} revision={revision} list={list} record={comparison} busy={busy} act={act} onRecord={async record=>{setComparison(record);if(record){const current=await request("?"+new URLSearchParams({id,revision:String(revision)}));setHistory(current.history);await refresh();}}}/>}
+    {id&&revision&&!dirty&&<section id="dh-comparison"><ComparisonDesk key={id+"-"+revision} id={id} revision={revision} list={list} record={comparison} busy={busy} act={act} onRecord={async record=>{setComparison(record);if(record){const current=await request("?"+new URLSearchParams({id,revision:String(revision)}));setHistory(current.history);await refresh();}}}/></section>}
     {comparison&&<button disabled={busy} onClick={()=>window.confirm("删除这份比较报告？原始文本不受影响。")&&act("删除比较报告",async()=>{await request("",{id,revision,action:"removeRun",run:comparison.id});await open(id,revision);await refresh();})}>删除此比较报告</button>}
     {literary&&<button disabled={busy} onClick={()=>window.confirm("删除此分析版本？")&&act("删除分析",async()=>{await request("",{id,revision,action:"removeRun",run:literary.id});await open(id,revision);await refresh();})}>删除此文学分析</button>}
     {stats&&<section><h2>统计结果</h2><p>全文 · {stats.total} 个有效词次 · {stats.paragraphCount} 段 · {stamp}</p><details><summary>方法与参数</summary><p>Intl.Segmenter 按{languages[stats.language]}词边界切分，统一词形宽度和大小写。各语种切分规则不同。关键词按次数 × ln[(段数+1)/(含词段数+1)] 排序。单段文本无法估计段间区分度。</p><p>{stats.algorithm} · 常见停用词{stats.options.exclude?"已排除":"已保留"} · 自定义：{stats.options.custom.join("、")||"无"}</p></details>

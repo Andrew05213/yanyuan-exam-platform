@@ -178,6 +178,13 @@ try{
    await js("document.querySelector('[data-dock=practice]').click()");
    await until("!!document.querySelector('#tier-form')");
    assert.equal(await js("document.querySelector('[data-dock=practice]').getAttribute('aria-current')"),'page');
+   assert.equal(await js("document.querySelector('#workspace-section [aria-current=page]').dataset.sectionView"),'studio');
+   await js("window.__workspaceHeader=document.querySelector('#workspace-section'); document.querySelector('[data-section-view=exam-imports]').click()");
+   await until("document.querySelector('#workspace-section [aria-current=page]')?.dataset.sectionView==='exam-imports' && document.querySelector('#screen').textContent.includes('试卷导入')");
+   assert.equal(await js("window.__workspaceHeader===document.querySelector('#workspace-section') && window.__workspaceHeader.dataset.art==='ejiri'"),true);
+   await send('Page.navigate',{url:base+'/#studio'});
+   await until("!!document.querySelector('#tier-form')");
+
   }else{
    assert.equal(await js("document.querySelector('.sidebar').scrollWidth<=document.querySelector('.sidebar').clientWidth+1"),true);
    await js("if(!document.body.classList.contains('shell-nav-collapsed'))document.querySelector('#desktop-nav-toggle').click()");

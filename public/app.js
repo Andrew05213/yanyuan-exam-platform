@@ -83,30 +83,44 @@ function navigate(view,setHash=true){
   else if(view==='exam-imports')ExamImports.render();
   else if(['schools','studio','oral','saved','mistakes','writing','community','standards','report','feedback'].includes(view))Hub.render(view);
   else ({library:renderLibrary,sources:renderSources,blueprint:renderBlueprint,records:renderRecords}[view]||renderLibrary)();
-  renderSectionNavigation(view);
   window.scrollTo({top:0,behavior:'instant'});
   if(typeof WorkTabs!=='undefined')WorkTabs.after();
 }
 function renderSectionNavigation(view){
   const groups=[
-    [['admissions','招生与择校'],['schools','学校中心']],
-    [['studio','组卷与题库'],['exam-imports','试卷导入'],['community','共享题库'],['library','模拟卷']],
-    [['oral','口试训练'],['writing','作文与翻译'],['mistakes','错题复习']],
-    [['projects','研究项目'],['references','学术文献'],['deep-research','AI 深度研究'],['research-results','研究成果']],
-    [['library-center','我的资料'],['saved','学习档案'],['knowledge-graph','知识图谱'],['task-center','任务中心']]
+    ['招生与择校','ejiri','骏州江尻',56988,[['admissions','保送信息与择校'],['schools','学校中心']]],
+    ['笔试工作区','ejiri','骏州江尻',56988,[['studio','组卷与题库'],['exam-imports','试卷导入'],['community','共享题库'],['library','模拟卷'],['standards','考试标准'],['sources','原始样卷'],['blueprint','题型蓝图']]],
+    ['专项训练','ejiri','骏州江尻',56988,[['oral','口试训练'],['writing','作文与翻译'],['mistakes','错题复习']]],
+    ['研究工作台','bridge','河景与桥',54349,[['projects','研究项目'],['references','学术文献'],['deep-research','AI 深度研究'],['research-results','研究成果'],['/reading-notes','研究笔记']]],
+    ['我的资料','bridge','河景与桥',54349,[['library-center','统一资料库'],['saved','学习档案'],['knowledge-graph','知识图谱'],['task-center','任务中心'],['report','学习报告'],['feedback','质量反馈'],['records','旧版练习']]]
   ];
-  const group=groups.find(items=>items.some(([id])=>id===view));
+  const header=document.querySelector('#workspace-section');
+  if(!header)return;
+  const group=groups.find(([, , , ,items])=>items.some(([id])=>id===view));
+  header.hidden=!group;
   if(!group)return;
-  const nav=document.createElement('nav');
-  nav.className='section-navigation';
-  nav.setAttribute('aria-label','本板块');
-  for(const [id,label] of group){
-    const link=document.createElement('a');
-    link.href='#'+id;link.textContent=label;
-    if(id===view)link.setAttribute('aria-current','page');
-    nav.append(link);
+  const [title,art,work,objectId,items]=group;
+  if(header.dataset.section!==title){
+    header.dataset.section=title;
+    header.dataset.art=art;
+    header.querySelector('h2').textContent=title;
+    const credit=header.querySelector('.ukiyo-credit a');
+    credit.href='https://www.metmuseum.org/art/collection/search/'+objectId;
+    credit.textContent='葛饰北斋《'+work+'》 · 大都会艺术博物馆藏';
+    const nav=header.querySelector('nav');
+    nav.replaceChildren();
+    for(const [id,label] of items){
+      const link=document.createElement('a');
+      link.href=id.startsWith('/')?id:'#'+id;
+      link.dataset.sectionView=id;
+      link.textContent=label;
+      nav.append(link);
+    }
   }
-  document.querySelector('#screen').prepend(nav);
+  for(const link of header.querySelectorAll('[data-section-view]')){
+    if(link.dataset.sectionView===view)link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
 }
 function paperCard(p,index){
   const cls=p.subject==='数学'?'math':p.subject==='英语'?'english':'chinese';
@@ -240,6 +254,7 @@ function handleAction(e){
 }
 function setBreadcrumb(view,title){
   $('#screen').dataset.workspaceView=view;
+  renderSectionNavigation(view==='saved'&&['report','feedback'].includes(currentView)?currentView:view);
   if(typeof WorkspaceShell!=='undefined')WorkspaceShell.update(view,title);
   const parent=names[view]||title;
   $('#breadcrumb').innerHTML='<a href="#schools">备考空间</a><i aria-hidden="true">/</i>'+(title!==parent?'<a href="#'+escapeHTML(view)+'">'+escapeHTML(parent)+'</a><i aria-hidden="true">/</i>':'')+'<span aria-current="page">'+escapeHTML(title)+'</span>';
