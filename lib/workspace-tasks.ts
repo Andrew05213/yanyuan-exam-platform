@@ -11,6 +11,10 @@ type Result={message:string;href:string;signature?:string;source?:string};
 const expiry=10*60*1000;
 export const hours=[6,12,24,48,168] as const;
 const iso=(n:number)=>new Date(n).toISOString();
+
+export async function recordSchedulerHeartbeat(db:D1Database,scheduledAt:number){
+ await db.prepare("INSERT INTO workspace_scheduler_heartbeat(id,scheduled_at,recorded_at) VALUES('main',?,?) ON CONFLICT(id) DO UPDATE SET scheduled_at=excluded.scheduled_at,recorded_at=excluded.recorded_at").bind(iso(scheduledAt),iso(Date.now())).run();
+}
 export const validTarget=(kind:Kind,v:string)=>kind==="admissions"?Object.hasOwn(directories,v):kind==="document"?/^[a-zA-Z0-9_-]{1,100}$/.test(v):kind==="ai"?v.length>0&&v.length<=60&&!/[<>\u0000-\u001f]/.test(v)&&v===v.trim():v==="";
 
 async function perform(db:D1Database,task:Task,slot:string,stamp:string,id:string):Promise<Result>{
