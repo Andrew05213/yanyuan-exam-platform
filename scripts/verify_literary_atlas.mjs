@@ -43,3 +43,50 @@ assert.equal(canonical("research_3").work.id,"work:kawabata:雪国");
 assert.equal(canonical("world_en-pride").author.id,"author:austen");
 assert.equal(entities.filter(e=>e.name==="我是猫").length,1);
 assert.match(canonical("research_12").author.alias,/Natsume Sōseki/);
+
+const heian=queryNetwork(new URLSearchParams({transmission:"heian-kawabata-oe"})).route;
+assert.deepEqual(heian.steps.map(step=>step.citation.id),["kawabata-heian","oe-lecture"]);
+assert.deepEqual(
+ relations.filter(edge=>edge.to==="author:mo-yan"&&edge.type!=="导读节点").map(edge=>[edge.from,edge.type]),
+ [["author:faulkner","文学影响"],["author:garcia-marquez","文学影响"],["author:kafka","接受"]]
+);
+
+const awardEdges=relations.filter(edge=>edge.type==="获奖");
+assert.equal(awardEdges.length,91);
+assert.equal(new Set(awardEdges.map(edge=>edge.from)).size,91);
+assert.equal(canonical("makura").work.id,"work:pillow-book");
+assert.equal(canonical("world_es-soledad").author.id,"author:garcia-marquez");
+const agnon=queryNetwork(new URLSearchParams({id:"event:nobel-literature:1966"}));
+assert.equal(agnon.edges.length,2);
+assert.ok(agnon.edges.every(edge=>edge.citation.url.endsWith("/1966/summary/")));
+assert.ok(queryNetwork(new URLSearchParams({id:"author:mo-yan"})).edges.some(edge=>edge.year===2012&&edge.type==="获奖"));
+
+const traced=queryNetwork(new URLSearchParams({transmission:"tang-haiku-imagism"})).route;
+assert.deepEqual(traced.steps.map(step=>step.type),["文学接受","推动","形式借鉴","流派支系"]);
+const branching=queryNetwork(new URLSearchParams({id:"school:romanticism"})).edges;
+assert.ok(branching.some(edge=>edge.to==="school:symbolism"&&edge.type==="传承"));
+assert.ok(branching.some(edge=>edge.to==="school:imagism"&&edge.type==="反拨"));
+const naturalism=queryNetwork(new URLSearchParams({id:"school:japan-naturalism"})).edges;
+assert.ok(naturalism.some(edge=>edge.to==="school:shirakaba"&&edge.type==="审美对照"));
+assert.equal(new Set(relations.map(edge=>JSON.stringify([edge.from,edge.to,edge.type]))).size,
+  new Set(relations.filter(edge=>!edge.source.startsWith("movement:")).map(edge=>JSON.stringify([edge.from,edge.to,edge.type]))).size+40);
+
+
+const {literatureLanguages}=await import("../app/literature/world-literature.ts");
+const {languageTrails,readingThemes}=await import("../app/literature/atlas/language-trails.ts");
+assert.deepEqual(languageTrails.map(t=>t.language),literatureLanguages.filter(l=>!["other","unknown"].includes(l.id)).map(l=>l.id));
+for(const trail of languageTrails){
+ const graph=queryNetwork(new URLSearchParams({id:"guide:language:"+trail.language}));
+ assert.equal(graph.edges.length,trail.stops.length);
+ assert.deepEqual(graph.edges.map(edge=>edge.to),trail.stops.map(([id])=>id));
+ assert.ok(graph.edges.every(edge=>edge.right&&edge.citation.locator));
+}
+for(const [key,,items] of readingThemes){
+ const graph=queryNetwork(new URLSearchParams({id:"guide:theme:"+key}));
+ assert.deepEqual(graph.edges.map(edge=>edge.to),[...items]);
+ assert.ok(graph.edges.every(edge=>edge.type==="主题对读"));
+}
+const godan=queryNetwork(new URLSearchParams({id:"work:catalog:world_hi-godan",target:"work:soz-e-watan"}));
+assert.deepEqual(godan.edges.map(edge=>edge.type),["目录署名","创作"]);
+const withoutGuideShortcut=queryNetwork(new URLSearchParams({id:"work:catalog:world_en-hamlet",target:"work:catalog:world_sa-shakuntala"}));
+assert.equal(withoutGuideShortcut.edges.length,0);

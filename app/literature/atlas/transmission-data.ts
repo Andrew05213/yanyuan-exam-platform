@@ -1,6 +1,9 @@
 import type {Entity, Relation, Source} from "./network.ts";
 
 export const transmissionSources: Source[] = [
+  {id:"mo-yan-autobiography",title:"Mo Yan – The Story of My Life",editor:"莫言",publisher:"Nobel Prize Outreach",year:"2012",language:"en",locator:"童年讲故事及 1984 年入学后阅读译本的段落",note:"莫言自述阅读卡夫卡、福克纳与马尔克斯的经历",url:"https://www.nobelprize.org/prizes/literature/2012/yan/biographical/"},
+  {id:"kawabata-heian",title:"Japan, the Beautiful and Myself",editor:"川端康成",publisher:"Nobel Prize Outreach",year:"1968",language:"en",locator:"平安文学段落及紧接其后的童年阅读回忆",note:"川端论平安文学及个人阅读经历",url:"https://www.nobelprize.org/prizes/literature/1968/kawabata/lecture/"},
+
   {id:"dogen-saet",title:"Dōgen (1200–1253)",editor:"Rein Raud",publisher:"St Andrews Encyclopaedia of Theology",year:"2024",language:"en",locator:"生平章节，访宋及返日段落",note:"天童如净与道元的师承",url:"https://www.saet.ac.uk/Buddhism/Dogen"},
   {id:"genji-exhibition", title:"The Tale of Genji: A Japanese Classic Illuminated", editor:"The Metropolitan Museum of Art", publisher:"The Metropolitan Museum of Art", year:"2019", language:"en", locator:"Exhibition overview", note:"展览总览", url:"https://www.metmuseum.org/exhibitions/listings/2019/tale-of-genji"},
   {id:"genji-met", title:"The Tale of Genji: A Japanese Classic Illuminated", editor:"John T. Carpenter、Melissa McCormick 等", publisher:"The Metropolitan Museum of Art", year:"2019", language:"en", locator:"Chapter One，图 7、8 附近", note:"平安宫廷的白居易接受", url:"https://resources.metmuseum.org/resources/metpublications/pdf/The_Tale_of_Genji_A_Japanese_Classic_Illuminated.pdf#page=90"},
@@ -10,6 +13,14 @@ export const transmissionSources: Source[] = [
 ];
 
 export const transmissionEntities: Entity[] = [
+  {id:"author:mo-yan",name:"莫言",alias:"Mo Yan",kind:"作家",country:"中国"},
+  {id:"author:faulkner",name:"威廉·福克纳",alias:"William Faulkner",kind:"作家",country:"美国"},
+  {id:"author:garcia-marquez",name:"加夫列尔·加西亚·马尔克斯",alias:"Gabriel García Márquez García Marquez",kind:"作家",country:"哥伦比亚"},
+  {id:"work:pillow-book",name:"枕草子",alias:"枕草子 The Pillow Book",kind:"作品",country:"日本"},
+  {id:"author:sei-shonagon",name:"清少纳言",alias:"清少納言 Sei Shōnagon Sei Shonagon",kind:"作家",country:"日本"},
+  {id:"work:tales-of-ise",name:"伊势物语",alias:"伊勢物語 The Tales of Ise",kind:"作品",country:"日本"},
+  {id:"work:kokinshu",name:"古今和歌集",alias:"古今和歌集 Kokinshu Kokin Wakashū",kind:"作品",country:"日本"},
+
   {id:"author:bai-juyi", name:"白居易", alias:"Bai Juyi 白楽天", kind:"作家", country:"中国"},
   {id:"work:everlasting-sorrow", name:"长恨歌", alias:"長恨歌 Song of Everlasting Sorrow", kind:"作品", country:"中国"},
   {id:"author:murasaki", name:"紫式部", alias:"Murasaki Shikibu", kind:"作家", country:"日本"},
@@ -27,6 +38,16 @@ export const transmissionEntities: Entity[] = [
 ];
 
 export const transmissionRelations: Relation[] = [
+  {from:"work:genji",to:"author:kawabata",type:"自述亲近",source:"kawabata-heian",evidence:"川端回忆平安古典是他少年时期的主要读物，并称《源氏物语》对他意义最深。",status:"作者自述证实"},
+  {from:"work:genji",to:"work:kawabata-lecture",type:"引入",source:"kawabata-heian",evidence:"川端在讲演中专门评价《源氏物语》，并讨论后世对作品的改写与接受。",year:1968,status:"原始讲演证实"},
+  {from:"work:pillow-book",to:"work:kawabata-lecture",type:"引入",source:"kawabata-heian",evidence:"川端在同一段落并举《枕草子》和《源氏物语》，讨论日本古典散文。",year:1968,status:"原始讲演证实"},
+  {from:"author:sei-shonagon",to:"work:pillow-book",type:"创作",source:"kawabata-heian",evidence:"川端讲演将《枕草子》署名为清少纳言。",status:"原始讲演证实"},
+  {from:"work:tales-of-ise",to:"work:kawabata-lecture",type:"引入",source:"kawabata-heian",evidence:"川端在回顾平安文学时，把《伊势物语》列为经典叙事的早期代表。",year:1968,status:"原始讲演证实"},
+  {from:"work:kokinshu",to:"work:kawabata-lecture",type:"引入",source:"kawabata-heian",evidence:"川端在同一段落介绍了十世纪初的首部敕撰和歌集《古今和歌集》。",year:1968,status:"原始讲演证实"},
+  {from:"author:faulkner",to:"author:mo-yan",type:"文学影响",source:"mo-yan-autobiography",evidence:"莫言自述阅读福克纳等人的译作后，受到启发而把创作重心放到故乡。",status:"作者自述支持"},
+  {from:"author:garcia-marquez",to:"author:mo-yan",type:"文学影响",source:"mo-yan-autobiography",evidence:"莫言自述马尔克斯等人的译作启发他以故乡建构自己的小说世界。",status:"作者自述支持"},
+  {from:"author:kafka",to:"author:mo-yan",type:"接受",source:"mo-yan-autobiography",evidence:"莫言在自传中回忆阅读卡夫卡和马尔克斯。此条记录阅读经历。",status:"作者自述证实"},
+
   {from:"author:bai-juyi",to:"work:everlasting-sorrow",type:"创作",source:"genji-met",evidence:"目录论文将《长恨歌》署名为白居易。",status:"书目证实"},
   {from:"work:everlasting-sorrow",to:"work:genji",type:"文学影响",source:"genji-met",evidence:"展览图录第一章将《长恨歌》列为《源氏物语》的关键中国文学来源。",status:"学术图录支持"},
   {from:"author:murasaki",to:"work:genji",type:"创作",source:"genji-exhibition",evidence:"展览总览将作品署名为紫式部，并将其置于十一世纪初的日本宫廷。",status:"馆方资料证实"},
@@ -61,6 +82,20 @@ export const transmissionRoutes: Route[] = [
   {id:"bengali-english",title:"《吉檀迦利》的英语传播",description:"从泰戈尔自译到英国重印，同时查阅英语版的序言与早期出版机构。",steps:[
     {from:"author:tagore",to:"work:song-offerings",method:"作者自译",where:"印度至英国",language:"孟加拉语至英语",when:"1912 版"},
     {from:"work:song-offerings",to:"event:gitanjali-reception",method:"商业出版与重印",where:"伦敦",language:"英语",when:"1913"},
+  ]},
+  {id:"heian-kawabata-oe",title:"从平安物语到川端与大江",description:"沿两篇诺奖讲演，查阅《源氏物语》在川端讲演中的出现，以及大江对川端题名的回应。",steps:[
+    {from:"work:genji",to:"work:kawabata-lecture",method:"经典评述",where:"斯德哥尔摩",language:"日文讲演及英文档案",when:"1968"},
+    {from:"work:kawabata-lecture",to:"work:oe-lecture",method:"题名回应",where:"斯德哥尔摩",language:"日文讲演及英文档案",when:"1994"},
+  ]},
+  {id:"tang-haiku-imagism",title:"从唐诗、俳句到英语意象主义",description:"从芭蕉对李白的致意出发，沿日本短诗在英语现代诗中的形式借鉴继续阅读。",steps:[
+    {from:"author:li-bai",to:"author:catalog:research_2",method:"阅读与致意",where:"中国至日本",language:"汉文至日文",when:"十七世纪"},
+    {from:"author:catalog:research_2",to:"thought:haiku",method:"发句写作",where:"日本",language:"日文",when:"十七世纪"},
+    {from:"thought:haiku",to:"school:imagism",method:"形式借鉴",where:"日本至英美",language:"日文与英语",when:"二十世纪初"},
+    {from:"school:imagism",to:"school:modernism",method:"流派支系",where:"英美",language:"英语",when:"二十世纪初"},
+  ]},
+  {id:"romanticism-to-surrealism",title:"从浪漫主义到象征主义、超现实主义",description:"沿诗歌史的传承关系查阅三个流派，并可从关系网络继续探索达达主义与意象主义。",steps:[
+    {from:"school:romanticism",to:"school:symbolism",method:"审美传统延续",where:"欧洲，尤其法国",language:"法语等",when:"十九世纪"},
+    {from:"school:symbolism",to:"school:surrealism",method:"诗歌先驱与后继",where:"法国",language:"法语",when:"十九世纪末至二十世纪初"},
   ]},
 ];
 

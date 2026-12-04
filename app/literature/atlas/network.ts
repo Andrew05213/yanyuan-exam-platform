@@ -1,3 +1,6 @@
+import {additionalTrailSources,languageTrails,readingThemes} from "./language-trails.ts";
+import {movementEntities,movementRelations,movementSources} from "./movements.ts";
+import {nobelLiteratureRecords} from "./nobel-literature-data.ts";
 import {atlasAuthors,atlasPlaces,atlasEvents,atlasSources} from "./data.ts";
 import {transmissionEntities,transmissionRelations,transmissionRoutes,transmissionSources,comparisonNotes} from "./transmission-data.ts";
 import {catalogWorks,authorAliases,identityForMaterial,readerHref} from "./identity.ts";
@@ -8,7 +11,7 @@ export type Relation={from:string;to:string;type:string;source:string;evidence:s
 export const entities:Entity[]=[];
 export const relations:Relation[]=[];
 export const sources:Source[]=atlasSources.map(s=>({...s,locator:s.note,language:"见原资料",year:"未载",editor:s.publisher}));
-export const definitions:Record<string,string>={创作:"作者创作作品",翻译:"译者完成指定译本",改编:"以已有作品为基础创作新作",师承:"文献记载的直接教习",交往:"有记录的人际接触",论争:"针对明确议题的公开争论",思想影响:"有传播与接受证据的观念影响",文学影响:"有文献依据的文学接受",引用:"作品明确引用其他作品",参与:"参与事件或运动",发生地:"作品叙事空间",所属作品:"人物出现于作品",思想关联:"有来源的思想解读",经历地点:"作家在当地的经历",作序:"为指定版本撰写序言",出版:"机构出版指定版本",引入:"讲演或作品引述已有文本",回应:"后作明确回应前作",自述亲近:"作者明确表达思想或精神亲近",接受:"可查证的出版、阅读或传播记录",传承:"资料记载的思想或学派传承",目录署名:"站内文学目录所登记的署名"};
+export const definitions:Record<string,string>={创作:"作者创作作品",翻译:"译者完成指定译本",改编:"以已有作品为基础创作新作",师承:"文献记载的直接教习",交往:"有记录的人际接触",论争:"针对明确议题的公开争论",思想影响:"有传播与接受证据的观念影响",文学影响:"有文献依据的文学接受",引用:"作品明确引用其他作品",参与:"参与事件或运动",发生地:"作品叙事空间",所属作品:"人物出现于作品",思想关联:"有来源的思想解读",经历地点:"作家在当地的经历",作序:"为指定版本撰写序言",出版:"机构出版指定版本",引入:"讲演或作品引述已有文本",回应:"后作明确回应前作",自述亲近:"作者明确表达思想或精神亲近",接受:"可查证的出版、阅读或传播记录",传承:"资料记载的思想或学派传承",反拨:"后起流派有依据地反对早期写作惯例",流派支系:"较广泛运动中的文学支系",承接与改造:"吸收并重新发展既有主张",翻译接受:"通过译作形成的文学接受",先驱:"文献辨认的先行者",流派关联:"资料支持的作家与流派关联",推动:"参与组织或发展某种文学实践",纲领文本:"公开提出流派主张的文本",举例:"资料用该作品说明流派特征",形式借鉴:"跨文本或传统的写作形式借鉴",文学接受:"有资料支持的阅读、致意或接受",审美对照:"资料所作的观念或表现对照",同代并行:"同时期并行活动的文学流派",导读节点:"和知 AI 所编语种阅读路线中的条目",主题对读:"面向阅读的主题对照",形式关联:"资料支持的作品与体裁关联",译本书目:"馆藏或出版目录记录的版本",获奖:"官方奖项档案记录的授予结果",目录署名:"站内文学目录所登记的署名"};
 function node(id:string,name:string,kind:Kind,alias="",country=""){entities.push({id,name,kind,alias,country});}
 function edge(from:string,to:string,type:string,source:string,evidence:string,year?:number,status="有资料支持，待复核"){relations.push({from,to,type,source,evidence,year,status});}
 for(const p of atlasPlaces)node("place:"+p.id,p.name,"地点",p.localName,p.country);
@@ -50,6 +53,65 @@ for(const {work,id,authorId} of catalogWorks){
  sources.push({id:sourceId,title:work.title+" · 和知 AI 研习资料",publisher:"和知 AI",editor:work.author,year:"未记录",language:work.languageId??"und",url:readerHref(work.id),locator:"条目署名",note:work.sourceName,origin:work.source,version:"catalog:"+work.id,accessedAt:null});
  edge(authorId,id,"目录署名",sourceId,work.author+" · "+work.title,undefined,"目录元数据，待对照原始出处");
 }
+for(const entity of movementEntities)mergeCatalogEntity(entity);
+relations.push(...movementRelations);
+sources.push(...movementSources);
+const knownNobelAuthors: Record<string,string> = {
+ "583":"author:tagore", "593":"author:yeats", "602":"author:catalog:world_de-buddenbrooks",
+ "620":"author:faulkner", "628":"author:catalog:world_fr-etranger",
+ "639":"author:catalog:world_he-agnon", "642":"author:kawabata",
+ "659":"author:garcia-marquez", "671":"author:oe", "880":"author:mo-yan",
+};
+const nobelYears=new Set<number>();
+for(const [year,laureateId,officialName] of nobelLiteratureRecords){
+ const authorId=knownNobelAuthors[laureateId]??"author:nobel:"+laureateId;
+ const eventId="event:nobel-literature:"+year;
+ const sourceId="nobel-literature:"+year;
+ mergeCatalogEntity({id:authorId,name:officialName,kind:"作家",alias:officialName,country:""});
+ if(!nobelYears.has(year)){
+  nobelYears.add(year);
+  mergeCatalogEntity({id:eventId,name:year+" 年诺贝尔文学奖",kind:"事件",alias:"Nobel Prize in Literature "+year,country:""});
+  sources.push({id:sourceId,title:year+" 年诺贝尔文学奖",publisher:"Nobel Prize Outreach",editor:"Nobel Prize Outreach",year:String(year),language:"en",url:"https://www.nobelprize.org/prizes/literature/"+year+"/summary/",locator:"该年度奖项汇总页，获奖者名单",note:"同年共同获奖者连接到同一个年度事件。"});
+ }
+ const detail=laureateId==="637"?"萨特拒绝领奖。":laureateId==="629"?"帕斯捷尔纳克最初接受，后来拒绝领奖。":"";
+ edge(authorId,eventId,"获奖",sourceId,"诺贝尔奖官方档案将 "+officialName+" 列为该年度文学奖获奖者。"+detail,year,"官方奖项档案");
+}
+for(const [id,name,alias,kind,language] of [
+ ["work:cairo-trilogy","开罗三部曲","Cairo Trilogy", "作品","ar"],
+ ["thought:pansori","盘索里（韩语说唱）","판소리 Pansori","思想","ko"],
+ ["work:pali-dhammapada","法句经（巴利本）","Dhammapada","作品","pi"],
+ ["work:soz-e-watan","祖国之痛（Soz-e-Watan）","Soz-e-Watan","作品","ur"],
+ ["work:nights-english-2021","《一千零一夜》英语注释本（2021）","The Annotated Arabian Nights","作品","en"],
+ ["work:han-vegetarian","素食者","채식주의자 The Vegetarian","作品","ko"],
+] as const)mergeCatalogEntity({id,name,alias,kind,language,country:""});
+for(const [id,title,publisher,url,locator] of additionalTrailSources)
+ sources.push({id:"trail-source:"+id,title,publisher,url,locator,editor:publisher,language:"见原资料",year:"未载",note:"语种导读使用的出处。"});
+for(const [from,to,type,source,evidence] of [
+ ["author:nobel:665","work:cairo-trilogy","创作","cairo","档案将《开罗三部曲》列为马哈福兹作品，并讨论它的家庭与城市背景。"],
+ ["thought:pansori","work:catalog:world_ko-chunhyang","形式关联","chunhyang","韩国学中央研究院在盘索里曲目中介绍春香歌。图谱关联的是这一故事传统。"],
+ ["author:catalog:world_hi-godan","work:soz-e-watan","创作","soz","所录乌尔都语短篇集署名普列姆昌德。"],
+ ["author:catalog:world_hi-godan","work:catalog:world_hi-godan","创作","premchand","作者介绍讨论普列姆昌德在印地语和乌尔都语中的写作，以及《戈丹》的乡村题材。"],
+ ["work:catalog:world_ar-nights","work:nights-english-2021","译本书目","nights","馆藏目录登记了 2021 年出版的英语注释译本。"],
+ ["author:nobel:1042","work:han-vegetarian","创作","han","官方书目记录韩江的韩文原作和英语译本。"],
+] as const)edge(from,to,type,"trail-source:"+source,evidence,undefined,"书目或机构资料支持");
+
+function addReadingHub(id:string,title:string,origin:string){
+ mergeCatalogEntity({id,name:title,alias:"",country:"",kind:"思想"});
+ sources.push({id,title,publisher:"和知 AI",editor:"导读编目",year:"未载",language:"zh",url:"/literature?"+new URLSearchParams({entity:id})+"#relations",locator:"语种脉络与主题导读",note:origin});
+}
+for(const trail of languageTrails){
+ const id="guide:language:"+trail.language;
+ addReadingHub(id,trail.label+"文学脉络","按所选作家、作品与流派编排的导读。");
+ for(const [work,context] of trail.stops){
+  const source=work==="work:pali-dhammapada"?"trail-source:pali":work==="thought:pansori"?"trail-source:pansori":id;
+  edge(id,work,"导读节点",source,context,undefined,"编目导读");
+ }
+}
+for(const [id,label,items] of readingThemes){
+ const key="guide:theme:"+id;
+ addReadingHub(key,label,"主题对读依据体裁或文本议题建立。");
+ for(const work of items)edge(key,work,"主题对读",key,"可与本主题中的其他语种或体裁并读。",undefined,"编辑对读");
+}
 export const domainEntity=(id:string)=>byId.get(id);
 export function queryNetwork(q:URLSearchParams){
  if(q.has("work")){const match=identityForMaterial(q.get("work")!);if(!match)throw Error("作品不存在");return {work:byId.get(match.id),author:match.authorId?byId.get(match.authorId):null};}
@@ -58,10 +120,11 @@ export function queryNetwork(q:URLSearchParams){
  if(lookup!==null){const needle=lookup.normalize("NFKC").toLowerCase(),hits=entities.filter(n=>(n.name+" "+n.alias).normalize("NFKC").toLowerCase().includes(needle)&&(!q.get("country")||n.country===q.get("country")));const page=Math.max(0,Number(q.get("page"))||0);return {nodes:hits.slice(page*30,page*30+30),total:hits.length};}
  const start=q.get("id")||"author:tagore",end=q.get("target");
  if(!byId.has(start)||end&&!byId.has(end))throw Error("实体不存在");
- const edges=relations.filter(e=>(!q.get("type")||q.get("type")===e.type)&&(!q.get("since")||e.year!==undefined&&e.year>=Number(q.get("since"))));
+ const type=q.get("type");
+ const edges=relations.filter(e=>(!type||type===e.type)&&(!q.get("since")||e.year!==undefined&&e.year>=Number(q.get("since"))));
  const seen=new Set([start]),queue=[{id:start,path:[] as typeof relations}],found=edges.filter(e=>e.from===start||e.to===start);
  let path:typeof relations=[];
- if(end)for(let i=0;i<queue.length;i++){const cur=queue[i];if(cur.id===end){path=cur.path;break;}if(cur.path.length>=6)continue;for(const e of edges){const next=e.from===cur.id?e.to:e.to===cur.id?e.from:"";if(next&&!seen.has(next)){seen.add(next);queue.push({id:next,path:[...cur.path,e]});}}}
+ if(end)for(let i=0;i<queue.length;i++){const cur=queue[i];if(cur.id===end){path=cur.path;break;}if(cur.path.length>=6)continue;for(const e of edges){if((e.type==="主题对读"||e.type==="导读节点")&&!start.startsWith("guide:")&&!end.startsWith("guide:")&&type!==e.type)continue;const next=e.from===cur.id?e.to:e.to===cur.id?e.from:"";if(next&&!seen.has(next)){seen.add(next);queue.push({id:next,path:[...cur.path,e]});}}}
  const offset=Math.max(0,Number(q.get("page"))||0)*20;
  const selected=end?path:found.slice(offset,offset+20);
  return {focus:byId.get(start),total:end?path.length:found.length,edges:selected.map(withEvidence)};

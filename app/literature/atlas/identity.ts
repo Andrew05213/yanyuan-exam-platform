@@ -1,7 +1,7 @@
 import {works} from "../data.ts";
 
 const workOverrides:Record<string,string>={
- genji:"work:genji",
+ genji:"work:genji",makura:"work:pillow-book",
  research_3:"work:kawabata:雪国",
  research_12:"work:soseki:我是猫",
  research_21:"work:kawabata:伊豆的舞女",
@@ -13,7 +13,8 @@ const workOverrides:Record<string,string>={
  "world_ru-war":"work:tolstoy:战争与和平",
 };
 const authorOverrides:Record<string,string>={
- genji:"author:murasaki",
+ genji:"author:murasaki",makura:"author:sei-shonagon",
+ "world_es-soledad":"author:garcia-marquez",
  research_3:"author:kawabata",research_20:"author:kawabata",research_21:"author:kawabata",kawabata:"author:kawabata",
  research_12:"author:soseki",kokoro:"author:soseki",
  research_4:"author:akutagawa",research_17:"author:akutagawa",akutagawa:"author:akutagawa",
