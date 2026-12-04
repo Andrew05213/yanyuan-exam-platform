@@ -43,3 +43,10 @@ assert.equal(canonical("research_3").work.id,"work:kawabata:雪国");
 assert.equal(canonical("world_en-pride").author.id,"author:austen");
 assert.equal(entities.filter(e=>e.name==="我是猫").length,1);
 assert.match(canonical("research_12").author.alias,/Natsume Sōseki/);
+
+const heian=queryNetwork(new URLSearchParams({transmission:"heian-kawabata-oe"})).route;
+assert.deepEqual(heian.steps.map(step=>step.citation.id),["kawabata-heian","oe-lecture"]);
+assert.deepEqual(
+ relations.filter(edge=>edge.to==="author:mo-yan").map(edge=>[edge.from,edge.type]),
+ [["author:faulkner","文学影响"],["author:garcia-marquez","文学影响"],["author:kafka","接受"]]
+);
