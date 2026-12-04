@@ -10,7 +10,9 @@ assert.throws(()=>checkExamQuality([{...item,questions:[{...q,analysis:'正确�
 assert.throws(()=>checkExamQuality([item,{...item,questions:[{...q,stem:'Which result follows？'}]}]),/重复/);
 assert.doesNotThrow(()=>checkExamQuality([{...item,subject:'数学',questions:[{...q,options:['-2','2','1/2','12']}]}]));
 const review={reviews:[{n:1,ok:true,answer:'A',reason:'独立计算确认'}]};
-assert.equal(checkAudit(JSON.stringify(review),[item]),true);
+assert.deepEqual(checkAudit(JSON.stringify(review),[item]),[{n:1,ok:true,answer:'A',reason:'独立计算确认'}]);
+assert.throws(()=>checkAudit(JSON.stringify({reviews:[{...review.reviews[0],reason:'x'.repeat(601)}]}),[item]),/格式无效/);
+assert.deepEqual(checkAudit(JSON.stringify({reviews:[{...review.reviews[0],n:2},{...review.reviews[0],n:1}]}),[item,{...item,questions:[{...q,stem:'Another result?'}]}]).map(x=>x.n),[1,2]);
 for(const bad of [{reviews:[]},{reviews:[{...review.reviews[0],answer:'B'}]},{reviews:[{...review.reviews[0],ok:false}]}])assert.throws(()=>checkAudit(JSON.stringify(bad),[item]));
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const ctx=vm.createContext({});for(const p of ['hub-engine','difficulty-engine'])vm.runInContext(read('public/'+p+'.js'),ctx);
@@ -23,7 +25,8 @@ assert.equal(ctx.DifficultyEngine.preview(data,c).stocks[0],1);
 assert.ok(ctx.DifficultyEngine.preview(data,c).error);
 const catalog=JSON.parse(read('public/difficulty.json'));
 for(const [section,min] of [['gap-seven',4],['writing',11],['correction',8],['reading',17]])assert.ok(catalog.items.filter(x=>x.section===section).length>=min,section);
-console.log('PASS: deterministic quality checks, independent reviewer contract, content deduplication and expanded stock');
+assert.match((await import('../lib/exam-quality.ts')).auditSystem,/干扰项/);
+console.log('PASS: deterministic quality checks, independent review evidence, content deduplication and expanded stock');
 
 // Superscripts and variable case can change a mathematical answer.
 const mathItem={...item,subject:'数学',questions:[{...q,options:['x²','x2','X','x']}]};

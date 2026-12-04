@@ -57,14 +57,19 @@ function replay(row: any, requestHash: string) {
   }
   if (row.status === "succeeded" && row.result) {
     try {
+      const stored=JSON.parse(row.result);
+      const items=Array.isArray(stored)?stored:stored?.items;
+      const qualityAudit=Array.isArray(stored)?[]:Array.isArray(stored?.qualityAudit)?stored.qualityAudit:[];
+      if(!Array.isArray(items))throw new Error("invalid stored result");
       return {
         cached: true,
-        items: JSON.parse(row.result),
+        items,
+        qualityAudit,
         model: row.model,
         elapsedMs: row.elapsed_ms,
         generatedAt: row.created_at,
         reviewStatus: "pending",
-        promptVersion: JSON.parse(row.result).some((item:any)=>item.sourceJobId)?"grounded-v1":"ai-topic-v1",
+        promptVersion: items.some((item:any)=>item.sourceJobId)?"grounded-v1":"ai-topic-v1",
       };
     } catch {
       return reply({ error: "历史生成结果无法读取，请重新提交。", retryable: true }, 503);
@@ -235,10 +240,11 @@ export async function executeQuestions(user:Principal,body:any,request?:Request)
     },{template:sources?"grounded-question-v1":"topic-question-v1",output:{kind:"question-job",id},
       sources:sources?.map(({kind,id,version})=>({kind:kind==="private"?"note":kind==="text"?"document":kind,id,revision:version}))});
     // The second call is independently billed and remains inside the existing daily usage cap.
+    let qualityAudit:ReturnType<typeof checkAudit>=[];
     if(["英语","语文","数学"].includes(plan.subject)){
       checkExamQuality(items);
       try {
-        await runStudyAI(target,user,id+"-audit","question-generation",[
+        qualityAudit=await runStudyAI(target,user,id+"-audit","question-generation",[
           {role:"system",content:auditSystem},{role:"user",content:auditInput(items)},
         ],text=>checkAudit(text,items),{
           since:new Date(now-AI_GENERATION_LIMITS.dailySeconds*1000).toISOString(),
@@ -251,10 +257,11 @@ export async function executeQuestions(user:Principal,body:any,request?:Request)
     if(selection&&sources&&request){const current=await loadGroundSources(request,user.id,selection);if(await groundFingerprint(current)!==await groundFingerprint(sources))throw new AccessError("生成期间材料已变化，请重新预览。",409);}
     const elapsedMs = Date.now() - started;
     const generatedAt = new Date().toISOString();
-    await finish(id, user.id, "succeeded", { result: JSON.stringify(items), elapsedMs, model: provider.model });
+    await finish(id, user.id, "succeeded", { result: JSON.stringify({schema:1,items,qualityAudit}), elapsedMs, model: provider.model });
     const progress=await jobProgress(user.id,id).catch(()=>null);
     return reply({
       items,
+      qualityAudit,
       progress,
       model: provider.model,
       provider: provider.name,

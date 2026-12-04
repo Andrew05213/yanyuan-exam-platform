@@ -25,3 +25,12 @@ export function validateAudioFeedback(input:unknown,duration:number){
  const issues=r.issues.map((value:unknown)=>{if(!value||typeof value!=='object'||Array.isArray(value))throw bad();const s=value as Record<string,unknown>;if(typeof s.startSeconds!=='number'||typeof s.endSeconds!=='number'||!Number.isFinite(s.startSeconds)||!Number.isFinite(s.endSeconds)||s.startSeconds<0||s.endSeconds<s.startSeconds||s.endSeconds>duration||!text(s.heard,300)||!text(s.advice,1000))throw bad();return {startSeconds:s.startSeconds,endSeconds:s.endSeconds,heard:s.heard,advice:s.advice};});
  return {assessable:r.assessable,transcript:r.transcript,summary:r.summary,confidence:r.confidence,pronunciation:pronunciation as string|null,fluency:fluency as string|null,issues,practice:r.practice as string[]};
 }
+
+export type TranscriptReview={status:"unavailable"|"manual-review"|"provisional";message:string;silentRatio:number};
+export function transcriptReview(feedback:{assessable:boolean;confidence:string},metrics:{durationSeconds:number;estimatedSilentSeconds:number}):TranscriptReview{
+ const silentRatio=metrics.durationSeconds>0?Math.min(1,Math.max(0,metrics.estimatedSilentSeconds/metrics.durationSeconds)):1;
+ if(!feedback.assessable)return {status:"unavailable",message:"模型无法可靠识别这段录音；请对照原音手动补充转写，不要把空白结果当作已完成。",silentRatio};
+ if(feedback.confidence==="low")return {status:"manual-review",message:"模型置信度较低；请逐句核对转写后再用于练习。",silentRatio};
+ if(silentRatio>=0.35)return {status:"manual-review",message:"录音中的静音或停顿比例较高；转写可能不完整，请逐句核对。",silentRatio};
+ return {status:"provisional",message:"这是模型生成的临时转写，不是正式成绩；请对照原录音核对后再使用。",silentRatio};
+}
