@@ -44,7 +44,15 @@ export async function GET(request:Request){try{
  if(p.has('id')){
   const id=p.get('id');if(!idValid(id))throw invalid();
   const row=await find(db,user.id,id,true),view=present(row),trace:ExecutionTrace|null=row.trace?JSON.parse(row.trace):null;
-  return reply({...view,result:view.hasResult&&row.archivedResult?JSON.parse(row.archivedResult):null,revisionNote:trace?.revisionNote??null,decisionAt:trace?.decisionAt??null});
+  const stored=view.hasResult&&row.archivedResult?JSON.parse(row.archivedResult):null;
+  const questionResult=trace?.output?.kind==='question-job'&&stored?.schema===1&&Array.isArray(stored.items);
+  return reply({
+   ...view,
+   result:questionResult?stored.items:stored,
+   ...(questionResult&&Array.isArray(stored.qualityAudit)?{qualityAudit:stored.qualityAudit}:{}),
+   revisionNote:trace?.revisionNote??null,
+   decisionAt:trace?.decisionAt??null,
+  });
  }
  const offset=Number(p.get('offset')??0);if(!Number.isSafeInteger(offset)||offset<0||offset>2000)throw invalid();
  const rows=await db.prepare('SELECT '+columns+tables+' WHERE e.user_id=? ORDER BY e.created_at DESC,e.id DESC LIMIT 21 OFFSET ?').bind(user.id,offset).all<Row>();
