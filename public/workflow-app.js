@@ -23,9 +23,10 @@ const StudyFlow={
  },
  hasUnsavedWritten(){return !!(document.querySelector('.flow-mixed-paper')&&Hub.packet?.schema===2&&Hub.packet.kind==='written'&&Object.values(Hub.answers||{}).some(a=>String(a).trim())&&(!Hub.writtenMeta||this.writtenDirty||this.mixedSaveError));},
  route(hash){
-  const review=hash.match(/^attempt\/([A-Za-z0-9_-]{1,100})\/q\/(\d+)$/);
-  if(review){Hub.page('saved','练习复盘');Hub.loadAttempt(review[1]);return true;}
-  if(hash.startsWith('mistake/')){Hub.page('mistakes','错题分析与复习');MistakeUI.load(hash.slice(8));return true;}
+  const review=hash.match(/^attempt\/([A-Za-z0-9_-]{1,100})(?:\/q\/([A-Za-z0-9_-]{1,100}))?$/);
+  if(review){Hub.page('saved','练习复盘');Hub.loadAttempt(review[1],review[2]);return true;}
+  const mistake=hash.match(/^mistake\/([A-Za-z0-9_-]{1,100})(?:\/q\/([A-Za-z0-9_-]{1,100}))?$/);
+  if(mistake){Hub.page('mistakes','错题分析与复习');MistakeUI.load(mistake[1],mistake[2]);return true;}
   if(hash.startsWith('essay/')){Hub.page('writing','作文与翻译');WritingUI.load(hash.slice(6));return true;}
   if(hash.startsWith('preset/')){Hub.page('studio','个人预设');this.loadPreset(hash.slice(7),true);return true;}
   return false;
