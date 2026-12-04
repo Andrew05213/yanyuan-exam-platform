@@ -14,13 +14,8 @@ const agent=new MockAgent();agent.disableNetConnect();
 const mf=new Miniflare({modules:[{type:'ESModule',path:path.join(serverRoot,'index.js')},...paths.map(f=>({type:'ESModule',path:path.join(serverRoot,f)}))],modulesRoot:serverRoot,compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],bindings:{ADMIN_EMAILS:'admin@qa.invalid',ORAL_AUDIO_PROVIDER_ID:providerId,AI_CREDENTIALS_ENCRYPTION_KEY:master},d1Databases:['DB'],r2Buckets:['BUCKET'],fetchMock:agent});
 let checks=0,requests=0;const requestBodies=[],eq=(a,b)=>{assert.deepEqual(a,b);checks++;};
 async function call(route,user,body,extra={}){const r=await mf.dispatchFetch('https://study.test'+route,{method:body?'POST':'GET',headers:{...(user?{'oai-authenticated-user-id':user}:{}),...(body?{'content-type':'application/json'}:{}),...extra},body:body?JSON.stringify(body):undefined});const text=await r.text();assert.ok(!text.includes(key)&&!text.includes(master));return {status:r.status,body:JSON.parse(text)};}
-function wave(silent=false){const out=new Uint8Array(44+32000),v=new DataView(out.buffer),put=(p,s)=>[...s].forEach((c,i)=>v.setUint8(p+i,c.charCodeAt(0)));put(0,'RIFF');v.setUint32(4,out.length-8,true);put(8,'WAVE');put(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);put(36,'data');v.setUint32(40,32000,true);for(let i=0;i<16000;i++)v.setInt16(44+i*2,silent?0:Math.round(2000*Math.sin(i*.1)),true);return out;}
-import {transcriptReview} from '../lib/oral-audio-contracts.ts';
+function wave(silentSeconds=0){const out=new Uint8Array(44+32000),v=new DataView(out.buffer),put=(p,s)=>[...s].forEach((c,i)=>v.setUint8(p+i,c.charCodeAt(0)));put(0,'RIFF');v.setUint32(4,out.length-8,true);put(8,'WAVE');put(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);put(36,'data');v.setUint32(40,32000,true);for(let i=0;i<16000;i++)v.setInt16(44+i*2,i<silentSeconds*16000?0:Math.round(2000*Math.sin(i*.1)),true);return out;}
 const feedback={assessable:true,transcript:'A clear response.',summary:'Synthetic fixture feedback',confidence:'medium',pronunciation:'Synthetic pronunciation advice',fluency:'Synthetic rhythm advice',issues:[{startSeconds:.1,endSeconds:.7,heard:'clear',advice:'Practice the stressed syllable'}],practice:['Repeat slowly']};
-assert.equal(transcriptReview(feedback,{durationSeconds:10,estimatedSilentSeconds:1}).status,'provisional');
-assert.equal(transcriptReview({...feedback,confidence:'low'},{durationSeconds:10,estimatedSilentSeconds:1}).status,'manual-review');
-assert.equal(transcriptReview(feedback,{durationSeconds:10,estimatedSilentSeconds:5}).status,'manual-review');
-assert.equal(transcriptReview({...feedback,assessable:false,transcript:'',pronunciation:null,fluency:null,issues:[]},{durationSeconds:10,estimatedSilentSeconds:1}).status,'unavailable');
 function mock(result=feedback){agent.get('https://api.openai.com').intercept({method:'POST',path:'/v1/chat/completions',headers:{authorization:'Bearer '+key}}).reply(options=>{requestBodies.push(new Response(options.body).json());requests++;return {statusCode:200,data:JSON.stringify({choices:[{finish_reason:'stop',message:{content:JSON.stringify(result)}}],usage:{prompt_tokens:500,prompt_tokens_details:{cached_tokens:0},completion_tokens:200}})};});}
 try{
  const db=await mf.getD1Database('DB'),bucket=await mf.getR2Bucket('BUCKET');
@@ -56,8 +51,8 @@ try{
  await db.prepare('UPDATE ai_providers SET protocol=? WHERE id=?').bind('openai-responses',providerId).run();
  eq((await call(endpoint,'admin',{...selection,expectedRevision:3},admin)).status,200);
  config=(await call('/api/oral-analysis','A')).body;eq(config.enabled,true);eq(config.model,'qa-audio-override'); // Same Key as a Responses text Provider, independent Chat audio model.
- async function audio(suffix,silent=false){const id='oral-audio-00000000-0000-4000-8000-'+suffix.padStart(12,'0'),bytes=wave(silent),objectKey='fixture/'+id;await bucket.put(objectKey,bytes);await db.prepare('INSERT INTO oral_audio(id,owner_id,object_key,mime,size,created_at) VALUES(?,?,?,?,?,?)').bind(id,'A',objectKey,'audio/wav',bytes.length,new Date().toISOString()).run();return id;}
- const a=await audio('1'),b=await audio('2'),silent=await audio('3',true),payload={answer:'Notes',audioId:a,item:{prompt:'Describe the idea',language:'English'}};
+ async function audio(suffix,silentSeconds=0){const id='oral-audio-00000000-0000-4000-8000-'+suffix.padStart(12,'0'),bytes=wave(silentSeconds),objectKey='fixture/'+id;await bucket.put(objectKey,bytes);await db.prepare('INSERT INTO oral_audio(id,owner_id,object_key,mime,size,created_at) VALUES(?,?,?,?,?,?)').bind(id,'A',objectKey,'audio/wav',bytes.length,new Date().toISOString()).run();return id;}
+ const a=await audio('1'),b=await audio('2'),silent=await audio('3',1),payload={answer:'Notes',audioId:a,item:{prompt:'Describe the idea',language:'English'}};
  const record={id:'qa-oral-analysis',kind:'oral-attempt',schoolId:'pku',title:'Isolated audio fixture',expectedRevision:0,payload};eq((await call('/api/archive','A',record)).status,201);
  const body={recordId:record.id,expectedRevision:1,requestId:'qa-audio-request-0001',consent:true,consentToken:config.consentToken};
  eq((await call('/api/oral-analysis',null,body)).status,401);eq((await call('/api/oral-analysis','B',body)).status,404);
@@ -70,6 +65,21 @@ try{
  eq((await call('/api/archive','A',{...record,expectedRevision:1,payload:{...payload,audioId:b}})).status,200);eq((await call('/api/oral-analysis?jobId='+result.body.jobId,'A')).body.current,false);eq((await call('/api/oral-analysis?recordId='+record.id,'A')).body.status,'none');
  mock({...feedback,issues:[{...feedback.issues[0],endSeconds:99}]});const failed=await call('/api/oral-analysis','A',{...body,expectedRevision:2,requestId:'qa-audio-invalid-0001'});eq(failed.body.status,'failed');const error=await db.prepare('SELECT status,input_tokens FROM ai_usage_events WHERE request_id=?').bind(failed.body.jobId).first();eq(error.status,'error');eq(error.input_tokens,500);
  eq((await call('/api/archive','A',{...record,expectedRevision:2,payload:{...payload,audioId:silent}})).status,200);eq((await call('/api/oral-analysis','A',{...body,expectedRevision:3,requestId:'qa-audio-silent-0001'})).status,422);eq(requests,2);eq((await db.prepare('SELECT count(*) AS n FROM ai_usage_events').first()).n,2);
+ const reviewFixtures=[
+  {id:'low-confidence',audioId:a,output:{...feedback,confidence:'low'},status:'manual-review',silentRatio:0},
+  {id:'partial-silence',audioId:await audio('4',0.5),output:feedback,status:'manual-review',silentRatio:0.5},
+  {id:'unassessable',audioId:b,output:{...feedback,assessable:false,transcript:'',pronunciation:null,fluency:null,issues:[]},status:'unavailable',silentRatio:0},
+ ];
+ for(const fixture of reviewFixtures){
+  const recordId='qa-oral-'+fixture.id;
+  eq((await call('/api/archive','A',{...record,id:recordId,payload:{...payload,audioId:fixture.audioId}})).status,201);
+  mock(fixture.output);
+  const reviewed=await call('/api/oral-analysis','A',{...body,recordId,requestId:'qa-audio-'+fixture.id});
+  eq(reviewed.status,200);
+  eq(reviewed.body.status,'succeeded');
+  eq(reviewed.body.result.transcriptReview.status,fixture.status);
+  eq(reviewed.body.result.transcriptReview.silentRatio,fixture.silentRatio);
+ }
  for(const requestBody of await Promise.all(requestBodies))eq(requestBody.model,'qa-audio-override');
  agent.assertNoPendingInterceptors();console.log('Passed '+checks+' oral audio API checks: admin configuration/concurrency, unchanged text Provider, independent execution model, owner isolation, consent/config binding, PCM metrics, idempotency, real usage fields, unknown audio prices, stale source and invalid feedback.');
 }finally{await mf.dispose();await agent.close();}
