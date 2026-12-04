@@ -31,7 +31,7 @@ const LibraryCenter=(()=>{
  async function request(endpoint,query={},body){
   const res=await fetch('/api/'+endpoint+(Object.keys(query).length?'?'+new URLSearchParams(query):''),{cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
   const data=await res.json();
-  if(!res.ok)throw Error(data.error||'操作失败，请稍后重试。');
+  if(!res.ok)throw Object.assign(Error(data.error||'操作失败，请稍后重试。'),{status:res.status});
   return data;
  }
  function library(root){
@@ -108,7 +108,7 @@ const LibraryCenter=(()=>{
     status.textContent=message;
    }catch(e){
     status.textContent=e.message+' ';
-    if(body){try{await refresh();}catch{}}
+    if(e.status===409){try{await refresh();}catch{}}
     status.append(btn('刷新',()=>run(null)));
    }finally{fields.disabled=false;busy=false;}
   }
