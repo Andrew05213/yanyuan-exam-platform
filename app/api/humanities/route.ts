@@ -1,3 +1,4 @@
+import {suggestAssociations} from "../../../lib/library-center/suggestions";
 import {identityForMaterial} from "../../literature/atlas/identity";
 import {originalRecord,readOriginal,uploadOriginal} from "../../../lib/humanities/original-file";
 import {loadGroundSources,groundSelection} from "../../../lib/grounded-question-sources";
@@ -63,6 +64,9 @@ export async function POST(request:Request){try{
   const raw=await readLimitedText(request,300000);
   let b;try{b=JSON.parse(raw);}catch{invalid("请求格式无效。");}
   if(!b||typeof b!=="object")invalid("请求格式无效。");
+  if(b.action==="suggest"){
+    return reply(await suggestAssociations(db,owner,field(b.title,180),field(b.body,32000,true),field(b.filename??"",180),field(b.author??"",180)));
+  }
   const id=field(b.id,100,true),rev=b.revision,now=new Date().toISOString();
   if(!Number.isSafeInteger(rev)||rev<0)invalid("版本无效。");
   if(["literaryPreview","literaryAI","literaryReview"].includes(b.action))return reply(await literaryAction(principal(request),id,rev,b));
@@ -74,7 +78,13 @@ export async function POST(request:Request){try{
     if(entity&&!domainEntity(entity))invalid("知识实体不存在。");
     const fileId=field(m.fileId??"",100);
     const original=fileId?await originalRecord(owner,fileId):null;
-    const metadata={fileId:original?.id??"",filename:original?.filename??"",acquiredAt:original?.createdAt??"",domainEntity:entity,title:field(m.title,180,true),author:field(m.author,180),translator:field(m.translator??"",180),source:field(m.source,500,true),tags:field(m.tags,500),format:m.format,language:m.language==="und"?detectLanguage(body):m.language};
+    const noteIds=b.metadata.noteIds??[];
+    if(!Array.isArray(noteIds)||noteIds.length>12||new Set(noteIds).size!==noteIds.length||noteIds.some(id=>typeof id!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(id)))invalid("关联笔记格式无效。");
+    if(noteIds.length){
+      const count=await db.prepare("SELECT count(*) AS n FROM entries WHERE user_id=? AND folder='active' AND id IN (SELECT value FROM json_each(?))").bind(owner,JSON.stringify(noteIds)).first<{n:number}>();
+      if(count?.n!==noteIds.length)invalid("关联笔记已删除或不可访问。");
+    }
+    const metadata={noteIds,fileId:original?.id??"",filename:original?.filename??"",acquiredAt:original?.createdAt??"",domainEntity:entity,title:field(m.title,180,true),author:field(m.author,180),translator:field(m.translator??"",180),source:field(m.source,500,true),tags:field(m.tags,500),format:m.format,language:m.language==="und"?detectLanguage(body):m.language};
     const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(body));
     const digest=Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,"0")).join("");
     const [,saved]=await db.batch([

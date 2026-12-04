@@ -840,6 +840,33 @@ try{
   await js("document.querySelector('#global-search-dialog').close()");
   await until("!document.querySelector('#gs-results').textContent");
   console.log('PASS: global search from real literature and learning workspace at width '+width);
+  await send('Page.navigate',{url:base+'/#library-center'});
+  await until("document.querySelector('#library-query')");
+  await js("(()=>{const select=document.querySelector('#library-query select');select.value='notes';select.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await until("Array.from(document.querySelectorAll('[data-library-center] li a')).some(a=>a.textContent==='Research fixture'&&a.getAttribute('href').endsWith('/reading-notes#note/research-fixture'))");
+  await js("document.querySelector('#library-query input').value='nothing-matches-library'");
+  await js("document.querySelector('#library-query button').click()");
+  await until("document.querySelector('[data-library-center] [role=status]').textContent.includes('暂无符合')");
+  assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+
+  const docWidth=width===390?390:1440;
+  await send('Page.navigate',{url:base+'/?taskDocument=dh-'+docWidth+'#task-center'});
+  await until("document.querySelector('#task-target')?.value==='dh-"+docWidth+"'");
+  const taskReady="!document.querySelector('#task-settings fieldset').disabled";
+  await until(taskReady);
+  const taskKind=width===390?'study':'review';
+  await js("(()=>{const select=document.querySelector('#task-kind');select.value='"+taskKind+"';select.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await until(taskReady+" && !document.querySelector('#task-target') && document.querySelector('[data-task-state]')?.textContent==='尚未启用'");
+  await js("document.querySelector('[data-task-actions] button').click()");
+  await until(taskReady+" && document.querySelector('[data-task-state]')?.textContent.includes('已启用')");
+  await js("Array.from(document.querySelectorAll('[data-task-actions] button')).find(b=>b.textContent==='立即执行').click()");
+  await until(taskReady+" && document.querySelector('[data-task-log]').textContent.includes('成功')");
+  await js("Array.from(document.querySelectorAll('[data-task-actions] button')).find(b=>b.textContent==='暂停任务').click()");
+  await until("document.querySelector('[data-task-state]')?.textContent==='已暂停'");
+  assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+  console.log('PASS private library search, source links and task setup, run, pause at width '+width);
+  await js("document.querySelector('[data-view=today]').click()");
+
   await until("document.querySelector('#today-continue')?.getAttribute('href').startsWith('#packet/')");
   const latestPacketLink=await js("document.querySelector('#today-continue').getAttribute('href')");
   await js("document.querySelector('#today-continue').click()");

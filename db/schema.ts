@@ -1,4 +1,4 @@
-import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import {sql} from 'drizzle-orm';
 
 export const admissionsPlans = sqliteTable('admissions_plans', {
@@ -167,3 +167,27 @@ export const examDrafts = sqliteTable("exam_drafts", {
   revision: integer("revision").notNull(),
   payload: text("payload").notNull(),
 }, table => [primaryKey({columns: [table.userId, table.packetId]})]);
+
+export const workspaceTasks=sqliteTable('workspace_tasks',{
+  ownerId:text('owner_id').notNull(),
+  kind:text('kind').notNull(),
+  enabled:integer('enabled').notNull().default(1),
+  intervalHours:integer('interval_hours').notNull(),
+  target:text('target').notNull().default(''),
+  revision:integer('revision').notNull().default(1),
+  nextAt:text('next_at').notNull(),
+},t=>[primaryKey({columns:[t.ownerId,t.kind]}),index('workspace_tasks_due').on(t.enabled,t.nextAt)]);
+
+export const workspaceTaskRuns=sqliteTable('workspace_task_runs',{
+  ownerId:text('owner_id').notNull(),
+  kind:text('kind').notNull(),
+  slot:text('slot').notNull(),
+  id:text('id').notNull(),
+  status:text('status').notNull(),
+  startedAt:text('started_at').notNull(),
+  endedAt:text('ended_at'),
+  result:text('result'),
+},t=>[
+  primaryKey({columns:[t.ownerId,t.kind,t.slot]}),
+  foreignKey({columns:[t.ownerId,t.kind],foreignColumns:[workspaceTasks.ownerId,workspaceTasks.kind]}).onDelete('cascade'),
+]);

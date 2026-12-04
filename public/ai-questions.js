@@ -73,6 +73,11 @@ const AIStudio = {
     if (tabs && !tabs.querySelector('[data-ai-action="tab"]')) {
       tabs.insertAdjacentHTML('beforeend', '<button type="button" data-ai-action="tab">AI 专题出题</button>');
     }
+    const query=new URLSearchParams(location.search);
+    if(query.has('aiStudio')||query.has('bankItem')||query.has('scheduledQuestion')){
+      this.state.active=true;
+      if(query.has('bankItem'))this.state.bankTier='';
+    }
     if (!document.getElementById('ai-studio')) {
       form.insertAdjacentHTML('afterend', this.shell());
       this.bindPanel();
@@ -86,6 +91,30 @@ const AIStudio = {
     this.applyVisibility();
     if (!this.state.bankLoaded && !this.state.bankBusy) this.loadBank();
     if (this.state.status === null) this.loadStatus();
+    const scheduled=query.get('scheduledQuestion');
+    if(scheduled&&/^scheduled-[a-f0-9-]{36}$/.test(scheduled)){
+      query.delete('scheduledQuestion');
+      history.replaceState(null,'',location.pathname+(query.size?'?'+query:'')+location.hash);
+      void this.openScheduled(scheduled);
+    }
+
+  },
+
+  async openScheduled(requestId){
+    const panel=document.getElementById('ai-studio');
+    this.setStatus('正在读取定时出题结果…');
+    try{
+      const result=await this.request('/api/ai-questions?'+new URLSearchParams({requestId,result:'1'}));
+      if(!panel?.isConnected)return;
+      if(result.progress?.stage!=='complete'||!Array.isArray(result.items))throw Error('定时出题结果暂不可用。');
+      this.state.items=result.items;
+      this.state.meta=result;
+      this.state.selected=new Set(result.items.map(item=>item.id));
+      this.state.previewMode='practice';
+      this.renderPreview();
+      this.setStatus('已读取定时出题结果。核对后可保存到我的题库。');
+      document.getElementById('ai-preview')?.scrollIntoView({block:'start'});
+    }catch(e){if(panel?.isConnected)this.setStatus(e.message);}
   },
 
   shell() {
@@ -655,12 +684,20 @@ const AIStudio = {
     box.innerHTML = `<div class="ai-bank-head"><p class="hub-form-note">共 ${this.state.bank.length} 组（当前科目、档位去重后 ${this.uniqueItems(this.state.bank.filter(({item})=>item.subject===(document.getElementById("ai-subject")?.value||"英语")&&(!this.state.bankTier||item.difficulty===this.state.bankTier)).map(({item})=>item)).length} 组可组卷）：${Object.entries(counts).map(([subject, n]) => `${this.escape(subject)} ${n}`).join(' · ')}。按当前所选科目和难度从个人题库组卷。</p>
       <div class="studio-actions"><label>题库难度<select id="ai-bank-difficulty"><option value="">全部难度</option>${["基础","进阶","挑战"].map(value=>`<option ${this.state.bankTier===value?"selected":""}>${value}</option>`).join("")}</select></label><button class="btn primary" type="button" data-ai-action="compose-bank">用我的题库组卷</button><button class="btn secondary" type="button" data-ai-action="compose-mixed">我的题库 + 本次 AI 新题混合组卷</button><button class="btn secondary" type="button" data-ai-action="reload-bank">刷新</button></div></div>
       <div class="ai-bank-list">${this.state.bank.filter(record=>!this.state.bankTier||record.item.difficulty===this.state.bankTier).map(record=>this.bankRow(record)).join('')||'<p>当前档位暂无题目。</p>'}</div>`;
+    const page=new URL(location.href),wanted=page.searchParams.get('bankItem');
+    if(wanted){
+      const row=Array.from(box.querySelectorAll('[data-bank-id]')).find(el=>el.dataset.bankId===wanted);
+      page.searchParams.delete('bankItem');
+      history.replaceState(null,'',page.pathname+page.search+page.hash);
+      if(row)requestAnimationFrame(()=>{if(row.isConnected){row.focus({preventScroll:true});row.scrollIntoView({block:'center'});}});
+      else box.prepend(Object.assign(document.createElement('p'),{textContent:'所选题目已移除或不在当前题库列表中。'}));
+    }
   },
 
   bankRow(record) {
     const item = record.item;
     const status = record.reviewStatus === 'approved' ? '已人工审核' : 'AI 生成 · 待审核';
-    return `<article class="ai-bank-row">
+    return `<article class="ai-bank-row" data-bank-id="${this.escape(record.id)}" tabindex="-1">
       <div class="ai-bank-main"><span class="hub-record-kind">${this.escape(item.subject)} · ${this.escape(item.difficulty)}</span>
         <h3>${this.escape(item.title)}</h3>
         <p>${item.questions.length} 题 · ${item.sourceJobId?'资料驱动 · ':''}${this.escape(status)} · 保存于 ${Hub.dateText(record.updatedAt, true)}</p></div>
