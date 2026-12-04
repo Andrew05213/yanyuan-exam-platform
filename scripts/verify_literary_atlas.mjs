@@ -50,3 +50,13 @@ assert.deepEqual(
  relations.filter(edge=>edge.to==="author:mo-yan").map(edge=>[edge.from,edge.type]),
  [["author:faulkner","文学影响"],["author:garcia-marquez","文学影响"],["author:kafka","接受"]]
 );
+
+const awardEdges=relations.filter(edge=>edge.type==="获奖");
+assert.equal(awardEdges.length,91);
+assert.equal(new Set(awardEdges.map(edge=>edge.from)).size,91);
+assert.equal(canonical("makura").work.id,"work:pillow-book");
+assert.equal(canonical("world_es-soledad").author.id,"author:garcia-marquez");
+const agnon=queryNetwork(new URLSearchParams({id:"event:nobel-literature:1966"}));
+assert.equal(agnon.edges.length,2);
+assert.ok(agnon.edges.every(edge=>edge.citation.url.endsWith("/1966/summary/")));
+assert.ok(queryNetwork(new URLSearchParams({id:"author:mo-yan"})).edges.some(edge=>edge.year===2012&&edge.type==="获奖"));

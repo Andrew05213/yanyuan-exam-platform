@@ -1,3 +1,4 @@
+import {nobelLiteratureRecords} from "./nobel-literature-data.ts";
 import {atlasAuthors,atlasPlaces,atlasEvents,atlasSources} from "./data.ts";
 import {transmissionEntities,transmissionRelations,transmissionRoutes,transmissionSources,comparisonNotes} from "./transmission-data.ts";
 import {catalogWorks,authorAliases,identityForMaterial,readerHref} from "./identity.ts";
@@ -8,7 +9,7 @@ export type Relation={from:string;to:string;type:string;source:string;evidence:s
 export const entities:Entity[]=[];
 export const relations:Relation[]=[];
 export const sources:Source[]=atlasSources.map(s=>({...s,locator:s.note,language:"见原资料",year:"未载",editor:s.publisher}));
-export const definitions:Record<string,string>={创作:"作者创作作品",翻译:"译者完成指定译本",改编:"以已有作品为基础创作新作",师承:"文献记载的直接教习",交往:"有记录的人际接触",论争:"针对明确议题的公开争论",思想影响:"有传播与接受证据的观念影响",文学影响:"有文献依据的文学接受",引用:"作品明确引用其他作品",参与:"参与事件或运动",发生地:"作品叙事空间",所属作品:"人物出现于作品",思想关联:"有来源的思想解读",经历地点:"作家在当地的经历",作序:"为指定版本撰写序言",出版:"机构出版指定版本",引入:"讲演或作品引述已有文本",回应:"后作明确回应前作",自述亲近:"作者明确表达思想或精神亲近",接受:"可查证的出版、阅读或传播记录",传承:"资料记载的思想或学派传承",目录署名:"站内文学目录所登记的署名"};
+export const definitions:Record<string,string>={创作:"作者创作作品",翻译:"译者完成指定译本",改编:"以已有作品为基础创作新作",师承:"文献记载的直接教习",交往:"有记录的人际接触",论争:"针对明确议题的公开争论",思想影响:"有传播与接受证据的观念影响",文学影响:"有文献依据的文学接受",引用:"作品明确引用其他作品",参与:"参与事件或运动",发生地:"作品叙事空间",所属作品:"人物出现于作品",思想关联:"有来源的思想解读",经历地点:"作家在当地的经历",作序:"为指定版本撰写序言",出版:"机构出版指定版本",引入:"讲演或作品引述已有文本",回应:"后作明确回应前作",自述亲近:"作者明确表达思想或精神亲近",接受:"可查证的出版、阅读或传播记录",传承:"资料记载的思想或学派传承",获奖:"官方奖项档案记录的授予结果",目录署名:"站内文学目录所登记的署名"};
 function node(id:string,name:string,kind:Kind,alias="",country=""){entities.push({id,name,kind,alias,country});}
 function edge(from:string,to:string,type:string,source:string,evidence:string,year?:number,status="有资料支持，待复核"){relations.push({from,to,type,source,evidence,year,status});}
 for(const p of atlasPlaces)node("place:"+p.id,p.name,"地点",p.localName,p.country);
@@ -49,6 +50,26 @@ for(const {work,id,authorId} of catalogWorks){
  const sourceId="catalog:"+work.id;
  sources.push({id:sourceId,title:work.title+" · 和知 AI 研习资料",publisher:"和知 AI",editor:work.author,year:"未记录",language:work.languageId??"und",url:readerHref(work.id),locator:"条目署名",note:work.sourceName,origin:work.source,version:"catalog:"+work.id,accessedAt:null});
  edge(authorId,id,"目录署名",sourceId,work.author+" · "+work.title,undefined,"目录元数据，待对照原始出处");
+}
+const knownNobelAuthors: Record<string,string> = {
+ "583":"author:tagore", "593":"author:yeats", "602":"author:catalog:world_de-buddenbrooks",
+ "620":"author:faulkner", "628":"author:catalog:world_fr-etranger",
+ "639":"author:catalog:world_he-agnon", "642":"author:kawabata",
+ "659":"author:garcia-marquez", "671":"author:oe", "880":"author:mo-yan",
+};
+const nobelYears=new Set<number>();
+for(const [year,laureateId,officialName] of nobelLiteratureRecords){
+ const authorId=knownNobelAuthors[laureateId]??"author:nobel:"+laureateId;
+ const eventId="event:nobel-literature:"+year;
+ const sourceId="nobel-literature:"+year;
+ mergeCatalogEntity({id:authorId,name:officialName,kind:"作家",alias:officialName,country:""});
+ if(!nobelYears.has(year)){
+  nobelYears.add(year);
+  mergeCatalogEntity({id:eventId,name:year+" 年诺贝尔文学奖",kind:"事件",alias:"Nobel Prize in Literature "+year,country:""});
+  sources.push({id:sourceId,title:year+" 年诺贝尔文学奖",publisher:"Nobel Prize Outreach",editor:"Nobel Prize Outreach",year:String(year),language:"en",url:"https://www.nobelprize.org/prizes/literature/"+year+"/summary/",locator:"该年度奖项汇总页，获奖者名单",note:"同年共同获奖者连接到同一个年度事件。"});
+ }
+ const detail=laureateId==="637"?"萨特拒绝领奖。":laureateId==="629"?"帕斯捷尔纳克最初接受，后来拒绝领奖。":"";
+ edge(authorId,eventId,"获奖",sourceId,"诺贝尔奖官方档案将 "+officialName+" 列为该年度文学奖获奖者。"+detail,year,"官方奖项档案");
 }
 export const domainEntity=(id:string)=>byId.get(id);
 export function queryNetwork(q:URLSearchParams){
