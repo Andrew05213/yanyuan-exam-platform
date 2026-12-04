@@ -11,6 +11,7 @@ const suites=[
  'verify_school_tracks.mjs',
  'verify_exam_standards.mjs',
  'verify_learning_report.mjs',
+ 'verify_cross_module_links.mjs',
  'verify_cross_track_integration.mjs',
  'verify_library_task_center.mjs',
  'verify_reviews.mjs',
