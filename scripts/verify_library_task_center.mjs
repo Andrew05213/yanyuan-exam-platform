@@ -21,6 +21,7 @@ async function request(endpoint,actor=user,body,options={}){
  });
  return {status:response.status,cache:response.headers.get('cache-control'),body:await response.json()};
 }
+async function health(){const response=await mf.dispatchFetch('https://study.test/api/health');return {status:response.status,body:await response.json()};}
 const stamp=new Date().toISOString(),past='2020-01-01T00:00:00.000Z';
 const task=(kind,extras)=>({action:'save',kind,enabled:true,intervalHours:6,revision:0,target:'',...extras});
 const state=async (kind,actor=user)=>(await request('task-center?kind='+kind,actor)).body;
@@ -31,6 +32,7 @@ try{
  for(const file of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort()){
   for(const sql of readFileSync('drizzle/'+file,'utf8').split('--> statement-breakpoint').map(s=>s.trim()).filter(Boolean))await db.prepare(sql).run();
  }
+ const initialHealth=await health();assert.equal(initialHealth.status,503);assert.equal(initialHealth.body.checks.database,'ok');assert.equal(initialHealth.body.checks.schema.status,'ok');assert.equal(initialHealth.body.checks.scheduler.status,'unobserved');
  await db.prepare("INSERT INTO entries(user_id,id,title,content,status,work_id,review_on,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind(user,'own-note','源氏物語','Original note','在读','genji','2020-01-01',stamp).run();
  await db.prepare("INSERT INTO entries(user_id,id,title,content,status,updated_at) VALUES(?,?,?,?,?,?)").bind(other,'other-note','源氏物語','Private note','在读',stamp).run();
  await db.prepare("INSERT INTO study_day_plans(user_id,day,version,payload,updated_at) VALUES(?,?,?,?,?)").bind(user,new Date(Date.now()+8*3600000).toISOString().slice(0,10),'fixture','{"tasks":[{"status":"planned"},{"status":"done"}]}',stamp).run();
@@ -102,6 +104,7 @@ try{
  const alarm=await worker.scheduled({scheduledTime:Date.now(),cron:'*/15 * * * *'});
  assert.equal(alarm.outcome,'ok');
  assert.equal((await state('review',other)).runs.length,1);
+ const cronHealth=await health();assert.equal(cronHealth.status,200,JSON.stringify(cronHealth.body));assert.equal(cronHealth.body.checks.scheduler.status,'ok');assert.ok(cronHealth.body.checks.scheduler.lastScheduledAt);
 
  assert.equal((await request('task-center',user,task('document',{target:'sample'}))).status,200);
  assert.equal((await request('task-center',user,{id:'ignored',kind:'document',action:'run',revision:1})).status,200);
