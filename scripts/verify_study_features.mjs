@@ -44,10 +44,19 @@ try {
     if(file.startsWith('0012_')){
       await db.prepare("INSERT INTO entries(user_id,id,title,content,status,updated_at) VALUES('migration-check','legacy-note','旧笔记','原正文','已读','2026-11-20T02:00:00Z')").run();
     }
+    if(file.startsWith('0032_')){
+      await db.prepare("INSERT INTO ai_usage_events(id,request_id,user_id,provider_id,provider_name,model,task,status,currency,input_tokens,pricing_snapshot,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
+        .bind('usage-00000000-0000-4000-8000-000000000001','legacy-qa','legacy-qa','provider-00000000-0000-4000-8000-000000000001','原 Provider','legacy-model','writing','success','USD',42,'{}','2026-11-01T00:00:00Z').run();
+    }
     for(const sql of readFileSync(path.join(root,'drizzle',file),'utf8').split('--> statement-breakpoint').map(s=>s.trim()).filter(Boolean)) {
       await db.prepare(sql).run();
     }
   }
+  const migrated=await db.prepare("SELECT model,input_tokens,execution_trace FROM ai_usage_events WHERE user_id='legacy-qa'").first();
+  assert.deepEqual(migrated,{model:'legacy-model',input_tokens:42,execution_trace:null});
+  const legacyHistory=await call('/api/ai-history','legacy-qa');
+  assert.equal(legacyHistory.body.items[0].status,'logged');
+  await db.prepare("DELETE FROM ai_usage_events WHERE user_id='legacy-qa'").run();
   const materials='/api/literature/materials';
   const getMaterials=async who=>{const r=await mf.dispatchFetch('https://study.test'+materials,{headers:{'oai-authenticated-user-id':who,'oai-authenticated-user-email':who+'@example.test'}});assert.equal(r.status,200);return r.json();};
   const catalog=await getMaterials('A');const hamlet=catalog.find(w=>w.id==='world_en-hamlet');assert.equal(hamlet.languageId,'en');assert.equal(catalog.find(w=>w.id==='genji').languageId,'ja');
