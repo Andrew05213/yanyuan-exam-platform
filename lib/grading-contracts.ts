@@ -10,6 +10,7 @@ export function gradingSource(record:any,questionId=''){
   if(!q||!['writing','translation'].includes(q.kind))throw new AdminInputError('请选择已保存作答中的作文或翻译题。');
   kind=q.kind;answer=p.answers?.[q.id];prompt={question:q,material:block.text||''};questionIdentity=JSON.stringify(prompt);
  }else if(record.kind==='oral-attempt'){
+  if(p.answerNeedsReview===true)throw new AdminInputError('请核对或更新文字，确认对应本次录音后再批改。');
   kind='oral';answer=p.answer;prompt={question:p.item,scope:'仅评价文字转写的内容、逻辑和表达；不评价发音、语速或流利度。'};
  }else throw new AdminInputError('该档案不支持主观题批改。');
  if(typeof answer!=='string'||!answer.trim()||answer.length>16000)throw new AdminInputError('请填写作答文字（最多16000字符）；仅有录音时请先补充转写。');

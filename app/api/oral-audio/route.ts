@@ -3,6 +3,7 @@ import {and,eq,sql} from 'drizzle-orm';
 import {getDb} from '../../../db/index';
 import {oralAudio} from '../../../db/schema';
 import {principal,sameOrigin,AccessError,fail,privateHeaders} from '../../../lib/user-access';
+import {wavMetrics} from '../../../lib/oral-audio-contracts';
 export const dynamic='force-dynamic';
 const MAX=20*1024*1024;
 export async function GET(request:Request){try{
@@ -22,6 +23,10 @@ export async function POST(request:Request){try{
  const ascii=(start:number,n:number)=>String.fromCharCode(...bytes.slice(start,start+n));
  const mime=bytes[0]===0x1a&&bytes[1]===0x45&&bytes[2]===0xdf&&bytes[3]===0xa3?'audio/webm':ascii(0,4)==='OggS'?'audio/ogg':ascii(0,4)==='RIFF'&&ascii(8,4)==='WAVE'?'audio/wav':ascii(4,4)==='ftyp'?'audio/mp4':ascii(0,3)==='ID3'||(bytes[0]===0xff&&(bytes[1]&0xe0)===0xe0)?'audio/mpeg':null;
  if(!mime)throw new AccessError('请上传 WebM、M4A、MP3、WAV 或 Ogg 录音。',415);
+ let analysisCompatible=false;
+ if(mime==='audio/wav'){
+  try{wavMetrics(bytes);analysisCompatible=true;}catch{/* Keep the original file available for playback. */}
+ }
  const db=getDb(),today=new Date().toISOString().slice(0,10),count=await db.select({n:sql<number>`count(*)`}).from(oralAudio).where(and(eq(oralAudio.ownerId,user.id),sql`${oralAudio.createdAt} >= ${today}`)).get();
  if((count?.n||0)>=30)throw new AccessError('今天已上传30段录音，请稍后继续。',429);
  const id='oral-audio-'+crypto.randomUUID(),objectKey='oral/'+id,createdAt=new Date().toISOString();

@@ -38,6 +38,13 @@ try{
  const essayText='My answer needs detail.';const review={summary:'Evidence',dimensions:[['审题与内容完成度',20],['论证与逻辑',25],['结构与衔接',15],['语法与句法',20],['词汇与表达',15],['拼写、标点与格式',5]].map(([name,max])=>({name,max,score:max,reason:'Evidence'})),total:100,priorities:['One','Two','Three'],sentences:[{original:essayText,languageIssue:'Evidence',logicIssue:'Evidence',minimalEdit:essayText,matureExpression:essayText}],paragraphs:[],vocabulary:[],optimizedText:essayText};
  eq((await call('/api/archive','B',{id:'qa-essay',kind:'essay',schoolId:'pku',title:'Essay',payload:{originalText:essayText,images:[],textConfirmed:true,prompt:'Write an argument'},expectedRevision:0})).status,201);
  mock(review);eq((await call('/api/ai-grading','B',{recordId:'qa-essay',requestId:'qa-request-essay-0001',expectedRevision:1})).body.status,'succeeded');eq((await call('/api/archive?id=qa-essay','B')).body.payload.firstReview.total,100);
+ const needsReview={id:'qa-oral-replaced',kind:'oral-attempt',schoolId:'pku',title:'Replaced recording',
+  payload:{answer:'Prior answer',answerNeedsReview:true,item:{prompt:'Explain your choice'}},expectedRevision:0};
+ eq((await call('/api/archive','A',needsReview)).status,201);
+ const blocked=await call('/api/ai-grading','A',{recordId:needsReview.id,expectedRevision:1,requestId:'qa-request-unconfirmed-0001'});
+ eq(blocked.status,400);
+ assert.match(blocked.body.error,/确认/);
+
  const current=(await call('/api/archive?id=qa-oral','A')).body;mock({...output,score:999});const failure=await call('/api/ai-grading','A',{recordId:'qa-oral',requestId:'qa-request-invalid-0001',expectedRevision:current.revision});eq(failure.body.status,'failed');const last=await db.prepare("SELECT status,input_tokens FROM ai_usage_events WHERE request_id=?").bind(failure.body.jobId).first();eq(last.status,'error');eq(last.input_tokens,100);
  mock(output,undefined,200);const before=requests,pending=call('/api/ai-grading','A',{recordId:'qa-oral',requestId:'qa-request-stale-0001',expectedRevision:current.revision});while(requests===before)await new Promise(r=>setTimeout(r,5));eq((await call('/api/archive','A',{id:current.id,kind:current.kind,schoolId:current.schoolId,title:current.title,expectedRevision:current.revision,payload:{...current.payload,answer:''}})).status,200);const stale=await pending;eq(stale.body.status,'succeeded');eq(stale.body.result.applied,false);eq((await call('/api/archive?id=qa-oral','A')).body.payload.answer,'');
  const totals=await call('/api/admin/usage?from=2026-01-01&to=2026-12-31','admin');eq(totals.status,200);assert.ok(totals.body.rows.some(r=>r.userId==='A')&&totals.body.rows.some(r=>r.userId==='B'));agent.assertNoPendingInterceptors();
