@@ -82,6 +82,16 @@ try{
  assert.doesNotMatch(JSON.stringify(overview.body),/PRIVATE_|Review B|Fixture question/);
  assert.equal((await chief('B')).body.focus.length,0);
  assert.match(read('lan/gateway.mjs'),/'\/api\/study-chief'/);
+ for(const [id,owner,currency,amount] of [
+  ['cost-a1','A','USD','7000'],['cost-a2','A','USD',null],['cost-a3','A','CNY','11000'],['cost-b1','B','USD','99000'],
+ ]){
+  await db.prepare("INSERT INTO ai_usage_events(id,request_id,user_id,provider_id,provider_name,model,task,status,currency,input_tokens,output_tokens,estimated_cost_micros,pricing_snapshot,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+   .bind(id,id,owner,'fixture-provider','PRIVATE_PROVIDER','fixture','oral','success',currency,10,20,amount,'{}',now).run();
+ }
+ const usage=(await chief('A')).body.usage;
+ assert.deepEqual(usage.find(row=>row.currency==='USD'),{currency:'USD',calls:2,unpriced:1,inputTokens:20,outputTokens:40,micros:'7000'});
+ assert.equal(usage.find(row=>row.currency==='CNY').micros,'11000');
+ assert.doesNotMatch(JSON.stringify(usage),/PRIVATE_PROVIDER|99000/);
  const diagnostics=await chief('A','?view=diagnostics&target=85&errors=10');
  assert.equal(diagnostics.status,200,JSON.stringify(diagnostics.body));
  assert.equal(diagnostics.body.weights.errors,10);

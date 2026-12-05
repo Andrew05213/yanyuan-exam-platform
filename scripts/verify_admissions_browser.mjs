@@ -222,8 +222,23 @@ try{
   await js("Array.from(document.querySelectorAll('[data-chief-suggestion]')).find(button=>button.closest('article').textContent.includes('测试语法')).click()");
   assert.equal(await js("document.querySelector('[data-sp-quick] [name=title]').value"),'英语 · 复习 测试语法');
   assert.deepEqual(await db.prepare("SELECT payload FROM study_day_plans WHERE user_id='browser-fixture' ORDER BY day DESC LIMIT 1").first(),beforeChief);
+  await js("const panel=document.querySelector('[data-chief-workbench]');panel.open=true;panel.querySelector('[name=mode]').value='weekly';panel.querySelector('[name=errors]').value='8';panel.querySelector('form').requestSubmit()");
+  await until("document.querySelector('[data-chief-status]')?.textContent.includes('尚未写入') && !!document.querySelector('[data-chief-use]')");
+  const locator="Array.from(document.querySelectorAll('[data-chief-use]')).find(button=>button.closest('li').textContent.includes('测试语法'))";
+  await js(locator+".closest('li').querySelector('[data-chief-lock]').click()");
+  await until(locator+"?.closest('li').querySelector('[data-chief-lock]').textContent==='解锁'");
+  await js(locator+".closest('li').querySelector('[data-chief-reject]').click()");
+  await until("!!document.querySelector('[data-chief-reset]')");
+  assert.equal(await js("!!("+locator+")"),false);
+  await js("document.querySelector('[data-chief-reset]').click()");
+  await until("!!("+locator+")");
+  await js(locator+".click()");
+  await until("document.querySelector('[data-sp-quick] [name=title]')?.value==='英语 · 复习 测试语法'");
+  assert.deepEqual(await db.prepare("SELECT payload FROM study_day_plans WHERE user_id='browser-fixture' ORDER BY day DESC LIMIT 1").first(),beforeChief);
   await db.prepare("DELETE FROM archive_records WHERE owner_id='browser-fixture' AND id=?").bind(chiefRecord).run();
-  console.log('PASS: Study Chief evidence and unsubmitted task handoff at width '+width);
+  await js("document.querySelector('[data-sp-today]').click()");
+  await until("!!document.querySelector('[data-sp-budget]')");
+  console.log('PASS: Study Chief evidence, weight setup, lock, reject and unsubmitted task handoff at width '+width);
   assert.ok(await js("document.querySelector('#study-chief-root').getBoundingClientRect().right <= innerWidth + 1"));
 
   await js("document.querySelector('[data-sp-budget]').value='65';document.querySelector('[data-sp-budget-form]').requestSubmit()");
