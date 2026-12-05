@@ -82,6 +82,18 @@ try{
  assert.doesNotMatch(JSON.stringify(overview.body),/PRIVATE_|Review B|Fixture question/);
  assert.equal((await chief('B')).body.focus.length,0);
  assert.match(read('lan/gateway.mjs'),/'\/api\/study-chief'/);
+ const diagnostics=await chief('A','?view=diagnostics&target=85&errors=10');
+ assert.equal(diagnostics.status,200,JSON.stringify(diagnostics.body));
+ assert.equal(diagnostics.body.weights.errors,10);
+ const english=diagnostics.body.dimensions.find(item=>item.subject==='英语');
+ assert.equal(english.percent,null);
+ assert.equal(english.coverage,'insufficient');
+ assert.deepEqual(english.distinct,{answered:2,correct:0});
+ assert.equal(diagnostics.body.priorities[0].tag,'语法');
+ assert.equal(diagnostics.body.priorities[0].factors.find(item=>item.key==='gap').contribution,null);
+ assert.equal((await chief('B','?view=diagnostics')).body.priorities.length,0);
+ assert.equal((await chief('A','?view=diagnostics&errors=11')).status,400);
+ assert.doesNotMatch(JSON.stringify(diagnostics.body),/PRIVATE_|Fixture question/);
  console.log('PASS: Study Chief evidence, private paging, first and repeat separation, dated priorities and no private content leakage.');
  const html=read('public/index.html'),app=read('public/app.js'),study=read('app/literature/study.tsx'),gateway=read('lan/gateway.mjs');
  assert.match(html,/data-view="today"/);assert.match(html,/today\.js\?v=[a-f0-9]{12}/);assert.match(html,/href="\/reading-notes"/);
