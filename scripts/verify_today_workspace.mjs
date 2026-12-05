@@ -42,6 +42,47 @@ try{
  const reviewA=await subjective('A');assert.equal(reviewA.status,200);assert.match(reviewA.cache,/no-store/);assert.equal(reviewA.body.items.length,2);assert.deepEqual(new Set(reviewA.body.items.map(x=>x.focus)),new Set(['Fix logic A','Practice speaking A']));assert.ok(!JSON.stringify(reviewA.body).includes('PRIVATE_'));assert.ok(!JSON.stringify(reviewA.body).includes('Review B'));
  const reviewB=await subjective('B');assert.equal(reviewB.body.items.length,2);assert.ok(!JSON.stringify(reviewB.body).includes('Fix logic A'));
  assert.match(read('lan/gateway.mjs'),/'\/api\/subjective-review'/);
+ const chief=async (user,query='')=>{
+  const r=await mf.dispatchFetch('https://study.test/api/study-chief'+query,{headers:user?{'oai-authenticated-user-id':user}:{}});
+  return {status:r.status,body:await r.json(),cache:r.headers.get('cache-control')};
+ };
+ assert.equal((await chief(null)).status,401);
+ for(const source of ['training','notes','reading','calendar','plans','review','projects']){
+  const response=await chief('A','?source='+source);
+  assert.equal(response.status,200,source+': '+JSON.stringify(response.body));
+  assert.match(response.cache,/no-store/);
+ }
+ assert.equal((await chief('A','?source=training&limit=100')).status,400);
+ assert.equal((await chief('A','?source=training&beforeId=error-A')).status,400);
+ const page=await chief('A','?source=training&limit=1');
+ assert.equal(page.body.items.length,1);
+ const next=await chief('A','?'+new URLSearchParams({source:'training',limit:'1',...page.body.next}));
+ assert.equal(next.status,200);assert.notEqual(next.body.items[0].id,page.body.items[0].id);
+ await db.prepare("INSERT INTO literature_reading_desks(user_id,work_id,revision,payload) VALUES('A','genji',2,'{}')").run();
+ const reading=await chief('A','?source=reading');
+ assert.equal(reading.body.items[0].changedAt,null);
+ assert.equal(reading.body.items[0].href,'/literature?work=genji#reader');
+ const future=new Date(Date.now()+10*86400000+8*3600000).toISOString().slice(0,16);
+ await db.prepare("INSERT INTO admissions_plans(user_id,version,payload,updated_at) VALUES(?,?,?,?)")
+   .bind('A','schedule-1',JSON.stringify({exams:[{schoolId:'pku',start:future,location:'PRIVATE_LOCATION'}]}),now).run();
+ const work={packet:{subject:'英语',blocks:[{questions:[
+  {id:1,stem:'Fixture question 1',tag:'语法',sourceId:'q1',answer:'B'},
+  {id:2,stem:'Fixture question 2',tag:'语法',sourceId:'q2',answer:'D'},
+ ]}]},answers:{1:'A',2:'A'}};
+ await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)")
+   .bind('training-A','A','written-attempt','pku','Private test',JSON.stringify(work),now,now).run();
+ const overview=await chief('A');
+ assert.equal(overview.status,200,JSON.stringify(overview.body));
+ assert.deepEqual(overview.body.observed.first,{answered:2,correct:0});
+ assert.deepEqual(overview.body.observed.repeat,{answered:0,correct:0});
+ assert.equal(overview.body.exams[0].provenance,'user-entered');
+ assert.equal(overview.body.focus[0].uniqueWrong,2);
+ assert.equal(overview.body.focus[0].evidence[0].href,'/#attempt/training-A');
+ assert.equal(overview.body.plan,null);
+ assert.doesNotMatch(JSON.stringify(overview.body),/PRIVATE_|Review B|Fixture question/);
+ assert.equal((await chief('B')).body.focus.length,0);
+ assert.match(read('lan/gateway.mjs'),/'\/api\/study-chief'/);
+ console.log('PASS: Study Chief evidence, private paging, first and repeat separation, dated priorities and no private content leakage.');
  const html=read('public/index.html'),app=read('public/app.js'),study=read('app/literature/study.tsx'),gateway=read('lan/gateway.mjs');
  assert.match(html,/data-view="today"/);assert.match(html,/today\.js\?v=[a-f0-9]{12}/);assert.match(html,/href="\/reading-notes"/);
  assert.match(html,/academic-mobile-dock/);assert.match(app,/view==='today'/);assert.ok(study.includes('location.replace("/reading-notes"'));assert.match(gateway,/'\/api\/today'/);

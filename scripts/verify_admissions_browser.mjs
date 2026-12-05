@@ -208,8 +208,24 @@ try{
   assert.equal(await js("document.querySelector('[name=city]').value"),'北京');
   await js("document.querySelector('.admissions-results a[href^=\"#task/\"]').click()");
   await until("location.hash.startsWith('#task/') && !!document.querySelector('#screen h1') && !document.querySelector('.admissions-workspace')");
+  const chiefRecord='chief-fixture-'+width,stamp=new Date().toISOString();
+  const chiefWork={packet:{subject:'英语',blocks:[{questions:[
+   {id:1,stem:'Study Chief example 1',sourceId:'chief-q1',tag:'测试语法',answer:'B'},
+   {id:2,stem:'Study Chief example 2',sourceId:'chief-q2',tag:'测试语法',answer:'B'},
+  ]}]},answers:{1:'A',2:'A'}};
+  await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)")
+   .bind(chiefRecord,'browser-fixture','written-attempt','pku','Study Chief fixture',JSON.stringify(chiefWork),stamp,stamp).run();
   await send('Page.navigate',{url:base+'/index.html#today'});
   await until("!!document.querySelector('[data-sp-add]')");
+  await until("document.querySelector('#study-chief-root h2')?.textContent==='学习统筹'");
+  const beforeChief=await db.prepare("SELECT payload FROM study_day_plans WHERE user_id='browser-fixture' ORDER BY day DESC LIMIT 1").first();
+  await js("document.querySelector('[data-chief-suggestion]').click()");
+  assert.equal(await js("document.querySelector('[data-sp-quick] [name=title]').value"),'英语 · 复习 测试语法');
+  assert.deepEqual(await db.prepare("SELECT payload FROM study_day_plans WHERE user_id='browser-fixture' ORDER BY day DESC LIMIT 1").first(),beforeChief);
+  await db.prepare("DELETE FROM archive_records WHERE owner_id='browser-fixture' AND id=?").bind(chiefRecord).run();
+  console.log('PASS: Study Chief evidence and unsubmitted task handoff at width '+width);
+  assert.ok(await js("document.querySelector('#study-chief-root').getBoundingClientRect().right <= innerWidth + 1"));
+
   await js("document.querySelector('[data-sp-budget]').value='65';document.querySelector('[data-sp-budget-form]').requestSubmit()");
   await until("document.querySelector('[data-sp-message]')?.innerText.includes('已保存当天预算')");
   await js("document.querySelector('[data-sp-add]').closest('details').open=true;document.querySelector('[data-sp-preview]').closest('details').open=true;document.querySelector('[data-sp-add]').click();document.querySelector('[data-sp-manual] [name=title]').value='Browser study';document.querySelector('[data-sp-preview]').click()");
