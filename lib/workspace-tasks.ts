@@ -4,6 +4,8 @@ import {executeQuestions} from "./ai-question-service";
 import {suggestAssociations} from "./library-center/suggestions";
 import {readLimitedText} from "./user-access";
 
+import {scanChiefActivity} from "./study-chief/activity";
+import {chiefSettings,settingsQuery} from "./study-chief/settings";
 import {planningOptions,proposeStudyPlan} from "./study-chief/planning";
 
 export const kinds=["admissions","study","review","document","research","ai","quality","chief"] as const;
@@ -21,7 +23,9 @@ async function perform(db:D1Database,task:Task,slot:string,stamp:string,id:strin
  const count=async (sql:string,...args:string[])=>(await db.prepare(sql).bind(...args).first<{n:number}>())?.n??0;
  switch(task.kind){
   case "chief":{
-   const options=planningOptions(new URLSearchParams({mode:task.target}),Date.parse(stamp));
+   const config=await chiefSettings(db,owner),params=settingsQuery(config.value);
+   params.set("mode",task.target);
+   const options=planningOptions(params,Date.parse(stamp));
    const draft=await proposeStudyPlan(db,owner,options,Date.parse(stamp));
    const proposed=draft.days.flatMap(day=>day.tasks);
    const proposal={mode:draft.mode,date:draft.start,count:proposed.length,costUsd:0 as const,status:"preview" as const};
@@ -100,4 +104,5 @@ export async function runDueTasks(db:D1Database,now=Date.now(),owner?:string){
  await db.prepare("UPDATE workspace_task_runs SET status='failed',ended_at=?,result=? WHERE status='running' AND started_at<?"+scope).bind(iso(now),JSON.stringify({message:"执行中断，可手动重试。",href:""}),iso(now-expiry),...accounts).run();
  const tasks=await db.prepare("SELECT * FROM workspace_tasks WHERE enabled=1 AND next_at<=?"+scope+" ORDER BY next_at,owner_id,kind LIMIT 14").bind(iso(now),...accounts).all<Task>();
  for(let i=0;i<tasks.results.length;i+=4)await Promise.all(tasks.results.slice(i,i+4).map(task=>runTask(db,task,now)));
+ await scanChiefActivity(db,now,owner);
 }

@@ -1,14 +1,17 @@
 // Test owner-scoped summary and static page contract without production access.
 import assert from 'node:assert/strict';
+import {randomBytes,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {readFileSync,readdirSync} from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-const require=createRequire(import.meta.url),{Miniflare}=require(createRequire(require.resolve('wrangler')).resolve('miniflare'));
+const require=createRequire(import.meta.url),wrangler=createRequire(require.resolve('wrangler'));
+const {Miniflare}=require(wrangler.resolve('miniflare')),{MockAgent}=require(wrangler.resolve('undici'));
+const upstream=new MockAgent();upstream.disableNetConnect();
 const root=path.resolve(import.meta.dirname,'..'),serverRoot=path.join(root,'dist/server');
 const read=p=>readFileSync(path.join(root,p),'utf8');
 const modules=readdirSync(serverRoot,{recursive:true}).filter(f=>/\.(m?js)$/.test(f)&&f!=='index.js');
-const mf=new Miniflare({modules:[{type:'ESModule',path:path.join(serverRoot,'index.js')},...modules.map(f=>({type:'ESModule',path:path.join(serverRoot,f)}))],modulesRoot:serverRoot,compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],d1Databases:['DB'],r2Buckets:['BUCKET']});
+const mf=new Miniflare({modules:[{type:'ESModule',path:path.join(serverRoot,'index.js')},...modules.map(f=>({type:'ESModule',path:path.join(serverRoot,f)}))],modulesRoot:serverRoot,compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],d1Databases:['DB'],r2Buckets:['BUCKET'],fetchMock:upstream,bindings:{ADMIN_USER_IDS:'qa-admin',AI_CREDENTIALS_ENCRYPTION_KEY:randomBytes(32).toString('base64')}});
 async function call(user){const r=await mf.dispatchFetch('https://study.test/api/today',{headers:user?{'oai-authenticated-user-id':user,'oai-authenticated-user-email':user+'@qa.invalid'}:{}});return {status:r.status,body:await r.json(),cache:r.headers.get('cache-control')};}
 try{
  const db=await mf.getD1Database('DB');
@@ -117,6 +120,64 @@ try{
  assert.ok(filtered.body.days.every(date=>date.tasks.every(task=>task.id!==deniedItem)));
  assert.equal((await chief('A','?view=planning&mode=unbounded')).status,400);
  assert.equal((await db.prepare("SELECT count(*) AS n FROM study_day_plans").first()).n,0);
+ const post=async(user,body,api='study-chief',origin='https://study.test')=>{
+  const response=await mf.dispatchFetch('https://study.test/api/'+api,{method:'POST',headers:{
+   'oai-authenticated-user-id':user,'oai-authenticated-user-email':user+'@qa.invalid','Content-Type':'application/json',Origin:origin,
+  },body:JSON.stringify(body)});
+  return {status:response.status,body:await response.json()};
+ };
+ const setting=(await chief('A','?view=settings')).body;
+ const value={...setting.value,watch:true,morning:'00:00',evening:'00:00',weekly:'00:00',lock:[proposed[0].id],
+  statement:'我在学校戏剧社负责完成一部剧作的排练安排。'};
+ assert.equal((await post('A',{action:'settings',revision:0,value},'study-chief','https://other.test')).status,403);
+ const written=await post('A',{action:'settings',revision:0,value});
+ assert.equal(written.status,200,JSON.stringify(written.body));
+ assert.equal(written.body.revision,1);
+ assert.equal((await post('A',{action:'settings',revision:0,value})).status,409);
+ assert.deepEqual((await chief('A','?view=settings')).body.value.lock,value.lock);
+ assert.equal((await chief('B','?view=settings')).body.value.statement,'');
+ const interview=(await chief('A','?view=handoffs')).body.interview;
+ assert.ok(interview.task&&interview.questions[0].excerpt.includes('戏剧社'),JSON.stringify(interview));
+ const events=(await chief('A','?view=events')).body.items;
+ assert.ok(events.some(event=>event.sourceId==='training-A'&&event.change==='saved'));
+ assert.doesNotMatch(JSON.stringify(events),/PRIVATE_|Fixture question/);
+ await db.prepare("DELETE FROM entries WHERE user_id='A' AND id='same_note'").run();
+ assert.ok((await chief('A','?view=events')).body.items.some(event=>event.sourceId==='same_note'&&event.change==='deleted'));
+ assert.ok((await chief('B','?view=events')).body.items.every(event=>event.sourceId!=='training-A'));
+ assert.equal((await post('A',{action:'retry',kind:'morning'})).status,409);
+ assert.equal((await post('A',{action:'save',kind:'chief',target:'daily',enabled:true,intervalHours:24,revision:0},'task-center')).status,200);
+ const worker=await mf.getWorker();
+ let tick=await worker.scheduled({scheduledTime:Date.now()+1500,cron:'*/15 * * * *'});
+ assert.equal(tick.outcome,'ok');
+ const logs=await db.prepare("SELECT slot,status,result FROM workspace_task_runs WHERE owner_id='A' AND kind='chief'").all();
+ assert.ok(logs.results.some(row=>row.slot.startsWith('chief:morning:')&&row.status==='succeeded'),JSON.stringify(logs.results));
+ assert.ok(logs.results.some(row=>row.slot.startsWith('chief:watch:')&&row.status==='succeeded'),JSON.stringify(logs.results));
+ tick=await worker.scheduled({scheduledTime:Date.now()+2000,cron:'*/15 * * * *'});
+ assert.equal(tick.outcome,'ok');
+ assert.equal((await db.prepare("SELECT count(*) AS n FROM workspace_task_runs WHERE owner_id='A' AND slot LIKE 'chief:watch:%'").first()).n,1);
+ assert.equal((await db.prepare("SELECT count(*) AS n FROM study_day_plans").first()).n,0);
+ const registration=await post('qa-admin',{name:'QA',protocol:'openai-compatible',baseUrl:'https://api.deepseek.com',model:'chief-fixture',currency:'USD',
+  enabled:true,apiKey:'chief-unsafe-to-print-test-key',inputPrice:'1',cachedInputPrice:'0',outputPrice:'1'},'admin/providers');
+ assert.equal(registration.status,200,JSON.stringify(registration.body));
+ const provider=registration.body.provider;
+ assert.equal((await post('qa-admin',{action:'select-default',id:provider.id,expectedRevision:provider.revision},'admin/providers')).status,200);
+ const firstQuote=(await post('A',{action:'ai'})).body.estimate;
+ assert.ok(firstQuote.maxMicros>0);
+ assert.equal((await post('A',{action:'ai',approve:true,quote:'wrong',requestId:randomUUID()})).status,409);
+ assert.equal((await post('A',{action:'ai',approve:true,quote:firstQuote.quote,requestId:randomUUID()})).status,429);
+ assert.equal((await post('A',{action:'settings',revision:1,value:{...value,requestMicros:firstQuote.maxMicros,dailyMicros:firstQuote.maxMicros}})).status,200);
+ const quote=(await post('A',{action:'ai'})).body.estimate;
+ const replyBody={choices:[{finish_reason:'stop',message:{content:JSON.stringify({suggestions:[{id:1,reason:'已保存错题',action:'短练后重做'}]})}}]};
+ upstream.get('https://api.deepseek.com').intercept({path:'/chat/completions',method:'POST'}).reply(200,JSON.stringify(replyBody));
+ const request={action:'ai',approve:true,quote:quote.quote,requestId:randomUUID()};
+ const paid=await post('A',request);
+ assert.equal(paid.status,200,JSON.stringify(paid.body));
+ assert.equal(paid.body.suggestions[0].evidence[0].href,'/#attempt/training-A');
+ assert.equal(paid.body.settledMicros,null);
+ assert.equal((await post('A',{...request,requestId:randomUUID()})).status,429);
+ assert.equal((await db.prepare("SELECT count(*) AS n FROM ai_usage_events WHERE task='study-chief' AND user_id='A'").first()).n,1);
+ upstream.assertNoPendingInterceptors();
+ console.log('PASS: Study Chief revision safety, private statement, study events, cron and deduplication, explicit model approval and conservative budget.');
  console.log('PASS: Study Chief evidence, private paging, first and repeat separation, dated priorities and no private content leakage.');
  const html=read('public/index.html'),app=read('public/app.js'),study=read('app/literature/study.tsx'),gateway=read('lan/gateway.mjs');
  assert.match(html,/data-view="today"/);assert.match(html,/today\.js\?v=[a-f0-9]{12}/);assert.match(html,/href="\/reading-notes"/);
@@ -126,4 +187,4 @@ try{
  vm.runInContext(read('public/today.js'),ctx);ctx.fixture={...a.body,due:[{id:'note_test',title:'<script>bad</script>',reviewOn:today}]};
  const rendered=vm.runInContext('Today.summary(fixture)',ctx);assert.ok(rendered.includes('&lt;script&gt;'));assert.ok(!rendered.includes('<script>'));assert.ok(rendered.includes('/reading-notes#note/note_test'));assert.ok(rendered.includes('#mistake/error-A'));
  console.log('PASS: today summary ownership, calendar and counts, metadata-only response, escaped UI, navigation and gateway route.');
-}finally{await mf.dispose();}
+}finally{await mf.dispose();await upstream.close();}

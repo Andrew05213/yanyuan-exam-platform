@@ -16,8 +16,10 @@ export async function studyOverview(db:DB,owner:string,now=Date.now()){
     db.prepare("SELECT payload FROM study_day_plans WHERE user_id=? AND day=?").bind(owner,day).first<{payload:string}>(),
     db.prepare("SELECT payload FROM admissions_plans WHERE user_id=?").bind(owner).first<{payload:string}>(),
     studyEvidence(db,owner,evidenceInput(new URLSearchParams({source:"training",limit:"5"}))),
-    db.prepare("SELECT kind,status,started_at AS startedAt,ended_at AS endedAt FROM workspace_task_runs WHERE owner_id=? ORDER BY started_at DESC,id DESC LIMIT 3")
-      .bind(owner).all<{kind:string;status:string;startedAt:string;endedAt:string|null}>(),
+    db.prepare(`SELECT kind,status,started_at AS startedAt,ended_at AS endedAt,
+      CASE WHEN kind='chief' THEN json_extract(result,'$.report') END AS review,
+      CASE WHEN kind='chief' THEN json_extract(result,'$.kind') END AS phase FROM workspace_task_runs WHERE owner_id=? ORDER BY started_at DESC,id DESC LIMIT 3`)
+      .bind(owner).all<{kind:string;status:string;startedAt:string;endedAt:string|null;review:string|null;phase:string|null}>(),
     db.prepare("SELECT count(*) AS count FROM entries WHERE user_id=? AND folder='active' AND review_on<>'' AND review_on<=?")
       .bind(owner,day).first<{count:number}>(),
     db.prepare(`SELECT currency,COUNT(*) AS calls,COUNT(*)-COUNT(estimated_cost_micros) AS unpriced,
