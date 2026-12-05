@@ -83,7 +83,8 @@ const Today={
    .then(response=>{if(!response.ok)throw Error();return response.json();})
    .then(data=>{
     if(!current())return;
-    target.innerHTML='<section id="study-planner-root" aria-label="个性化学习计划"></section>'+this.summary(data);
+    target.innerHTML='<section class="today-panel" id="study-chief-root" aria-label="学习统筹"></section><section id="study-planner-root" aria-label="个性化学习计划"></section>'+this.summary(data);
+    if(typeof StudyChief!=='undefined')void StudyChief.mount(target.querySelector('#study-chief-root'),controller.signal);
     const archive=screen.querySelector('#dashboard-archive');
     archive.innerHTML='<h2>我的学习档案</h2>'+[
      ['到期笔记',data.dueCount,'/literature#review'],
