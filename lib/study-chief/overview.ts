@@ -11,7 +11,7 @@ const dateValue=(value:unknown)=>typeof value==="string"&&/^\d{4}-\d\d-\d\dT\d\d
 
 export async function studyOverview(db:DB,owner:string,now=Date.now()){
   const day=new Date(now+8*3600000).toISOString().slice(0,10);
-  const [training,planRow,admissions,activities,runs,due]=await Promise.all([
+  const [training,planRow,admissions,activities,runs,due,usage]=await Promise.all([
     loadTraining(db,owner),
     db.prepare("SELECT payload FROM study_day_plans WHERE user_id=? AND day=?").bind(owner,day).first<{payload:string}>(),
     db.prepare("SELECT payload FROM admissions_plans WHERE user_id=?").bind(owner).first<{payload:string}>(),
@@ -20,6 +20,14 @@ export async function studyOverview(db:DB,owner:string,now=Date.now()){
       .bind(owner).all<{kind:string;status:string;startedAt:string;endedAt:string|null}>(),
     db.prepare("SELECT count(*) AS count FROM entries WHERE user_id=? AND folder='active' AND review_on<>'' AND review_on<=?")
       .bind(owner,day).first<{count:number}>(),
+    db.prepare(`SELECT currency,COUNT(*) AS calls,COUNT(*)-COUNT(estimated_cost_micros) AS unpriced,
+      SUM(input_tokens) AS inputTokens,SUM(output_tokens) AS outputTokens,
+      CAST(SUM(CAST(estimated_cost_micros AS INTEGER)) AS TEXT) AS micros
+      FROM ai_usage_events WHERE user_id=? AND created_at>=? AND created_at<? GROUP BY currency`)
+      .bind(owner,new Date(day+"T00:00:00+08:00").toISOString(),
+        new Date(Date.parse(day+"T00:00:00+08:00")+86400000).toISOString())
+      .all<{currency:string;calls:number;unpriced:number;inputTokens:number|null;outputTokens:number|null;micros:string|null}>(),
+
   ]);
   const report=buildLearningReport(training.records);
   const plan=planRow?JSON.parse(planRow.payload) as DayPlan:null;
@@ -41,7 +49,7 @@ export async function studyOverview(db:DB,owner:string,now=Date.now()){
   return {
     day,plan:progress&&plan?{done:progress.done,total:progress.total,budgetMinutes:plan.budgetMinutes,
       actualMinutes:progress.actualMinutes}:null,
-    dueNotes:due?.count??0,exams,focus,training:activities.items,runs:runs.results,
+    dueNotes:due?.count??0,exams,focus,training:activities.items,runs:runs.results,usage:usage.results,
     observed:{first:report.objective.first,repeat:report.objective.repeat,
       records:training.records.length,truncated:training.truncated},
   };
