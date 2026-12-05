@@ -219,7 +219,7 @@ try{
   await until("!!document.querySelector('[data-sp-add]')");
   await until("document.querySelector('#study-chief-root h2')?.textContent==='学习统筹'");
   const beforeChief=await db.prepare("SELECT payload FROM study_day_plans WHERE user_id='browser-fixture' ORDER BY day DESC LIMIT 1").first();
-  await js("document.querySelector('[data-chief-suggestion]').click()");
+  await js("Array.from(document.querySelectorAll('[data-chief-suggestion]')).find(button=>button.closest('article').textContent.includes('测试语法')).click()");
   assert.equal(await js("document.querySelector('[data-sp-quick] [name=title]').value"),'英语 · 复习 测试语法');
   assert.deepEqual(await db.prepare("SELECT payload FROM study_day_plans WHERE user_id='browser-fixture' ORDER BY day DESC LIMIT 1").first(),beforeChief);
   await db.prepare("DELETE FROM archive_records WHERE owner_id='browser-fixture' AND id=?").bind(chiefRecord).run();
