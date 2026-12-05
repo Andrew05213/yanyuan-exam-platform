@@ -2,7 +2,7 @@
 
 const LibraryCenter=(()=>{
  const categories={files:'上传文件',references:'学术文献',works:'关联作品',notes:'笔记',analyses:'分析成果',reports:'研究报告',training:'训练材料'};
- const tasks={admissions:'招生监测',study:'学习计划提醒',review:'复习提醒',document:'文档处理',research:'研究提醒',ai:'AI 定时出题',quality:'质量检查'};
+ const tasks={admissions:'招生监测',study:'学习计划提醒',review:'复习提醒',document:'文档处理',research:'研究提醒',ai:'AI 定时出题',quality:'质量检查',chief:'学习统筹建议'};
  const schools={pku:'北京大学',thu:'清华大学',fudan:'复旦大学',speit:'上海交通大学',zju:'浙江大学',whu:'武汉大学',ruc:'中国人民大学',bfsu:'北京外国语大学',nju:'南京大学',sisu:'上海外国语大学'};
  const descriptions={
   admissions:'定期核对所选学校的招生官网。页面有变化时，请打开官网核对具体公告。',
@@ -11,6 +11,7 @@ const LibraryCenter=(()=>{
   document:'检查所选文档的最新版本，并提供原文和关联建议入口。',
   research:'检查进行中的私人研究项目是否还有待完成的里程碑。',
   ai:'按主题生成 1 道进阶英语文学文化常识题。每次会调用出题和独立审题模型，结果需要在组卷工作台确认。',
+  chief:'根据现有训练证据与时间预算准备建议。不会自动保存计划或调用模型。',
   quality:'检查个人题库中的待审核题目和未处理的质量反馈。',
  };
  const btn=(label,action)=>{
@@ -72,7 +73,7 @@ const LibraryCenter=(()=>{
    const docChoices=Object.fromEntries(docs.map(d=>[d.text_id,JSON.parse(d.metadata).title]));
    const target=firstTarget||row?.target||'';
    firstTarget='';
-   const object=key==='admissions'?'<label>学校<select id="task-target">'+options(schools,target)+'</select></label>':key==='document'?'<label>文档<select id="task-target">'+options({'':'请选择已保存的文档',...docChoices},target)+'</select></label>':key==='ai'?'<label>出题主题<input id="task-target" maxlength="60" value="'+escapeHTML(target)+'"></label><label><input type="checkbox" id="task-consent"> 确认按这个周期调用模型，计入现有用量</label>':'';
+   const object=key==='admissions'?'<label>学校<select id="task-target">'+options(schools,target)+'</select></label>':key==='document'?'<label>文档<select id="task-target">'+options({'':'请选择已保存的文档',...docChoices},target)+'</select></label>':key==='chief'?'<label>草案类型<select id="task-target">'+options({daily:'今日安排',weekly:'每周安排',review:'复习'},target||'daily')+'</select></label>':key==='ai'?'<label>出题主题<input id="task-target" maxlength="60" value="'+escapeHTML(target)+'"></label><label><input type="checkbox" id="task-consent"> 确认按这个周期调用模型，计入现有用量</label>':'';
    settings.innerHTML=object+'<label>执行间隔<select id="task-interval">'+options({6:'6 小时',12:'12 小时',24:'24 小时',48:'48 小时',168:'7 天'},String(row?.intervalHours||24))+'</select></label>'+
      '<p data-task-state></p><div class="toolbar" data-task-actions></div>';
    const state=settings.querySelector('[data-task-state]'),actions=settings.querySelector('[data-task-actions]');

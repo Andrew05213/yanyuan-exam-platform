@@ -17,7 +17,7 @@ const StudyChief={
  render(root,data){
   const e=escapeHTML;
   const ratio=stat=>stat.answered?stat.correct+' / '+stat.answered:'暂无可判定的作答';
-  const links={study:'学习计划检查',review:'复习提醒',admissions:'招生信息检查',document:'资料关联',research:'研究检查',ai:'AI 出题',quality:'质量检查'};
+  const links={study:'学习计划检查',review:'复习提醒',admissions:'招生信息检查',document:'资料关联',research:'研究检查',ai:'AI 出题',quality:'质量检查',chief:'学习统筹建议'};
   const statuses={succeeded:'已完成',success:'已完成',failed:'失败',running:'执行中',pending:'待执行',skipped:'已跳过',unknown:'状态未知'};
   root.innerHTML=`
    <div class="today-panel-head"><h2>学习统筹</h2><a href="#report">学习报告</a></div>

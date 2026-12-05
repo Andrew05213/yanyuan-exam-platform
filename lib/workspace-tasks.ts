@@ -4,20 +4,29 @@ import {executeQuestions} from "./ai-question-service";
 import {suggestAssociations} from "./library-center/suggestions";
 import {readLimitedText} from "./user-access";
 
-export const kinds=["admissions","study","review","document","research","ai","quality"] as const;
+import {planningOptions,proposeStudyPlan} from "./study-chief/planning";
+
+export const kinds=["admissions","study","review","document","research","ai","quality","chief"] as const;
 export type Kind=typeof kinds[number];
 export type Task={owner_id:string;kind:Kind;enabled:number;interval_hours:number;target:string;revision:number;next_at:string};
-type Result={message:string;href:string;signature?:string;source?:string};
+type Result={message:string;href:string;signature?:string;source?:string;proposal?:{mode:string;date:string;count:number;costUsd:0;status:"preview"}};
 const expiry=10*60*1000;
 export const hours=[6,12,24,48,168] as const;
 const iso=(n:number)=>new Date(n).toISOString();
-export const validTarget=(kind:Kind,v:string)=>kind==="admissions"?Object.hasOwn(directories,v):kind==="document"?/^[a-zA-Z0-9_-]{1,100}$/.test(v):kind==="ai"?v.length>0&&v.length<=60&&!/[<>\u0000-\u001f]/.test(v)&&v===v.trim():v==="";
+export const validTarget=(kind:Kind,v:string)=>kind==="admissions"?Object.hasOwn(directories,v):kind==="document"?/^[a-zA-Z0-9_-]{1,100}$/.test(v):kind==="chief"?["daily","weekly","review"].includes(v):kind==="ai"?v.length>0&&v.length<=60&&!/[<>\u0000-\u001f]/.test(v)&&v===v.trim():v==="";
 
 async function perform(db:D1Database,task:Task,slot:string,stamp:string,id:string):Promise<Result>{
  const owner=task.owner_id;
  const today=iso(Date.parse(stamp)+8*3600000).slice(0,10);
  const count=async (sql:string,...args:string[])=>(await db.prepare(sql).bind(...args).first<{n:number}>())?.n??0;
  switch(task.kind){
+  case "chief":{
+   const options=planningOptions(new URLSearchParams({mode:task.target}),Date.parse(stamp));
+   const draft=await proposeStudyPlan(db,owner,options,Date.parse(stamp));
+   const proposed=draft.days.flatMap(day=>day.tasks);
+   const proposal={mode:draft.mode,date:draft.start,count:proposed.length,costUsd:0 as const,status:"preview" as const};
+   return {message:proposed.length?"已准备 "+proposed.length+" 项学习建议，等待确认。":"当前证据或预算没有产生新建议。",href:"/?chiefPlan="+draft.mode+"#today",proposal};
+  }
   case "study":{
    const n=await count("SELECT count(*) AS n FROM study_day_plans p,json_each(p.payload,'$.tasks') t WHERE p.user_id=? AND p.day=? AND COALESCE(json_extract(t.value,'$.status'),'planned')='planned'",owner,today);
    return {message:n?"今日还有 "+n+" 项计划待完成。":"今日没有待完成的计划任务。",href:"/#today"};
