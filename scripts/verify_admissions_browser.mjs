@@ -238,6 +238,16 @@ try{
   await db.prepare("DELETE FROM archive_records WHERE owner_id='browser-fixture' AND id=?").bind(chiefRecord).run();
   await js("document.querySelector('[data-sp-today]').click()");
   await until("!!document.querySelector('[data-sp-budget]')");
+  await js("document.querySelector('[data-chief-tools]').open=true");
+  await until("!!document.querySelector('[data-chief-tools] [name=statement]')");
+  await js("const form=document.querySelector('[data-chief-tools] form');form.elements.statement.value='我在戏剧社负责全体演员的排练，并调整了最后一场演出。';form.requestSubmit()");
+  await until("!document.querySelector('[data-chief-tools]').open");
+  await js("document.querySelector('[data-chief-tools]').open=true");
+  await until("!!document.querySelector('[data-chief-tools] a[href*=chiefInterview]')");
+  await js("document.querySelector('[data-chief-tools] a[href*=chiefInterview]').click()");
+  await until("document.querySelector('.hub-task-prompt')?.textContent.includes('综述节选') && document.querySelector('#screen h1')?.textContent==='个人综述追问'");
+  await send('Page.navigate',{url:base+'/index.html#today'});
+  await until("!!document.querySelector('[data-sp-budget]')");
   console.log('PASS: Study Chief evidence, weight setup, lock, reject and unsubmitted task handoff at width '+width);
   assert.ok(await js("document.querySelector('#study-chief-root').getBoundingClientRect().right <= innerWidth + 1"));
 
