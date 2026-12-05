@@ -89,9 +89,9 @@ async function weekAction(db:Db,uid:string,date:string,b:any){
  if(!plans.length)return reply({saved:0});
  const payload=JSON.stringify(plans.map(plan=>({day:plan.date,version:crypto.randomUUID(),payload:JSON.stringify(plan)})));
  // One SQLite statement, all-or-nothing. Guard against concurrent plan creation and settings edits.
- const sql="INSERT INTO study_day_plans(user_id,day,version,payload,updated_at) SELECT ?,json_extract(j.value,'$.day'),json_extract(j.value,'$.version'),json_extract(j.value,'$.payload'),? FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM study_day_plans d JOIN json_each(?) k ON d.day=json_extract(k.value,'$.day') WHERE d.user_id=?) AND (SELECT version FROM study_plan_preferences WHERE user_id=?) IS ?";
- const r=await db.prepare(sql).bind(uid,new Date().toISOString(),payload,payload,uid,uid,version).run();
- if(r.meta.changes!==plans.length)throw stale();
+ const sql="INSERT INTO study_day_plans(user_id,day,version,payload,updated_at) SELECT ?,json_extract(j.value,'$.day'),json_extract(j.value,'$.version'),json_extract(j.value,'$.payload'),? FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM study_day_plans d JOIN json_each(?) k ON d.day=json_extract(k.value,'$.day') WHERE d.user_id=?) AND (SELECT version FROM study_plan_preferences WHERE user_id=?) IS ? RETURNING day";
+ const r=await db.prepare(sql).bind(uid,new Date().toISOString(),payload,payload,uid,uid,version).all<{day:string}>();
+ if(r.results.length!==plans.length)throw stale();
  return reply({saved:plans.length});
 }
 async function persist(db:Db,uid:string,plan:DayPlan,version:unknown){
