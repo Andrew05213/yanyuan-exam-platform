@@ -27,11 +27,11 @@ export function modelEndpoint(provider:Provider,hosts='',audio=false){
 }
 
 export async function executeModel<T>(provider:Provider,target:{url:string;responses:boolean},messages:Message[],parse:(text:string)=>T,
- request:typeof fetch,options:{tokens:number;compatibleTokens?:number;audio?:boolean;maxBytes?:number;stream?:false}){
+ request:typeof fetch,options:{tokens:number;compatibleTokens?:number;audio?:boolean;maxBytes?:number;stream?:false;reasoningEffort?:'low'|'medium'|'high'}){
  const {url,responses}=target,start=Date.now(),signal=AbortSignal.timeout(90000);
  const host=new URL(url).hostname,common={model:provider.model,...(options.stream===false?{stream:false}:{})};
  const body=options.audio?{...common,modalities:['text'],store:false,max_completion_tokens:options.tokens,messages}:
-   responses?{...common,input:messages,store:false,text:{format:{type:'json_object'}},max_output_tokens:options.tokens}:
+   responses?{...common,input:messages,store:false,text:{format:{type:'json_object'}},max_output_tokens:options.tokens,...(options.reasoningEffort?{reasoning:{effort:options.reasoningEffort}}:{})}:
    {...common,messages,response_format:{type:'json_object'},...(host==='api.openai.com'?{store:false,max_completion_tokens:options.tokens}:{max_tokens:options.compatibleTokens??options.tokens}),...(host==='api.deepseek.com'?{thinking:{type:'disabled'}}:{})};
  let failure:ModelFailure='connection',counts=reportedUsage(null),received=false;
  try{
