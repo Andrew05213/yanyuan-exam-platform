@@ -1,0 +1,20 @@
+.star-atlas {overflow-wrap:anywhere}
+.star-atlas button,.star-atlas input,.star-atlas select {font:inherit;color:#223d44}
+.star-atlas button,.star-atlas select,.star-atlas input {min-height:42px;border:1px solid #afc2bc;border-radius:.55rem;background:#fff;padding:.45rem .7rem}
+.star-atlas button {cursor:pointer}.star-atlas button:disabled {opacity:.5;cursor:default}
+.star-atlas :focus-visible {outline:3px solid #285f98;outline-offset:3px}
+.star-controls,.star-routes,.star-list {display:flex;align-items:end;gap:.65rem;flex-wrap:wrap;margin:.75rem 0}
+.star-controls label {display:grid;gap:.25rem;font-size:.9rem;max-width:100%}
+.star-routes {align-items:center}.star-atlas a {color:#205c65;text-decoration:underline}
+.star-list {padding:0;list-style:none}.star-list small {color:#48625a}
+.star-diagram {position:relative;isolation:isolate;border:1px solid #d3e1db;border-radius:.75rem;background-color:#f2f6f2;background-image:radial-gradient(#b8c9c2 .8px,transparent 1px);background-size:18px 18px}
+.star-diagram svg {position:absolute;inset:0;z-index:-1}
+.star-diagram line {stroke:#658e88;stroke-width:2}
+.star-path line {stroke:#a05b28;stroke-width:3}
+.star-atlas .star-point {position:absolute;transform:translate(-50%,-50%);width:max-content;max-width:28%;display:grid;justify-items:center;gap:.15rem;padding:.28rem .65rem;background:#fcfffb}
+.star-point strong {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:.9rem;line-height:1.15}
+.star-point span {font-size:.72rem;color:#48625a}.star-path .star-point {max-width:62%;border-color:#bc885d}
+.star-itinerary {font-weight:650;color:#76461e}
+.star-evidence details {padding:.75rem 0;border-bottom:1px solid #dce5df}.star-evidence summary {cursor:pointer}
+@media(max-width:600px){.star-controls label,.star-controls select,.star-controls input{width:100%}.star-atlas .star-point{padding:.25rem;font-size:.82rem}}
+
