@@ -116,10 +116,19 @@ def extract(root, code, check):
         if ident in rows:
             raise ValueError(f"Repeated document ID: {ident}")
         publication = header.find("t:publicationStmt", NS)
-        rows[ident] = dict(id=ident, language=language, title=title, author=short_name if code == "deu" else author_name, authority=authority,
+        rows[ident] = dict(id=ident, language=language, title=title, author=short_name if code != "fra" else author_name, authority=authority,
                            url=href, revision=revision, publisher=value(publication.find("t:publisher", NS)),
                            distributor=value(publication.find("t:distributor", NS)), records=records)
-    dump(APP / f"eltec-{code}.json", [rows[key] for key in sorted(rows)], check)
+    selected = sorted(rows)
+    if code == "eng":
+        # Preserve explicit crosswalk and smoke-test cases, then sample the
+        # full publication span evenly rather than only the early decades.
+        anchors = {"ENG18630", "ENG18652", "ENG18900", "ENG19080", "ENG19192"}
+        candidates = sorted(set(rows) - anchors - {"ENG18910"})
+        size = 61 - len(anchors)
+        selected = sorted(anchors | {candidates[i * (len(candidates) - 1) // (size - 1)] for i in range(size)})
+        print(f"{len(candidates) - size + 1} English records reserved for a future batch")
+    dump(APP / f"eltec-{code}.json", [rows[key] for key in selected], check)
     if code == "fra":
         translations = {}
         indexed_editions = set()
@@ -145,7 +154,7 @@ def extract(root, code, check):
             translations[oclc] = [ident, oclc, language, year, line]
         dump(APP / "eltec-fra-translations.json", list(translations.values()), check)
         print(f"{len(translations)} dated translation edition records")
-    print(f"{code}: {len(rows)} eligible, {len(excluded)} held ({', '.join(excluded)})")
+    print(f"{code}: {len(selected)} selected, {len(rows)} eligible, {len(excluded)} held ({', '.join(excluded)})")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

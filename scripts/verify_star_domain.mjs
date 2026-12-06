@@ -72,3 +72,10 @@ assert.equal(query({stars:"local",id:"work:catalog:world_fr-madame"}).focus.work
 const frenchPrint=query({stars:"local",id:"edition:eltec:FRA01501:printSource"}).edges;
 assert.ok(frenchPrint.some(e=>e.type==="底本出版"&&e.left.name==="Calmann-Lévy"));
 assert.ok(frenchPrint.some(e=>e.type==="出版地"&&e.right.name==="巴黎"));
+assert.ok(entities.filter(n=>n.kind==="作品").length>=600,"B original work milestone");
+assert.ok(relations.length-editorial-pending>=4500,"B evidenced relation milestone");
+assert.ok(relations.every(e=>e.status!=="合成压测记录"),"production catalog excludes synthetic relations");
+assert.equal(query({stars:"search",q:"Alice's Adventures in Wonderland",kind:"作品"}).nodes[0].id,"work:aozora-57320");
+const english=query({stars:"local",id:"edition:eltec:ENG18630"}).edges;
+assert.ok(english.some(e=>e.type==="数字化底本"&&e.referenceUrl?.includes("13461-h.htm")));
+assert.ok(english.some(e=>e.type==="数字版发行"&&e.left.name==="Zenodo.org"));

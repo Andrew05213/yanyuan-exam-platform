@@ -85,6 +85,16 @@ with sync_playwright() as p:
         "href", "https://textgridrep.org/browse/tbvd.0"
     )
     print("PASS German source novel and TextGrid bibliographic locator")
+    atlas.get_by_label("语种群落").select_option("en")
+    atlas.get_by_label("搜索名称或多语别名").fill("Mistress and Maid")
+    atlas.get_by_label("实体类型").select_option("作品")
+    atlas.locator(".star-point").get_by_text("Mistress and Maid", exact=True).click()
+    expect(atlas.get_by_text("作品 · 原作语种 en", exact=True)).to_be_visible()
+    atlas.locator("summary").filter(has_text="Gutenberg text of Mistress and Maid").click()
+    expect(atlas.locator("details[open]").get_by_role("link", name="查看原始书目记录")).to_have_attribute(
+        "href", "https://www.gutenberg.org/files/13461/13461-h/13461-h.htm"
+    )
+    print("PASS English cluster, original work and source edition")
     print("PASS desktop, source direction, keyboard, alias, original reader link")
     mobile = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True,
                               has_touch=True, reduced_motion="reduce")
