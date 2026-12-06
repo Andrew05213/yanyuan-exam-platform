@@ -1,4 +1,5 @@
 import {storage} from "../../db/store";
+import {admissionsPolicies} from "../admissions/policies";
 import catalog from "../../public/schools.json";
 import {buildLearningReport} from "../learning-report";
 import {AccessError} from "../user-access";
@@ -77,17 +78,21 @@ export async function studyDiagnostics(db:DB,owner:string,options:Options,now=Da
     };
     const factors=metrics.map(key=>({key,value:values[key],weight:options.weights[key],
       contribution:values[key]===null?null:Number((values[key]*options.weights[key]).toFixed(2))}));
-    return {subject:tag.subject,tag:tag.tag,minutes:15,score:Number(factors.reduce((sum,item)=>sum+(item.contribution??0),0).toFixed(2)),
+    return {subject:tag.subject,tag:tag.tag,uniqueWrong:tag.uniqueWrong,minutes:15,score:Number(factors.reduce((sum,item)=>sum+(item.contribution??0),0).toFixed(2)),
       factors,objectiveTarget:target,first,repeat,daysSinceError:age,daysToExam:exam?.days??null,
       firstChoice:preferred?.id??null,remainingMinutes:remaining,
       evidence:tag.sources.map(source=>({kind:source.kind,href:recordLink(source.kind,source.id)}))};
   }).sort((a,b)=>b.score-a.score||a.subject.localeCompare(b.subject)||a.tag.localeCompare(b.tag)).slice(0,12);
+  const schoolRequirements=preferred?admissionsPolicies.filter(policy=>policy.schoolId===preferred.id).map(policy=>({
+    school:preferred.name,year:policy.year,status:policy.year===admissions?.year?"matching-year":"historical",
+    href:policy.source,requirements:policy.condition,
+  })):[];
   const assessed=report.performance;
   const history=(items:typeof assessed.oral,kind:string)=>items.slice(-10).map(item=>({
     ...item,href:recordLink(kind,item.id),
   }));
   return {provenance:"rule-based",date,records:records.length,truncated,weights:options.weights,minItems,
-    dimensions,priorities,assessmentHistory:{oral:history(assessed.oral,"oral-attempt"),oralAI:history(assessed.oralAI,"oral-attempt"),essay:history(assessed.essay,"essay")},
+    dimensions,priorities,schoolRequirements,assessmentHistory:{oral:history(assessed.oral,"oral-attempt"),oralAI:history(assessed.oralAI,"oral-attempt"),essay:history(assessed.essay,"essay")},
     limitations:[
       "客观正确率以本次可见数据为依据。低于五题保留计数，不给出比率。每周各自统计题次，不能视为独立能力评级。",
       "首选校科目只采用站内已收录的训练范围。考试时间来自用户录入，暂无可靠依据时权重项留空。",

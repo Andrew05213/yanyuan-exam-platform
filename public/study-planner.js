@@ -16,9 +16,13 @@ const StudyPlanner={
    this.preview=null;this.render();
   }catch(err){if(run!==this.serial||ctrl.signal.aborted||!root.isConnected)return;root.innerHTML='<div class="today-panel"><p class="sp-error">'+escapeHTML(err.message||'读取失败')+'</p><button class="btn secondary" type="button" data-sp-retry>重试</button></div>';root.querySelector('[data-sp-retry]').onclick=()=>this.load(date);}
  },
- openSuggestion(suggestion){
+ openSuggestion(suggestion,date=this.data?.today){
   if(!this.data||this.busy){toast('请等待今日计划加载后再试。');return;}
-  if(this.data.date!==this.data.today){this.tab='tasks';ReportPractice.suggestion=suggestion;void this.load(this.data.today);return;}
+  if(this.data.date!==date){
+   this.tab='tasks';ReportPractice.suggestion=suggestion;
+   void this.load(date).then(()=>this.root?.querySelector('[data-sp-quick] [name=title]')?.focus());
+   return;
+  }
   const apply=this.root.querySelector('[data-sp-quick] [name=title]');
   if(this.tab!=='tasks'||!apply){this.tab='tasks';ReportPractice.suggestion=suggestion;this.render();}
   else this.applySuggestion(this.root,suggestion);
