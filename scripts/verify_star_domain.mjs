@@ -3,9 +3,16 @@ import {entities,relations,sources} from "../app/literature/atlas/network.ts";
 import {queryStars} from "../app/literature/atlas/star-domain.ts";
 import {bridgePairs} from "../app/literature/atlas/star-index.ts";
 const tally=values=>Object.fromEntries([...Map.groupBy(values,x=>x)].map(([k,v])=>[k,v.length]));
+const authorshipIds=new Set(relations.filter(e=>e.type==="创作"||e.type==="传统署名").map(e=>e.from));
+const translatorIds=new Set(relations.filter(e=>e.type==="翻译").map(e=>e.from));
+const editorial=relations.filter(e=>["导读节点","主题对读"].includes(e.type)).length;
+const pending=relations.filter(e=>e.type==="目录署名"||e.status.includes("待复核")).length;
 const editions=new Set(["work:song-offerings","work:nights-english-2021"]);
 console.log(JSON.stringify({
- entities:entities.length,byKind:tally(entities.map(n=>n.kind)),relations:relations.length,sources:sources.length,
+ entities:entities.length,authorNodesWithAuthorship:authorshipIds.size,translatorNodesWithCredit:translatorIds.size,
+ dualRoles:[...authorshipIds].filter(id=>translatorIds.has(id)).length,
+ eligibleRelations:relations.length-editorial-pending,editorialRelations:editorial,pendingRelations:pending,
+ byKind:tally(entities.map(n=>n.kind)),relations:relations.length,sources:sources.length,
  originalLanguage:tally(entities.filter(n=>n.kind==="作品"&&!editions.has(n.id)).map(n=>n.language??"und")),
  versionLanguages:tally(entities.filter(n=>n.kind==="译本"||n.kind==="版本").map(n=>n.versionLanguage??"und")),byEvidenceStatus:tally(relations.map(e=>e.status)),
  explicitlyIdentifiedBridges:bridgePairs.length
@@ -56,3 +63,12 @@ for(const [id,card,language] of [
  assert.ok(edges[0].citation.url.endsWith("card"+card+".html"));
 }
 assert.equal(query({stars:"search",q:"Die Verwandlung",kind:"作品"}).nodes[0].id,"work:catalog:world_de-metamorphosis");
+const bovary=path("work:catalog:world_fr-madame","edition:oclc:75417085");
+assert.deepEqual(bovary.map(e=>e.type),["译本版本"]);
+assert.equal(bovary[0].left.versionLanguage,"de");
+assert.equal(bovary[0].referenceUrl,"https://search.worldcat.org/oclc/75417085");
+assert.ok(bovary[0].citation.url.endsWith("/ELTeC-fra_translations.tsv"));
+assert.equal(query({stars:"local",id:"work:catalog:world_fr-madame"}).focus.workId,"world_fr-madame");
+const frenchPrint=query({stars:"local",id:"edition:eltec:FRA01501:printSource"}).edges;
+assert.ok(frenchPrint.some(e=>e.type==="底本出版"&&e.left.name==="Calmann-Lévy"));
+assert.ok(frenchPrint.some(e=>e.type==="出版地"&&e.right.name==="巴黎"));

@@ -69,6 +69,13 @@ with sync_playwright() as p:
         atlas.locator("summary").filter(has_text="译自").click()
         expect(atlas.locator("details[open]").get_by_role("link", name=f"図書カード {card}")).to_be_visible()
     print("PASS French and German originals to Japanese translations")
+    atlas.get_by_role("button", name="《包法利夫人》 · 法语至德语").click()
+    expect(atlas.locator(".star-itinerary")).to_contain_text("德语")
+    atlas.locator("summary").filter(has_text="译本版本").click()
+    expect(atlas.get_by_role("link", name="查看原始书目记录")).to_have_attribute(
+        "href", "https://search.worldcat.org/oclc/75417085"
+    )
+    print("PASS French-to-German translation edition and OCLC evidence")
     print("PASS desktop, source direction, keyboard, alias, original reader link")
     mobile = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True,
                               has_touch=True, reduced_motion="reduce")
