@@ -191,3 +191,15 @@ export const workspaceTaskRuns=sqliteTable('workspace_task_runs',{
   primaryKey({columns:[t.ownerId,t.kind,t.slot]}),
   foreignKey({columns:[t.ownerId,t.kind],foreignColumns:[workspaceTasks.ownerId,workspaceTasks.kind]}).onDelete('cascade'),
 ]);
+
+export const studyChiefSettings=sqliteTable("study_chief_settings",{
+ userId:text("user_id").primaryKey().notNull(),revision:integer("revision").notNull(),payload:text("payload").notNull(),updatedAt:text("updated_at").notNull(),
+});
+export const studyChiefEvents=sqliteTable("study_chief_events",{
+ userId:text("user_id").notNull(),source:text("source").notNull(),sourceId:text("source_id").notNull(),
+ change:text("change").notNull(),happenedAt:text("happened_at").notNull(),version:text("version").notNull(),
+},t=>[primaryKey({columns:[t.userId,t.source,t.sourceId]}),index("study_chief_events_recent").on(t.userId,sql`${t.happenedAt} DESC`,t.source,t.sourceId)]);
+export const studyChiefModelReservations=sqliteTable("study_chief_model_reservations",{
+ userId:text("user_id").notNull(),day:text("day").notNull(),reservationId:text("reservation_id").notNull(),
+ currency:text("currency").notNull(),maxMicros:integer("max_micros").notNull(),settledMicros:integer("settled_micros"),
+},t=>[primaryKey({columns:[t.userId,t.day,t.reservationId]})]);
