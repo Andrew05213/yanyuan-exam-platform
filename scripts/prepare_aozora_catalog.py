@@ -143,6 +143,50 @@ for number, rows in grouped.items():
 if any(remaining.values()):
     raise ValueError(f"A2 selection incomplete: {remaining}")
 
+# A3 contains complete original titles on catalog cards, with one selected
+# translation per new work. Existing originals use their public IDs.
+a3_translations = {
+    "de": {
+        1758: (55962, 55963, 55964, 55891, 55965, 55966, 55967, 55968, 55969,
+               55970, 55971, 55937, 55976, 55977, 55972, 55973, 55974, 55975, 55978),
+        1235: (47212, 46343, 47213, 49859, 49860, 49861, 49862, 49864, 49865, 49866),
+    },
+    "fr": {
+        903: (43837, 46405, 43651, 43652, 43866, 42197, 43555),
+        338: (2289,), 1850: (57353,), 1156: (50658,),
+    },
+    "en": {
+        1044: (57302,), 905: (52676, 48219), 9: (8, 50712, 61394, 55882, 54915, 50711, 55881,
+                   226, 3392, 3394, 43056, 43522, 45340, 43497, 43028, 43498, 43523, 42929, 43524, 535),
+        1393: (57320,), 1238: (46347,), 97: (46342, 536, 532, 4828), 1090: (42307,),
+        1699: (56839, 57443, 58044, 57858, 57342, 57254, 57341, 57474, 57255),
+        1045: (4881,), 1767: (56027,), 1066: (57340, 57401, 56034),
+        1123: (59724, 59725, 43496, 59726, 42940, 42932, 43018, 59727, 59728,
+               42930, 59731, 59732, 42931, 59729, 59730),
+        332: (2232, 2233),
+    },
+}
+prior_work = {
+    49862: "kafka:城堡 城堡",
+    49866: "catalog:world_de-metamorphosis 变形记",
+    43555: "aozora-43555 项链",
+    55891: "aozora-55891 死于威尼斯",
+}
+for language, by_author in a3_translations.items():
+    for author, ids in by_author.items():
+        seen = set()
+        ndc = {"de": "943", "fr": "953", "en": "933"}[language]
+        for number in ids:
+            rows = grouped[number]
+            row = next(row for row in rows if row["役割フラグ"] == "著者")
+            original = title_key(row["原題"]).casefold()
+            if (not original or original in seen or int(row["人物ID"]) != author or row["副題"]
+                    or ndc not in row["分類番号"].replace("K", "").split()):
+                raise ValueError(f"A3 work identity needs review: {number}")
+            seen.add(original)
+            work = prior_work.get(number, f"aozora-{number} @original")
+            selection.append(f"{number} {work} {language}")
+
 cards = []
 for line in selection:
     number, work, name, language = line.split()
@@ -157,7 +201,7 @@ for line in selection:
                       " ".join(filter(None, [row["姓ローマ字"], row["名ローマ字"]]))])
     if (language != "ja") != any(role[1] == "翻訳者" for role in roles):
         raise ValueError("Recheck the edition and original language: " + number)
-    cards.append(dict(card=int(number), work="work:" + work, name=first["作品名"] if name == "-" else name, language=language,
+    cards.append(dict(card=int(number), work="work:" + work, name=first["作品名"] if name == "-" else first["原題"].strip() if name == "@original" else name, language=language,
                       title=first["作品名"], reading=first["作品名読み"], original=first["原題"],
                       url=first["図書カードURL"], revised=first["最終更新日"],
                       baseTitle=first["底本名1"], basePublisher=first["底本出版社名1"],

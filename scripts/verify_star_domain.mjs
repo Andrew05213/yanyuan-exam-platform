@@ -45,3 +45,14 @@ const printEdges=query({stars:"local",id:goldDigital[0].right.id}).edges;
 assert.equal(printEdges.filter(e=>e.type==="底本出版").length,1);
 assert.equal(printEdges.find(e=>e.type==="底本出版").left.name,"新潮社");
 assert.ok(printEdges.some(e=>e.type==="版本收录"&&e.to==="translation:aozora:2525"));
+for(const [id,card,language] of [
+ ["work:aozora-43555",43555,"fr"],
+ ["work:aozora-55891",55891,"de"],
+]){
+ const edges=path(id,"edition:aozora:"+card);
+ assert.deepEqual(edges.map(e=>e.type),["译自","版本收录"]);
+ assert.equal(edges[0].right.originalLanguage,language);
+ assert.equal(edges[0].left.versionLanguage,"ja");
+ assert.ok(edges[0].citation.url.endsWith("card"+card+".html"));
+}
+assert.equal(query({stars:"search",q:"Die Verwandlung",kind:"作品"}).nodes[0].id,"work:catalog:world_de-metamorphosis");

@@ -7,6 +7,7 @@ const authors:Record<number,[string,string]>={
   94:["poe","埃德加·爱伦·坡"],129:["catalog:research_13","森鸥外"],315:["catalog:research_13","森鸥外"],
   148:["soseki","夏目漱石"],238:["okakura-kakuzo","冈仓觉三"],1347:["okakura-kakuzo","冈仓觉三"],
   879:["akutagawa","芥川龙之介"],1124:["lu-xun","鲁迅"],1383:["catalog:research_8","谷崎润一郎"],
+  1235:["kafka","弗朗茨·卡夫卡"],1758:["catalog:world_de-buddenbrooks","托马斯·曼"],
 };
 
 // Shared claims use the lowest catalog card as the citation, so a book
