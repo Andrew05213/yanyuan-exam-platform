@@ -3,12 +3,24 @@ import type {CatalogBatch,Claim} from "./catalog-import.ts";
 
 const licenseUrl="https://www.aozora.gr.jp/guide/kijyunn.html";
 const authors:Record<number,[string,string]>={
-  35:["catalog:research_5","太宰治"],81:["catalog:research_19","宫泽贤治"],
+  35:["catalog:research_5","太宰治"],38:["catalog:research_14","国木田独步"],50:["catalog:research_15","泉镜花"],81:["catalog:research_19","宫泽贤治"],
   94:["poe","埃德加·爱伦·坡"],129:["catalog:research_13","森鸥外"],315:["catalog:research_13","森鸥外"],
   148:["soseki","夏目漱石"],238:["okakura-kakuzo","冈仓觉三"],1347:["okakura-kakuzo","冈仓觉三"],
   879:["akutagawa","芥川龙之介"],1124:["lu-xun","鲁迅"],1383:["catalog:research_8","谷崎润一郎"],
 };
 
+// Shared claims use the lowest catalog card as the citation, so a book
+// containing many short stories contributes one publisher-to-edition claim.
+const printSources=new Map<string,number>();
+const printContents=new Map<string,number>();
+for(const card of cards){
+ if(!card.print)continue;
+ const key=card.print.key;
+ const content=card.roles.some(([,role])=>role==="翻訳者")?"translation:aozora:"+card.card:card.work;
+ printSources.set(key,Math.min(printSources.get(key)??Infinity,card.card));
+ const member=JSON.stringify([key,content]);
+ printContents.set(member,Math.min(printContents.get(member)??Infinity,card.card));
+}
 export const aozoraBatches:CatalogBatch[]=cards.map(card=>{
  const source="aozora:"+card.card,edition="edition:"+source,translation="translation:"+source;
  const batch:CatalogBatch={id:source,mode:"bibliographic",nodes:[
@@ -40,6 +52,22 @@ export const aozoraBatches:CatalogBatch[]=cards.map(card=>{
   claim(translation,card.work,"translationOf","作品名・原題（如目录所载）・作家データ","此日语译本所对应的原作。");
  }
  claim(edition,translationNames.length?translation:card.work,"editionOf","図書カード番号・底本データ","电子版录入底本："+card.baseTitle+" · "+card.basePublisher+"。");
+ if(card.print){
+  const print=card.print;
+  const base="edition:aozora-print:"+print.key,publisher="publisher:aozora:"+print.publisher;
+  const content=translationNames.length?translation:card.work;
+  batch.nodes.push(
+   {id:base,kind:"edition",name:card.baseTitle+"（"+print.statement+"）",language:"und",aliases:[card.basePublisher]},
+   {id:publisher,kind:"publisher",name:print.publisher,aliases:[]},
+  );
+  claim(edition,base,"digitizedFrom","底本データ → 入力に使用",card.baseTitle+" · "+print.statement+"。");
+  if(printContents.get(JSON.stringify([print.key,content]))===card.card){
+   claim(base,content,"editionOf","作品名・底本データ → 底本／入力に使用","青空文库卡将该文字录入定位到此印本。");
+  }
+  if(printSources.get(print.key)===card.card){
+   claim(publisher,base,"published","底本データ → 出版社／初版発行日／入力に使用",card.basePublisher+" · 底本初版 "+print.date+"。");
+  }
+ }
  return batch;
 });
 

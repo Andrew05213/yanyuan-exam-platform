@@ -38,3 +38,10 @@ assert.equal(goldBug[0].citation.url,"https://www.aozora.gr.jp/cards/000094/card
 assert.equal(query({stars:"search",q:"The Gold-Bug",kind:"作品"}).nodes[0].id,"work:poe-gold-bug");
 assert.equal(query({stars:"search",q:"こがねむし",kind:"译本"}).nodes[0].id,"translation:aozora:2525");
 assert.equal(query({stars:"local",id:"translation:aozora:2525",type:"翻译"}).edges[0].left.id,"author:aozora-95");
+const goldDigital=query({stars:"local",id:"edition:aozora:2525",type:"数字化底本"}).edges;
+assert.equal(goldDigital.length,1);
+assert.match(goldDigital[0].right.name,/黒猫・黄金虫.*93刷/);
+const printEdges=query({stars:"local",id:goldDigital[0].right.id}).edges;
+assert.equal(printEdges.filter(e=>e.type==="底本出版").length,1);
+assert.equal(printEdges.find(e=>e.type==="底本出版").left.name,"新潮社");
+assert.ok(printEdges.some(e=>e.type==="版本收录"&&e.to==="translation:aozora:2525"));

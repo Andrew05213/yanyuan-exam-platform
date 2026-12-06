@@ -1,18 +1,19 @@
 import type {Entity,Kind,Relation,Source} from "./network.ts";
 
-export type CatalogKind="person"|"work"|"translation"|"edition";
+export type CatalogKind="person"|"work"|"translation"|"edition"|"publisher";
 export type CatalogNode={id:string;kind:CatalogKind;name:string;aliases:string[];language?:string};
 export type CatalogSource={id:string;title:string;publisher:string;url:string;locator:string;version:string;license:string;licenseUrl:string};
 const directions={
  authorship:["person","work"], attribution:["person","work"], translates:["person","translation"],
- translationOf:["translation","work"], editionOf:["edition","translation","work"]
+ translationOf:["translation","work"], editionOf:["edition","translation","work"],
+ published:["publisher","edition"], digitizedFrom:["edition","edition"]
 } as const;
 export type Predicate=keyof typeof directions;
 export type Claim={from:string;to:string;predicate:Predicate;source:string;locator:string;evidence:string;origin:"catalog"|"ai"|"unknown";review:"checked"|"pending"};
 export type CatalogBatch={id:string;mode:"bibliographic"|"synthetic";nodes:CatalogNode[];sources:CatalogSource[];claims:Claim[]};
-const kinds:Record<CatalogKind,Kind>={person:"作家",work:"作品",translation:"译本",edition:"版本"};
-const labels:Record<Predicate,string>={authorship:"创作",attribution:"传统署名",translates:"翻译",translationOf:"译自",editionOf:"版本收录"};
-const prefixes:Record<CatalogKind,string>={person:"author:",work:"work:",translation:"translation:",edition:"edition:"};
+const kinds:Record<CatalogKind,Kind>={person:"作家",work:"作品",translation:"译本",edition:"版本",publisher:"机构"};
+const labels:Record<Predicate,string>={authorship:"创作",attribution:"传统署名",translates:"翻译",translationOf:"译自",editionOf:"版本收录",published:"底本出版",digitizedFrom:"数字化底本"};
+const prefixes:Record<CatalogKind,string>={person:"author:",work:"work:",translation:"translation:",edition:"edition:",publisher:"publisher:"};
 
 function insertUnique<T>(map:Map<string,T>,id:string,value:T){
  const old=map.get(id);
@@ -29,7 +30,7 @@ export function importCatalog(batches:CatalogBatch[],mode:CatalogBatch["mode"]="
   if(b.mode!==mode)throw Error("资料模式不匹配");
   for(const n of b.nodes){
    if(!Object.hasOwn(kinds,n.kind)||!n.id.startsWith(prefixes[n.kind])||!n.name.trim()||!Array.isArray(n.aliases))throw Error("节点无效 "+n.id);
-   if(n.kind==="person"?n.language!==undefined:!n.language||!/^[a-z]{2,3}(?:-[A-Za-z0-9]+)*$/.test(n.language))throw Error("语种字段无效 "+n.id);
+   if(n.kind==="person"||n.kind==="publisher"?n.language!==undefined:!n.language||!/^[a-z]{2,3}(?:-[A-Za-z0-9]+)*$/.test(n.language))throw Error("语种字段无效 "+n.id);
    const prior=nodes.get(n.id),aliases=[...new Set([...(prior?.aliases??[]),...n.aliases].map(a=>a.trim()).filter(Boolean))].sort();
    const node={id:n.id,kind:n.kind,name:n.name.trim(),language:n.language,aliases};
    if(prior&&(prior.kind!==node.kind||prior.name!==node.name||prior.language!==node.language))throw Error("实体身份冲突 "+n.id);
