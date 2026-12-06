@@ -54,6 +54,9 @@ with sync_playwright() as p:
     expect(atlas.get_by_role("link", name="青空文库（青空文庫） · 黄金虫 · 図書カード 2525")).to_have_attribute(
         "href", "https://www.aozora.gr.jp/cards/000094/card2525.html"
     )
+    atlas.locator(".star-point").filter(has_text="青空文库 2525").click()
+    atlas.locator("summary").filter(has_text="数字化底本").click()
+    expect(atlas.locator("details[open]")).to_contain_text("93刷")
     print("PASS English original to Japanese translation and edition")
     print("PASS desktop, source direction, keyboard, alias, original reader link")
     mobile = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True,

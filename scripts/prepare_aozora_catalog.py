@@ -1,6 +1,9 @@
 """Extract the reviewed public cards from Aozora's UTF-8 extended catalog ZIP."""
 import csv
 import io
+import re
+import hashlib
+import unicodedata
 import json
 from collections import defaultdict
 from pathlib import Path
@@ -109,6 +112,37 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
         for row in csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8-sig")):
             grouped[int(row["作品ID"])].append(row)
 
+# A2 uses established Japanese authors and exact work titles, scoped to
+# standalone narrative records. Freeze the local selection in the snapshot.
+a2_authors = (35, 38, 40, 50, 81, 121, 129, 879)
+selected_ids = {int(line.split()[0]) for line in selection}
+def title_key(title):
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", title))
+
+claimed = {
+    (row["人物ID"], title_key(row["作品名"]))
+    for number in selected_ids for row in grouped[number] if row["役割フラグ"] == "著者"
+}
+excluded = {"武蔵野", "高野聖", "風野又三郎", "初稿", "草稿"}
+remaining = dict.fromkeys(a2_authors, 10)
+for number, rows in grouped.items():
+    if number in selected_ids or len(rows) != 1:
+        continue
+    row = rows[0]
+    author = int(row["人物ID"])
+    title = row["作品名"]
+    identity = (row["人物ID"], title_key(title))
+    if not remaining.get(author) or identity in claimed or any(term in title for term in excluded):
+        continue
+    if (row["役割フラグ"] != "著者" or row["副題"] or row["原題"] or
+            row["文字遣い種別"] != "新字新仮名" or row["分類番号"].strip() not in ("NDC 913", "NDC K913")):
+        continue
+    remaining[author] -= 1
+    claimed.add(identity)
+    selection.append(f"{number} aozora-{number} - ja")
+if any(remaining.values()):
+    raise ValueError(f"A2 selection incomplete: {remaining}")
+
 cards = []
 for line in selection:
     number, work, name, language = line.split()
@@ -130,6 +164,18 @@ for line in selection:
                       roles=sorted(roles)))
     if int(number) in work_aliases:
         cards[-1]["workAlias"] = work_aliases[int(number)]
+    base_title = first["底本名1"].strip()
+    base_publisher = first["底本出版社名1"].strip()
+    base_date = first["底本初版発行年1"].strip()
+    base_statement = first["入力に使用した版1"].strip()
+    if all((base_title, base_publisher, base_date, base_statement)) and not first["底本名2"]:
+        entries = [part.strip() for part in base_publisher.split("、")]
+        publisher = next((part for part in entries if not re.search(r"文庫|ライブラリー", part)), "")
+        if sum(not re.search(r"文庫|ライブラリー", part) for part in entries) != 1:
+            continue
+        edition_key = [base_title, base_publisher, base_date, base_statement]
+        digest = hashlib.sha256(json.dumps(edition_key, ensure_ascii=False).encode()).hexdigest()[:24]
+        cards[-1]["print"] = dict(key=digest, date=base_date, statement=base_statement, publisher=publisher)
 
 if len({card["card"] for card in cards}) != len(cards):
     raise ValueError("Duplicate Aozora card")
