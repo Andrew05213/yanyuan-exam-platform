@@ -1,3 +1,4 @@
+import {classicalBatches} from "./classical-batches.ts";
 import {primaryLanguageBatches} from "./primary-language-batches.ts";
 import {eltecBatches} from "./eltec-batches.ts";
 import {aozoraBatches} from "./aozora-batches.ts";
@@ -122,7 +123,7 @@ for(const [id,label,items] of readingThemes){
  for(const work of items)edge(key,work,"主题对读",key,"可与本主题中的其他语种或体裁并读。",undefined,"编辑对读");
 }
 
-const catalog=importCatalog([...editionBatches,...aozoraBatches,...eltecBatches,...primaryLanguageBatches]);
+const catalog=importCatalog([...editionBatches,...aozoraBatches,...eltecBatches,...primaryLanguageBatches,...classicalBatches]);
 for(const n of catalog.entities)mergeCatalogEntity(n);
 relations.push(...catalog.relations);
 sources.push(...catalog.sources);
@@ -130,6 +131,8 @@ sources.push(...catalog.sources);
 for(const [id,kind] of [["work:song-offerings","译本"],["work:nights-english-2021","版本"]] as const){
  const n=byId.get(id)!;n.kind=kind;n.versionLanguage="en";n.language="en";
 }
+const shakuntala=byId.get("work:catalog:world_sa-shakuntala");
+if(shakuntala){shakuntala.language="sa";shakuntala.originalLanguage="sa";}
 for(const n of entities)if(n.kind==="作品"&&n.language)n.originalLanguage??=n.language;
 
 export const domainEntity=(id:string)=>byId.get(id);
