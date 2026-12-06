@@ -20,3 +20,13 @@ assert.deepEqual(path("work:catalog:world_en-hamlet","work:catalog:world_sa-shak
 assert.throws(()=>query({stars:"search",page:"Infinity"}));
 for(const b of query({stars:"overview"}).bridges)assert.ok(b.edge.citation.locator&&b.edge.citation.url);
 
+
+const home=path("work:lu-xun-home","edition:aozora:59433");
+assert.deepEqual(home.map(e=>e.type),["译自","版本收录"]);
+assert.equal(home[0].left.id,"translation:aozora:59433");
+assert.equal(home[0].citation.license,"CC BY 4.0（书目卡元数据）");
+assert.equal(query({stars:"local",id:"work:lu-xun-home"}).edges.filter(e=>e.type==="译自").length,2);
+assert.equal(query({stars:"local",id:"work:poe-rue-morgue"}).edges.filter(e=>e.type==="译自").length,2);
+assert.equal(query({stars:"local",id:"author:catalog:research_13"}).edges.filter(e=>e.to==="translation:aozora:2076").length,1);
+assert.equal(query({stars:"search",q:"岡倉天心"}).nodes[0].id,"author:okakura-kakuzo");
+assert.equal(query({stars:"local",id:"work:catalog:research_17"}).focus.workId,"research_17");

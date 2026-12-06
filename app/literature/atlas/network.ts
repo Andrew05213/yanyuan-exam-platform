@@ -1,3 +1,4 @@
+import {aozoraBatches} from "./aozora-batches.ts";
 import {importCatalog} from "./catalog-import.ts";
 import {editionBatches} from "./edition-batches.ts";
 import {additionalTrailSources,languageTrails,readingThemes} from "./language-trails.ts";
@@ -45,6 +46,8 @@ function mergeCatalogEntity(entity:Entity){
  known.alias=Array.from(aliases).join(" · ");
  known.workId??=entity.workId;
  known.language??=entity.language;
+ known.originalLanguage??=entity.originalLanguage;
+ known.versionLanguage??=entity.versionLanguage;
 }
 for(const {work,id,authorId} of catalogWorks){
  mergeCatalogEntity({id,name:work.title,alias:work.originalTitle??"",kind:"作品",country:"",workId:work.id,language:work.languageId});
@@ -115,7 +118,7 @@ for(const [id,label,items] of readingThemes){
  for(const work of items)edge(key,work,"主题对读",key,"可与本主题中的其他语种或体裁并读。",undefined,"编辑对读");
 }
 
-const catalog=importCatalog(editionBatches);
+const catalog=importCatalog([...editionBatches,...aozoraBatches]);
 for(const n of catalog.entities)mergeCatalogEntity(n);
 relations.push(...catalog.relations);
 sources.push(...catalog.sources);
@@ -123,7 +126,7 @@ sources.push(...catalog.sources);
 for(const [id,kind] of [["work:song-offerings","译本"],["work:nights-english-2021","版本"]] as const){
  const n=byId.get(id)!;n.kind=kind;n.versionLanguage="en";n.language="en";
 }
-for(const n of entities)if(n.kind==="作品"&&n.language)n.originalLanguage=n.language;
+for(const n of entities)if(n.kind==="作品"&&n.language)n.originalLanguage??=n.language;
 
 export const domainEntity=(id:string)=>byId.get(id);
 export function queryNetwork(q:URLSearchParams){
