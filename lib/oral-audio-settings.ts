@@ -14,7 +14,7 @@ export async function audioSettings(){
  // Existing deployments retain their environment selection until explicitly saved/disabled in the UI.
  const providerId=env.ORAL_AUDIO_PROVIDER_ID||null;
  const provider=providerId?(await listProviders()).find(p=>p.id===providerId):null;
- return {providerId,model:provider?.model||null,revision:0,source:providerId?'environment':'none',updatedAt:null};
+ return {providerId,model:provider?(env.ORAL_AUDIO_MODEL?.trim()||'gpt-audio-1.5'):null,revision:0,source:providerId?'environment':'none',updatedAt:null};
 }
 
 export async function saveAudioSettings(body:any,actorId:string){

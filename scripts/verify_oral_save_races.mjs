@@ -13,3 +13,30 @@ assert.equal(draft.dirty,true);assert.equal(removed.length,0);assert.match(nodes
 hub.oralUploading=true;await hub.saveAttempt();assert.match(messages.at(-1),/等待上传/);hub.oralUploading=false;
 hub.oralRecordingDraft=draft;await hub.saveAttempt();assert.match(messages.at(-1),/结束录音/);
 console.log('PASS: oral recording and upload block save; edits during save remain unsaved.');
+
+// A successful replacement preserves the text but requires explicit confirmation.
+hub.oralRecordingDraft=null;
+const priorAudio='oral-audio-00000000-0000-4000-8000-000000000001';
+const nextAudio='oral-audio-00000000-0000-4000-8000-000000000002';
+draft.audioId=priorAudio;
+draft.aiAssessment={answer:draft.answer};
+const storage=new Map();
+context.localStorage.setItem=(key,value)=>storage.set(key,value);
+context.localStorage.getItem=key=>storage.get(key);
+context.document={querySelector:()=>null};
+context.fetch=async()=>({ok:true,json:async()=>({id:nextAudio,mime:'audio/webm',size:500,analysisCompatible:false})});
+await hub.uploadOralBlob({size:500,type:'audio/webm'},draft);
+assert.equal(draft.audioId,nextAudio);
+assert.equal(draft.answer,'保存时的新修改');
+assert.equal(draft.answerNeedsReview,true);
+assert.equal(draft.aiAssessment,undefined);
+assert.match(draft.audioFormatIssue,/可回放/);
+const restored={key:draft.key};
+hub.restoreOralDraft(restored);
+assert.equal(restored.answerNeedsReview,true);
+assert.equal(restored.audioId,nextAudio);
+assert.equal(restored.audioFormatIssue,draft.audioFormatIssue);
+await hub.click({target:{closest:()=>({dataset:{hub:'confirm-oral-answer'}})}});
+assert.equal(draft.answerNeedsReview,false);
+assert.equal(JSON.parse(storage.get(hub.oralDraftKey(draft))).answerNeedsReview,false);
+console.log('PASS: replacement preserves text, clears its old grade and restores the review gate and format hint.');

@@ -13,7 +13,7 @@ export async function checkPrivateReferences(kind:string,payload:any,user:Princi
  if(kind==='essay'&&Array.isArray(payload.images))for(const image of payload.images){const r=await getDb().select({id:attachments.id}).from(attachments).where(and(eq(attachments.id,String(image?.id||'')),owned(attachments.ownerId,user))).get();if(!r)throw new AccessError('原稿图片不存在或不属于当前用户。',400);}
  if(kind==='oral-attempt'&&payload.audioId){
   if(typeof payload.audioId!=='string'||!/^oral-audio-[a-f0-9-]{36}$/.test(payload.audioId))throw new AccessError('录音编号无效。',400);
-  const audio=await getDb().select({id:oralAudio.id}).from(oralAudio).where(and(eq(oralAudio.id,payload.audioId),eq(oralAudio.ownerId,user.id))).get();if(!audio)throw new AccessError('录音不存在或不属于当前用户。',400);
+  const audio=await getDb().select({id:oralAudio.id,size:oralAudio.size}).from(oralAudio).where(and(eq(oralAudio.id,payload.audioId),eq(oralAudio.ownerId,user.id))).get();if(!audio?.size)throw new AccessError('录音不存在或不属于当前用户。',400);
  }
  if(kind==='review-attempt'&&payload.parentId)await getRecord(payload.parentId,user);
 }
