@@ -6,8 +6,8 @@ const tally=values=>Object.fromEntries([...Map.groupBy(values,x=>x)].map(([k,v])
 const editions=new Set(["work:song-offerings","work:nights-english-2021"]);
 console.log(JSON.stringify({
  entities:entities.length,byKind:tally(entities.map(n=>n.kind)),relations:relations.length,sources:sources.length,
- baselineOriginalLanguage:tally(entities.filter(n=>n.kind==="作品"&&!editions.has(n.id)).map(n=>n.language??"und")),
- baselineEditionLanguages:{en:editions.size},byEvidenceStatus:tally(relations.map(e=>e.status)),
+ originalLanguage:tally(entities.filter(n=>n.kind==="作品"&&!editions.has(n.id)).map(n=>n.language??"und")),
+ versionLanguages:tally(entities.filter(n=>n.kind==="译本"||n.kind==="版本").map(n=>n.versionLanguage??"und")),byEvidenceStatus:tally(relations.map(e=>e.status)),
  explicitlyIdentifiedBridges:bridgePairs.length
 },null,2));
 const query=p=>queryStars(new URLSearchParams(p));

@@ -84,6 +84,7 @@ export function StarMap(){
   <h3>{mode==="overview"?"全景 · 跨语种桥":mode==="path"?"连续阅读路径":mode==="local"?data?.focus?.name:clusterName??"全部实体"}</h3>
   {(overview.error||slice.error)&&<p role="alert">星图读取失败。<a href="/literature#relations">打开文学关系列表</a></p>}
   {(!all||mode!=="overview"&&!data)&&!overview.error&&!slice.error&&<p role="status">正在读取星图…</p>}
+  {data?.focus&&<p>{data.focus.kind}{data.focus.originalLanguage&&" · 原作语种 "+data.focus.originalLanguage}{data.focus.versionLanguage&&" · 版本语种 "+data.focus.versionLanguage}</p>}
   {data?.focus&&<div className="star-routes"><a href={entityHref(data.focus.id)}>查看原关系页</a>{data.focus.workId&&<a href={readerHref(data.focus.workId)}>打开作品研习</a>}
    {mode==="local"&&<button onClick={()=>{pin(data.focus!);group("");setKind("");search("");browse("search");}}>设为路径起点</button>}
    {mode==="local"&&start&&start.id!==id&&<button onClick={()=>route(start.id,id)}>连接到此处</button>}</div>}
@@ -93,7 +94,7 @@ export function StarMap(){
   {mode==="overview"&&<p>选择群落可展开节点。群落可重叠；图中连线对应下方的文献记录。</p>}
   {data&&data.total===0&&<p role="status">{mode==="path"?"六步内没有符合条件的文献路径。":"当前条件下没有记录。"}</p>}
   {(browsing||mode==="local")&&data&&<nav aria-label="星图分页"><button disabled={!page} onClick={()=>paginate(page-1)}>上一页</button> {data.total? page+1:0} / {Math.ceil(data.total/12)} <button disabled={(page+1)*12>=data.total} onClick={()=>paginate(page+1)}>下一页</button></nav>}
-  {records.length>0&&<section className="star-evidence"><h3>关系与出处</h3>{records.map(e=><details key={[e.from,e.to,e.type,e.source].join("|")}><summary>{e.left.name} — {evidenceLabel(e)} → {e.right.name}</summary><p>{e.evidence}</p><p>{e.status} · {e.year??"年代未载"}</p><a href={e.citation.url}>{e.citation.publisher} · {e.citation.title}</a><p>{e.citation.locator}</p></details>)}</section>}
+  {records.length>0&&<section className="star-evidence"><h3>关系与出处</h3>{records.map(e=><details key={[e.from,e.to,e.type,e.source].join("|")}><summary>{e.left.name} — {evidenceLabel(e)} → {e.right.name}</summary><p>{e.evidence}</p><p>{e.status} · {e.year??"年代未载"}</p><a href={e.citation.url}>{e.citation.publisher} · {e.citation.title}</a><p>{e.locator??e.citation.locator}</p>{e.citation.licenseUrl&&<a href={e.citation.licenseUrl}>{e.citation.license}</a>}</details>)}</section>}
  </section>;
 }
 

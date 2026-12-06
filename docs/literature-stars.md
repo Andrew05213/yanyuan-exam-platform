@@ -26,3 +26,11 @@
 
 复验命令为 `node scripts/verify_literary_atlas.mjs`、`node scripts/verify_star_domain.mjs`、`node scripts/prepare-literature.mjs`。启动本地应用后运行 `python scripts/verify_literature_stars.py`，通过 ATLAS_BASE 指定本地端口、CHROMIUM_PATH 指定测试浏览器。
 
+
+## 第二期书目批次
+
+三个可单独迭代的批次按出版者记录固定到 OPF 提交号。夏目漱石《草枕》关联 Takahashi Kazutomo 英译及其电子版；《道德经》关联传统署名、理雅各英译和电子版；冈仓觉三《茶之书》记录英语原作和电子版。每个批次含来源、许可页、具体字段和关系方向。仅导入书目事实以及自行撰写的短说明。出版者将其制作的元数据按 CC0 发布。[Standard Ebooks 许可说明](https://standardebooks.org/about/standard-ebooks-and-the-public-domain)
+
+三批合计 13 个实体标识、10 条核对过字段的关系及 3 条来源；夏目漱石复用已有标识。加入后公共领域为 489 个实体、445 条关系和 207 条来源。现有资料中的 19 个语种空缺和待复核记录沿用原状态。人工逐条终审数量没有单独登记。实体区分原作、译本、版本和作家。作品和版本语种存入不同字段；《茶之书》的英语原作不会因作者是日本人而归入日语。原版公共 ID 保持可用。
+
+追加批次时按出版者稳定标识和既有实体 ID 对照，避免将同名视为同一人。把新增条目加入 edition-batches.ts，提供同一版本的来源 URL、定位、许可、原文别名和方向。译者指向译本，译本指向原作，版本指向收录文本。importCatalog 一次构建整个快照；相同数据重复导入收敛，标识冲突或方向错误使整批失败。来源缺失和 AI 建议计入 pending，只将有书目字段定位且已核对的记录投影为关系。执行 `node scripts/verify_edition_batches.mjs` 复验。
