@@ -49,7 +49,22 @@ const Hub={
   },
   route(hash){
     if(hash.startsWith('school/')){const school=this.schoolById(hash.slice(7));if(!school)return false;this.school=school.id;this.page('schools',this.schoolLabel(school));this.renderSchool(school);return true;}
-    if(hash.startsWith('task/')){const [,schoolId,id]=hash.split('/'),url=new URL(location.href),wanted=url.searchParams.get('readingPractice'),work=url.searchParams.get('readingWork'),linkedTask=url.searchParams.get('readingTask'),school=this.schoolById(schoolId),matchesTask=linkedTask===id,languageId=school?.languageIds?.includes(wanted)&&(!linkedTask||matchesTask)?wanted:this.languageFor(schoolId);const item=school?HubEngine.oralPool(this.data,schoolId,languageId).find(q=>q.id===id):null;if(!item)return false;const linked=matchesTask&&work&&/^[A-Za-z0-9_-]{1,100}$/.test(work)?{workId:work,languageId}:null;this.school=schoolId;this.page('oral','口试训练');this.renderTask(item,schoolId,null,null,linked||{languageId});return true;}
+    if(hash.startsWith('task/')){const [,schoolId,id]=hash.split('/'),url=new URL(location.href),wanted=url.searchParams.get('readingPractice'),work=url.searchParams.get('readingWork'),linkedTask=url.searchParams.get('readingTask'),school=this.schoolById(schoolId),matchesTask=linkedTask===id,languageId=school?.languageIds?.includes(wanted)&&(!linkedTask||matchesTask)?wanted:this.languageFor(schoolId);const item=school?HubEngine.oralPool(this.data,schoolId,languageId).find(q=>q.id===id):null;if(!item)return false;const linked=matchesTask&&work&&/^[A-Za-z0-9_-]{1,100}$/.test(work)?{workId:work,languageId}:null;this.school=schoolId;this.page('oral','口试训练');const chief=url.searchParams.get('chiefInterview');
+      if(item.type==='personal'&&/^[0-2]$/.test(chief||'')){
+        const token=this.routeToken;
+        $('#screen').textContent='正在读取个人综述追问…';
+        fetch('/api/study-chief?view=handoffs',{credentials:'same-origin',cache:'no-store'}).then(response=>{
+          if(!response.ok)throw Error();return response.json();
+        }).then(data=>{
+          if(token!==this.routeToken)return;
+          const question=data.interview.questions[Number(chief)];
+          if(!question||data.interview.task!==id)throw Error();
+          this.renderTask({...item,id:item.id+'-chief-'+data.interview.revision+'-'+chief,title:'个人综述追问',
+            prompt:question.question+'\n\n综述节选：'+question.excerpt},schoolId,null,null,{languageId});
+        }).catch(()=>{if(token===this.routeToken)this.errorPage('未找到这条综述追问，请从学习统筹重新打开。');});
+        return true;
+      }
+      this.renderTask(item,schoolId,null,null,linked||{languageId});return true;}
     if(hash.startsWith('packet/')){this.page('saved','训练卷');this.loadPacket(hash.slice(7));return true;}
     if(hash.startsWith('run/')){const [,id,index]=hash.split('/');this.page('oral','组合口试');this.loadRun(id,Number(index));return true;}
     if(hash.startsWith('attempt/')){this.page('saved','练习复盘');this.loadAttempt(hash.slice(8));return true;}

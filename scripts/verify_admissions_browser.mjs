@@ -213,8 +213,49 @@ try{
   assert.equal(await js("document.querySelector('[data-audio-analyze]')?.textContent"),'分析录音与转写');
   assert.ok(await js("document.documentElement.scrollWidth <= innerWidth + 1"),'oral mode layout overflows at '+width);
 
+  const chiefRecord='chief-fixture-'+width,stamp=new Date().toISOString();
+  const chiefWork={packet:{subject:'英语',blocks:[{questions:[
+   {id:1,stem:'Study Chief example 1',sourceId:'chief-q1',tag:'测试语法',answer:'B'},
+   {id:2,stem:'Study Chief example 2',sourceId:'chief-q2',tag:'测试语法',answer:'B'},
+  ]}]},answers:{1:'A',2:'A'}};
+  await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)")
+   .bind(chiefRecord,'browser-fixture','written-attempt','pku','Study Chief fixture',JSON.stringify(chiefWork),stamp,stamp).run();
   await send('Page.navigate',{url:base+'/index.html#today'});
   await until("!!document.querySelector('[data-sp-add]')");
+  await until("document.querySelector('#study-chief-root h2')?.textContent==='学习统筹'");
+  const beforeChief=await db.prepare("SELECT payload FROM study_day_plans WHERE user_id='browser-fixture' ORDER BY day DESC LIMIT 1").first();
+  await js("Array.from(document.querySelectorAll('[data-chief-suggestion]')).find(button=>button.closest('article').textContent.includes('测试语法')).click()");
+  assert.equal(await js("document.querySelector('[data-sp-quick] [name=title]').value"),'英语 · 复习 测试语法');
+  assert.deepEqual(await db.prepare("SELECT payload FROM study_day_plans WHERE user_id='browser-fixture' ORDER BY day DESC LIMIT 1").first(),beforeChief);
+  await js("const panel=document.querySelector('[data-chief-workbench]');panel.open=true;panel.querySelector('[name=mode]').value='weekly';panel.querySelector('[name=errors]').value='8';panel.querySelector('form').requestSubmit()");
+  await until("document.querySelector('[data-chief-status]')?.textContent.includes('尚未写入') && !!document.querySelector('[data-chief-use]')");
+  const locator="Array.from(document.querySelectorAll('[data-chief-use]')).find(button=>button.closest('li').textContent.includes('测试语法'))";
+  await js(locator+".closest('li').querySelector('[data-chief-lock]').click()");
+  await until(locator+"?.closest('li').querySelector('[data-chief-lock]').textContent==='解锁'");
+  await js(locator+".closest('li').querySelector('[data-chief-reject]').click()");
+  await until("!!document.querySelector('[data-chief-reset]')");
+  assert.equal(await js("!!("+locator+")"),false);
+  await js("document.querySelector('[data-chief-reset]').click()");
+  await until("!!("+locator+")");
+  await js(locator+".click()");
+  await until("document.querySelector('[data-sp-quick] [name=title]')?.value==='英语 · 复习 测试语法'");
+  assert.deepEqual(await db.prepare("SELECT payload FROM study_day_plans WHERE user_id='browser-fixture' ORDER BY day DESC LIMIT 1").first(),beforeChief);
+  await db.prepare("DELETE FROM archive_records WHERE owner_id='browser-fixture' AND id=?").bind(chiefRecord).run();
+  await js("document.querySelector('[data-sp-today]').click()");
+  await until("!!document.querySelector('[data-sp-budget]')");
+  await js("document.querySelector('[data-chief-tools]').open=true");
+  await until("!!document.querySelector('[data-chief-tools] [name=statement]')");
+  await js("const form=document.querySelector('[data-chief-tools] form');form.elements.statement.value='我在戏剧社负责全体演员的排练，并调整了最后一场演出。';form.requestSubmit()");
+  await until("!document.querySelector('[data-chief-tools]').open");
+  await js("document.querySelector('[data-chief-tools]').open=true");
+  await until("!!document.querySelector('[data-chief-tools] a[href*=chiefInterview]')");
+  await js("document.querySelector('[data-chief-tools] a[href*=chiefInterview]').click()");
+  await until("document.querySelector('.hub-task-prompt')?.textContent.includes('综述节选') && document.querySelector('#screen h1')?.textContent==='个人综述追问'");
+  await send('Page.navigate',{url:base+'/index.html#today'});
+  await until("!!document.querySelector('[data-sp-budget]')");
+  console.log('PASS: Study Chief evidence, weight setup, lock, reject and unsubmitted task handoff at width '+width);
+  assert.ok(await js("document.querySelector('#study-chief-root').getBoundingClientRect().right <= innerWidth + 1"));
+
   await js("document.querySelector('[data-sp-budget]').value='65';document.querySelector('[data-sp-budget-form]').requestSubmit()");
   await until("document.querySelector('[data-sp-message]')?.innerText.includes('已保存当天预算')");
   await js("document.querySelector('[data-sp-add]').closest('details').open=true;document.querySelector('[data-sp-preview]').closest('details').open=true;document.querySelector('[data-sp-add]').click();document.querySelector('[data-sp-manual] [name=title]').value='Browser study';document.querySelector('[data-sp-preview]').click()");

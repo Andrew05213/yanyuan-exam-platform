@@ -118,6 +118,18 @@ try{
   assert.equal((await request('task-center',user,{action:'run',kind,revision:1})).status,200);
   await scan(kind,['succeeded']);
  }
+ assert.equal((await request('task-center',user,task('chief',{target:'freeform'}))).status,400);
+ assert.equal((await request('task-center',user,task('chief',{target:'weekly'}))).status,200);
+ await db.prepare("UPDATE workspace_tasks SET next_at=? WHERE owner_id=? AND kind='chief'").bind(past,user).run();
+ const proposed=await worker.scheduled({scheduledTime:Date.now(),cron:'*/15 * * * *'});
+ assert.equal(proposed.outcome,'ok');
+ const chiefRuns=(await state('chief')).runs;
+ assert.equal(chiefRuns.length,1);
+ assert.equal(chiefRuns[0].status,'succeeded',JSON.stringify(chiefRuns));
+ assert.deepEqual(chiefRuns[0].result.proposal,{mode:'weekly',date:new Date(Date.now()+8*3600000).toISOString().slice(0,10),count:1,costUsd:0,status:'preview'});
+ assert.deepEqual((await state('chief',other)).runs,[]);
+ assert.equal((await request('task-center',user,task('chief',{target:'weekly',enabled:false,revision:1}))).status,200);
+ assert.equal((await request('task-center',user,{action:'run',kind:'chief',revision:2})).status,409);
  const aiTask=task('ai',{target:'Shakespeare'});
  assert.equal((await request('task-center',user,aiTask)).status,400);
  assert.equal((await request('task-center',user,{...aiTask,confirm:true})).status,200);

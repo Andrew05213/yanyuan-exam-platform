@@ -16,6 +16,30 @@ const StudyPlanner={
    this.preview=null;this.render();
   }catch(err){if(run!==this.serial||ctrl.signal.aborted||!root.isConnected)return;root.innerHTML='<div class="today-panel"><p class="sp-error">'+escapeHTML(err.message||'读取失败')+'</p><button class="btn secondary" type="button" data-sp-retry>重试</button></div>';root.querySelector('[data-sp-retry]').onclick=()=>this.load(date);}
  },
+ openSuggestion(suggestion,date=this.data?.today){
+  if(!this.data||this.busy){toast('请等待今日计划加载后再试。');return;}
+  if(this.data.date!==date){
+   this.tab='tasks';ReportPractice.suggestion=suggestion;
+   void this.load(date).then(()=>this.root?.querySelector('[data-sp-quick] [name=title]')?.focus());
+   return;
+  }
+  const apply=this.root.querySelector('[data-sp-quick] [name=title]');
+  if(this.tab!=='tasks'||!apply){this.tab='tasks';ReportPractice.suggestion=suggestion;this.render();}
+  else this.applySuggestion(this.root,suggestion);
+  const title=this.root.querySelector('[data-sp-quick] [name=title]');
+  title?.closest('details')?.setAttribute('open','');
+  title?.focus();
+ },
+ applySuggestion(root,suggestion){
+  const quick=root.querySelector('[data-sp-quick]');
+  const title=quick?.querySelector('[name=title]'),minutes=quick?.querySelector('[name=minutes]');
+  if(!title||!minutes)return;
+  if(title.value.trim()&&title.value!==suggestion.title&&!confirm('用这条建议替换当前未保存的任务草稿？'))return;
+  title.value=suggestion.title;minutes.value=String(suggestion.minutes);
+  title.dispatchEvent(new Event('input',{bubbles:true}));
+  minutes.dispatchEvent(new Event('change',{bubbles:true}));
+  quick.querySelector('[data-sp-quick-budget]').prepend('建议已填入，尚未保存。 ');
+ },
  e(s){return escapeHTML(String(s??''));},
  option(values,selected){return values.map(v=>'<option value="'+this.e(v)+'"'+(v===selected?' selected':'')+'>'+this.e(v)+'</option>').join('');},
  subjectOptions(selected='其他'){return this.option(['英语','语文','数学','国别','日语','法语','其他语种','研究','其他'],selected);},
