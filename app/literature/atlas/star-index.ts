@@ -43,7 +43,7 @@ export function createStarIndex(nodes:Entity[],edges:Relation[],sources:Source[]
  for(const n of nodes)for(const lang of memberships.get(n.id)??["und"]){
   if(!groups.has(lang))groups.set(lang,[]);groups.get(lang)!.push(n);
  }
- const terms=new Map(nodes.map(n=>[n.id,normalizeSearch(n.name+" "+n.alias)]));
+ const terms=new Map(nodes.map(n=>[n.id,normalizeSearch([n.name,n.alias,n.genre,n.region].filter(Boolean).join(" "))]));
  const postings=new Map<string,Entity[]>(),byKind=new Map<string,Entity[]>();
  const groupSet=new Map([...groups].map(([id,items])=>[id,new Set(items.map(n=>n.id))]));
  for(const n of nodes){

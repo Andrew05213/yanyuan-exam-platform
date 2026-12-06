@@ -82,3 +82,12 @@ assert.equal(query({stars:"search",q:"Alice's Adventures in Wonderland",kind:"�
 const english=query({stars:"local",id:"edition:eltec:ENG18630"}).edges;
 assert.ok(english.some(e=>e.type==="数字化底本"&&e.referenceUrl?.includes("13461-h.htm")));
 assert.ok(english.some(e=>e.type==="数字版发行"&&e.left.name==="Zenodo.org"));
+const xun=path("work:pg:27166","edition:aozora:43019");
+assert.deepEqual(xun.map(e=>e.type),["结集收录","译自","版本收录"]);
+assert.ok(xun[1].left.name.includes("井上紅梅"));
+const feather=path("work:quiroga:feather-pillow","edition:isbn:9780292715417");
+assert.deepEqual(feather.map(e=>e.type),["译自","版本收录"]);
+assert.ok(query({stars:"local",id:feather[0].left.id,type:"翻译"}).edges.some(e=>e.left.name==="Margaret Sayers Peden"));
+assert.equal(query({stars:"search",q:"Lucía Jerez",kind:"作品"}).nodes[0].id,"work:pg:18166");
+assert.equal(query({stars:"local",id:"work:catalog:world_zh-honglou"}).focus.workId,"world_zh-honglou");
+assert.ok(query({stars:"search",q:"拉丁美洲 墨西哥 小说",lang:"es",kind:"作品"}).total>=30);

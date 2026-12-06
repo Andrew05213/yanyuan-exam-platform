@@ -95,6 +95,18 @@ with sync_playwright() as p:
         "href", "https://www.gutenberg.org/files/13461/13461-h/13461-h.htm"
     )
     print("PASS English cluster, original work and source edition")
+    atlas.get_by_role("button", name="《呐喊》 ·《一件小事》日译").click()
+    expect(atlas.locator(".star-itinerary")).to_contain_text("井上紅梅")
+    expect(atlas.locator(".star-path line")).to_have_count(3)
+    atlas.get_by_role("button", name="何塞·马蒂《不幸的友谊》").click()
+    expect(atlas.locator(".star-itinerary")).to_contain_text("Amistad funesta")
+    atlas.get_by_role("button", name="基罗加《羽毛枕》 · Peden 英译").click()
+    expect(atlas.locator(".star-itinerary")).to_contain_text("The Feather Pillow")
+    atlas.locator("summary").filter(has_text="译自").click()
+    expect(atlas.locator("details[open]").get_by_role("link", name="The Decapitated Chicken and Other Stories")).to_have_attribute(
+        "href", "https://utpress.utexas.edu/9780292715417/"
+    )
+    print("PASS Chinese collection and Japanese translation, Latin American editions and English translation")
     print("PASS desktop, source direction, keyboard, alias, original reader link")
     mobile = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True,
                               has_touch=True, reduced_motion="reduce")

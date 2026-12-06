@@ -124,3 +124,15 @@ Node v24.22.3，本地单进程，预热 20 次后每项测 300 次。表为同�
 桌面从文学关系入口进入，在星图点击《项链》法语至日语、《死于威尼斯》德语至日语和《包法利夫人》法语至德语。检索英语原作《Mistress and Maid》并打开数字版本依据，验证原文、语种、具体来源及旧研习入口。移动视口及键盘回归、类型检查、客户端构建、真实资料校验与隔离压测已通过。独立目录关系回归并入既有 CI 脚本。 [英语书目原始 TEI 记录](https://github.com/COST-ELTeC/ELTeC-eng/tree/da9908779a0523b8716f4d110b33ba5423a49634)
 
 复验三个固定 ELTeC 发布版以及青空文库快照，运行 `python scripts/prepare_eltec_catalog.py <checkout> fra|deu|eng --check`（每次指定一个语种）、`node scripts/verify_star_domain.mjs` 和 `node scripts/verify_edition_batches.mjs`。在本地运行 `python scripts/verify_literature_stars.py`。B3 的审查包含累计差异，独立批次的顺序为 #90 → #91 → #92 → #93 → #94 → B3。若继续向 C 阶段扩展，优先处理德法书目的具名译者和书目权威记录，17 部待核语种及本轮身份冲突应先各自找到明确依据。
+
+## 本轮第一批：中文及拉美西语主轴
+
+起点为 #95 的 `9f2a1bd`，有 613 部原作和 4,723 条去重关系。第一批新增 **50 部中文、104 部拉美西语原作**及 **810 条可追溯去重关系**，累计 **767 部原作、5,533 条去重关系**。总图为 5,811 条出处记录，其中另有 7 条补充出处、82 条编辑导读或对读、189 条旧待核记录。合成数据独立。当前距约 6,000 条中间验收点 467 条，距约 7,500 条目标 1,967 条。
+
+中文按古典诗词与辞赋、文言短篇与笔记、明清白话小说、现代散文诗与短篇小说选取。包括《洛神赋》《漱玉词》《莺莺传》《阅微草堂笔记》《镜花缘》《呐喊》《彷徨》《野草》《沉沦》。目录注释者、编者与传统署名分别处理。沿用《诗经》和《红楼梦》已有 ID 及研习链接，分卷、选抄或同版次不另计原作。电子版的 Gutenberg 发行日与历史首版日期分开。 [Gutenberg 可重用机读目录](https://www.gutenberg.org/ebooks/offline_catalogs.html) · [《呐喊》电子版](https://www.gutenberg.org/ebooks/27166) · [《野草》书目](https://www.gutenberg.org/ebooks/25242)
+
+拉美西语新增来自阿根廷、古巴、墨西哥各 30 个公版 conha19 TEI 条目，并纳入来自乌拉圭、尼加拉瓜、秘鲁、智利等地的诗集、叙事诗、短篇集及小说。本批包含马蒂、达里奥、基罗加、何塞·埃尔南德斯等。地区字段对应语料库分组，未作国籍推断。马蒂《Amistad funesta》和《Lucía Jerez》经题名核对为同一原作，可查 1885 年刊本与数字版。《羽毛枕》单篇与西语短篇集分开，Peden 的英译与收载该译文的 1976 年选本也分别保留 ID。仅输入公开书目事实，没有引用受限全文。 [conha19 发布版及权利](https://github.com/cligs/conha19/blob/d5def0a3b5900fd37172714d1b8b91bfce0a267c/README.md#rights-and-citation-suggestions) · [《不幸的友谊》TEI 书目头](https://github.com/cligs/conha19/blob/d5def0a3b5900fd37172714d1b8b91bfce0a267c/tei/nh0119.xml) · [《羽毛枕》英译目录](https://utpress.utexas.edu/9780292715417/)
+
+复算 `python scripts/prepare_primary_atlas_catalog.py <pg_catalog.csv> --check` 与 `python scripts/prepare_conha_atlas_catalog.py <conha19 checkout> --check`。前者采用已保存的 2026-12-06 目录快照（SHA-256 `8c06ec1c46751dc184b640b8a8ed5842c873ae3b621d575f8e76837f12f33eb6`），后者由脚本固定提交。界面从 `/literature#stars` 进入，通过《呐喊》到《一件小事》、井上红梅日译，或由基罗加《羽毛枕》到 Peden 英译。可搜索「拉丁美洲 墨西哥 小说」。两种新增来源的地区与版次信息为文献描述，关系总量不包含编辑分类标签。
+
+续接仍优先补中文现代诗集、拉美非爆炸时期的诗歌及短篇，并核查米斯特拉尔、巴列霍等开放书目。古典专题的机读目录候选包括亚里士多德《诗学》Butcher 英译（Project Gutenberg 1974）、《一千零一夜》Scott 全译目录（5668）、迈蒙尼德《迷途指津》Friedländer 译本（73584）、《沙恭达罗》Ryder 译本（16659）；另查巴利《法句经》译本。中介语和版次应按各原版书目核对后再发表。英语可使用莎士比亚 1041、1045、1505、狄金森 2678/2679/12241、惠特曼 1322/23979 起步，避免把合编、重印和分卷当多部原作。法国五个流派和古典专题尚未接入本批。
