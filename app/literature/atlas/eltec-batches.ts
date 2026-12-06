@@ -1,3 +1,4 @@
+import german from "./eltec-deu.json" with {type:"json"};
 import french from "./eltec-fra.json" with {type:"json"};
 import frenchTranslations from "./eltec-fra-translations.json" with {type:"json"};
 import type {CatalogBatch,Claim} from "./catalog-import.ts";
@@ -8,7 +9,7 @@ const project="COST Action Distant Reading for European Literary History · ELTe
 const licenseUrl="https://creativecommons.org/licenses/by/4.0/";
 const imprintKeys=["digitalSource","printSource","firstEdition"] as const;
 const translations=Map.groupBy(frenchTranslations,row=>String(row[0]));
-const books:Book[]=[...french];
+const books:Book[]=[...french,...german];
 const legacyAuthors:Record<string,readonly [string,string]>={
  "viaf:29529595":["author:aozora-1850","バルザックオノレ・ド"],
  "viaf:29537765":["author:aozora-903","モーパッサンギ・ド"],

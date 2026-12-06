@@ -76,6 +76,15 @@ with sync_playwright() as p:
         "href", "https://search.worldcat.org/oclc/75417085"
     )
     print("PASS French-to-German translation edition and OCLC evidence")
+    atlas.get_by_label("搜索名称或多语别名").fill("Malte Laurids Brigge")
+    atlas.get_by_label("实体类型").select_option("作品")
+    atlas.locator(".star-point").get_by_text("Die Aufzeichnungen des Malte Laurids Brigge", exact=True).click()
+    expect(atlas.get_by_text("作品 · 原作语种 de", exact=True)).to_be_visible()
+    atlas.locator("summary").filter(has_text="数字来源").click()
+    expect(atlas.get_by_role("link", name="查看原始书目记录")).to_have_attribute(
+        "href", "https://textgridrep.org/browse/tbvd.0"
+    )
+    print("PASS German source novel and TextGrid bibliographic locator")
     print("PASS desktop, source direction, keyboard, alias, original reader link")
     mobile = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True,
                               has_touch=True, reduced_motion="reduce")

@@ -65,6 +65,7 @@ def extract(root, code, check):
     if subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip() != revision:
         raise ValueError("Unexpected ELTeC revision")
     rows, excluded = {}, []
+    authority_names = {}
     for file in sorted([*root.glob("level1/*.xml"), *root.glob("level0/*.xml")]):
         header_xml = file.read_text(encoding="utf-8").split("</teiHeader>", 1)[0] + "</teiHeader></TEI>"
         parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True))
@@ -84,10 +85,26 @@ def extract(root, code, check):
         author_ref = author.get("ref", "")
         authority = next((f"{scheme}:{key}" for scheme, key in re.findall(
             r"(viaf|gnd|wikidata)[:/](Q?\d+X?)", author_ref, flags=re.I)), "")
+        if code == "fra" and ident in {"FRA02001", "FRA06801"}:
+            excluded.append(ident)
+            continue
+        # Correct crossed authority numbers against independent author records.
+        if code == "deu":
+            if ident == "DEU022":
+                authority = "gnd:118504185"
+            if authority == "gnd:118692577" and author_name.startswith("Raabe, Wilhelm"):
+                authority = "gnd:118597442"
+            if ident in {"DEU004", "DEU006", "DEU026", "DEU034", "DEU084"}:
+                excluded.append(ident)
+                continue
         if not authority:
             # Names without an identifier are held for author reconciliation.
             excluded.append(ident)
             continue
+        short_name = re.sub(r"\s*\(\d{3,4}[^)]*\)\.?$", "", author_name)
+        if authority in authority_names and authority_names[authority] != short_name:
+            raise ValueError(f"Conflicting author identity: {ident} {authority}")
+        authority_names[authority] = short_name
         records = {}
         for element in header.findall("t:sourceDesc/t:bibl", NS):
             kind = element.get("type")
@@ -99,7 +116,7 @@ def extract(root, code, check):
         if ident in rows:
             raise ValueError(f"Repeated document ID: {ident}")
         publication = header.find("t:publicationStmt", NS)
-        rows[ident] = dict(id=ident, language=language, title=title, author=author_name, authority=authority,
+        rows[ident] = dict(id=ident, language=language, title=title, author=short_name if code == "deu" else author_name, authority=authority,
                            url=href, revision=revision, publisher=value(publication.find("t:publisher", NS)),
                            distributor=value(publication.find("t:distributor", NS)), records=records)
     dump(APP / f"eltec-{code}.json", [rows[key] for key in sorted(rows)], check)
