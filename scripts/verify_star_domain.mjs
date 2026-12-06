@@ -5,13 +5,16 @@ import {bridgePairs} from "../app/literature/atlas/star-index.ts";
 const tally=values=>Object.fromEntries([...Map.groupBy(values,x=>x)].map(([k,v])=>[k,v.length]));
 const authorshipIds=new Set(relations.filter(e=>e.type==="创作"||e.type==="传统署名").map(e=>e.from));
 const translatorIds=new Set(relations.filter(e=>e.type==="翻译").map(e=>e.from));
-const editorial=relations.filter(e=>["导读节点","主题对读"].includes(e.type)).length;
-const pending=relations.filter(e=>e.type==="目录署名"||e.status.includes("待复核")).length;
+const isEditorial=e=>["导读节点","主题对读"].includes(e.type);
+const isPending=e=>e.type==="目录署名"||e.status.includes("待复核");
+const eligible=relations.filter(e=>!isEditorial(e)&&!isPending(e));
+const uniqueRelations=new Set(eligible.map(e=>JSON.stringify([e.from,e.to,e.type])));
 const editions=new Set(["work:song-offerings","work:nights-english-2021"]);
 console.log(JSON.stringify({
  entities:entities.length,authorNodesWithAuthorship:authorshipIds.size,translatorNodesWithCredit:translatorIds.size,
  dualRoles:[...authorshipIds].filter(id=>translatorIds.has(id)).length,
- eligibleRelations:relations.length-editorial-pending,editorialRelations:editorial,pendingRelations:pending,
+ eligibleRelations:uniqueRelations.size,additionalEvidenceRecords:eligible.length-uniqueRelations.size,
+ editorialRelations:relations.filter(isEditorial).length,pendingRelations:relations.filter(isPending).length,
  byKind:tally(entities.map(n=>n.kind)),relations:relations.length,sources:sources.length,
  originalLanguage:tally(entities.filter(n=>n.kind==="作品"&&!editions.has(n.id)).map(n=>n.language??"und")),
  versionLanguages:tally(entities.filter(n=>n.kind==="译本"||n.kind==="版本").map(n=>n.versionLanguage??"und")),byEvidenceStatus:tally(relations.map(e=>e.status)),
@@ -73,7 +76,7 @@ const frenchPrint=query({stars:"local",id:"edition:eltec:FRA01501:printSource"})
 assert.ok(frenchPrint.some(e=>e.type==="底本出版"&&e.left.name==="Calmann-Lévy"));
 assert.ok(frenchPrint.some(e=>e.type==="出版地"&&e.right.name==="巴黎"));
 assert.ok(entities.filter(n=>n.kind==="作品").length>=600,"B original work milestone");
-assert.ok(relations.length-editorial-pending>=4500,"B evidenced relation milestone");
+assert.ok(uniqueRelations.size>=4500,"B evidenced relation milestone");
 assert.ok(relations.every(e=>e.status!=="合成压测记录"),"production catalog excludes synthetic relations");
 assert.equal(query({stars:"search",q:"Alice's Adventures in Wonderland",kind:"作品"}).nodes[0].id,"work:aozora-57320");
 const english=query({stars:"local",id:"edition:eltec:ENG18630"}).edges;
