@@ -30,3 +30,11 @@ assert.equal(query({stars:"local",id:"work:poe-rue-morgue"}).edges.filter(e=>e.t
 assert.equal(query({stars:"local",id:"author:catalog:research_13"}).edges.filter(e=>e.to==="translation:aozora:2076").length,1);
 assert.equal(query({stars:"search",q:"岡倉天心"}).nodes[0].id,"author:okakura-kakuzo");
 assert.equal(query({stars:"local",id:"work:catalog:research_17"}).focus.workId,"research_17");
+const goldBug=path("work:poe-gold-bug","edition:aozora:2525");
+assert.deepEqual(goldBug.map(e=>e.type),["译自","版本收录"]);
+assert.equal(goldBug[0].right.originalLanguage,"en");
+assert.equal(goldBug[0].left.versionLanguage,"ja");
+assert.equal(goldBug[0].citation.url,"https://www.aozora.gr.jp/cards/000094/card2525.html");
+assert.equal(query({stars:"search",q:"The Gold-Bug",kind:"作品"}).nodes[0].id,"work:poe-gold-bug");
+assert.equal(query({stars:"search",q:"こがねむし",kind:"译本"}).nodes[0].id,"translation:aozora:2525");
+assert.equal(query({stars:"local",id:"translation:aozora:2525",type:"翻译"}).edges[0].left.id,"author:aozora-95");

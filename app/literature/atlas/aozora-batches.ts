@@ -12,7 +12,7 @@ const authors:Record<number,[string,string]>={
 export const aozoraBatches:CatalogBatch[]=cards.map(card=>{
  const source="aozora:"+card.card,edition="edition:"+source,translation="translation:"+source;
  const batch:CatalogBatch={id:source,mode:"bibliographic",nodes:[
-  {id:card.work,kind:"work",name:card.name,language:card.language,aliases:card.language==="ja"?[card.title,card.reading]:[card.original]},
+  {id:card.work,kind:"work",name:card.name,language:card.language,aliases:card.language==="ja"?[card.title,card.reading]:[card.workAlias??card.original]},
   {id:edition,kind:"edition",name:card.title+"（青空文库 "+card.card+"）",language:"ja",aliases:[card.reading]},
  ],claims:[],sources:[{
   id:source,title:card.title+" · 図書カード "+card.card,publisher:"青空文库（青空文庫）",
@@ -36,7 +36,7 @@ export const aozoraBatches:CatalogBatch[]=cards.map(card=>{
   else claim(id,translation,"translates","作家データ → 翻訳者","青空文库书目卡登记的日语译者。");
  }
  if(translationNames.length){
-  batch.nodes.push({id:translation,kind:"translation",name:card.title+"（"+translationNames.join("、")+" 日译）",language:"ja",aliases:[card.reading,card.original]});
+  batch.nodes.push({id:translation,kind:"translation",name:card.title+"（"+translationNames.join("、")+" 日译）",language:"ja",aliases:[card.title,card.reading,card.workAlias??card.original]});
   claim(translation,card.work,"translationOf","作品名・原題（如目录所载）・作家データ","此日语译本所对应的原作。");
  }
  claim(edition,translationNames.length?translation:card.work,"editionOf","図書カード番号・底本データ","电子版录入底本："+card.baseTitle+" · "+card.basePublisher+"。");

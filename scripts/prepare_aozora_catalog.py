@@ -63,6 +63,46 @@ selection = """
 61341 poe-usher 厄舍府的倒塌 en
 """.strip().splitlines()
 
+
+# A1. Use the exact catalog title for Japanese originals.
+selection += [
+    f"{number} aozora-{number} - ja"
+    for number in (
+        43014, 73, 122, 56, 174, 176, 35, 116, 67, 64, 69, 68, 38,
+        2253, 2256, 2257, 308, 305, 277, 276, 278,
+        412, 413, 423, 428, 414, 416,
+        466, 462, 1924, 43760, 470,
+        1742, 2521, 1738, 1743, 622,
+        673, 695, 45224, 1071, 2051, 45244, 2522,
+        760, 761, 775, 774, 751, 791,
+    )
+]
+selection += """
+1871 poe-pit-and-pendulum 陷阱与钟摆 en
+2525 poe-gold-bug 金甲虫 en
+56515 poe-assignation 约会 en
+56536 poe-devil-belfry 钟楼里的魔鬼 en
+42338 poe-purloined-letter 失窃的信 en
+2526 poe-premature-burial 过早的埋葬 en
+4261 poe-marie-roget 玛丽·罗热疑案 en
+43650 lu-xun-happy-family 幸福的家庭 zh
+43019 lu-xun-small-incident 一件小事 zh
+43020 lu-xun-dragon-boat 端午节 zh
+43021 lu-xun-hair 头发的故事 zh
+""".strip().splitlines()
+
+# Display aliases verified against the Poe Society chronological index. Keep
+# the publisher's 原題 verbatim in the extracted source field.
+work_aliases = {
+    1871: "The Pit and the Pendulum",
+    2525: "The Gold-Bug",
+    56515: "The Assignation",
+    56536: "The Devil in the Belfry",
+    42338: "The Purloined Letter",
+    2526: "The Premature Burial",
+    4261: "The Mystery of Marie Roget",
+}
+
 with zipfile.ZipFile(sys.argv[1]) as archive:
     with archive.open("list_person_all_extended_utf8.csv") as raw:
         grouped = defaultdict(list)
@@ -83,11 +123,17 @@ for line in selection:
                       " ".join(filter(None, [row["姓ローマ字"], row["名ローマ字"]]))])
     if (language != "ja") != any(role[1] == "翻訳者" for role in roles):
         raise ValueError("Recheck the edition and original language: " + number)
-    cards.append(dict(card=int(number), work="work:" + work, name=name, language=language,
+    cards.append(dict(card=int(number), work="work:" + work, name=first["作品名"] if name == "-" else name, language=language,
                       title=first["作品名"], reading=first["作品名読み"], original=first["原題"],
                       url=first["図書カードURL"], revised=first["最終更新日"],
                       baseTitle=first["底本名1"], basePublisher=first["底本出版社名1"],
                       roles=sorted(roles)))
+    if int(number) in work_aliases:
+        cards[-1]["workAlias"] = work_aliases[int(number)]
+
+if len({card["card"] for card in cards}) != len(cards):
+    raise ValueError("Duplicate Aozora card")
+
 path = Path(__file__).resolve().parents[1] / "app/literature/atlas/aozora-cards.json"
 # A line per card keeps card-level review and subsequent updates small.
 output = "[\n" + ",\n".join("  " + json.dumps(c, ensure_ascii=False) for c in cards) + "\n]\n"

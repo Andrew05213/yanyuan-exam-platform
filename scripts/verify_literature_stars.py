@@ -47,6 +47,14 @@ with sync_playwright() as p:
     atlas.locator("summary").filter(has_text="译自").click()
     expect(atlas.get_by_role("link", name="CC BY 4.0（书目卡元数据）")).to_be_visible()
     print("PASS Aozora translation, attribution and license")
+    atlas.get_by_role("button", name="爱伦·坡《金甲虫》 · 佐佐木直次郎日译").click()
+    expect(atlas.locator(".star-itinerary")).to_contain_text("佐々木直次郎")
+    expect(atlas.locator(".star-path line")).to_have_count(2)
+    atlas.locator("summary").filter(has_text="译自").click()
+    expect(atlas.get_by_role("link", name="青空文库（青空文庫） · 黄金虫 · 図書カード 2525")).to_have_attribute(
+        "href", "https://www.aozora.gr.jp/cards/000094/card2525.html"
+    )
+    print("PASS English original to Japanese translation and edition")
     print("PASS desktop, source direction, keyboard, alias, original reader link")
     mobile = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True,
                               has_touch=True, reduced_motion="reduce")
