@@ -58,6 +58,17 @@ with sync_playwright() as p:
     atlas.locator("summary").filter(has_text="数字化底本").click()
     expect(atlas.locator("details[open]")).to_contain_text("93刷")
     print("PASS English original to Japanese translation and edition")
+    for label, name, translator, card in [
+        ("莫泊桑《项链》 · 法语至日语", "项链", "辻潤", 43555),
+        ("托马斯·曼《死于威尼斯》 · 德语至日语", "死于威尼斯", "実吉捷郎", 55891),
+    ]:
+        atlas.get_by_role("button", name=label).click()
+        expect(atlas.locator(".star-itinerary")).to_contain_text(name)
+        expect(atlas.locator(".star-itinerary")).to_contain_text(translator)
+        expect(atlas.locator(".star-path line")).to_have_count(2)
+        atlas.locator("summary").filter(has_text="译自").click()
+        expect(atlas.locator("details[open]").get_by_role("link", name=f"図書カード {card}")).to_be_visible()
+    print("PASS French and German originals to Japanese translations")
     print("PASS desktop, source direction, keyboard, alias, original reader link")
     mobile = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True,
                               has_touch=True, reduced_motion="reduce")
