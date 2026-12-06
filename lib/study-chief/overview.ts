@@ -1,3 +1,4 @@
+import {loadTraining} from "./training";
 import {storage} from "../../db/store";
 import {admissionsSchools} from "../admissions/policies";
 import {buildLearningReport} from "../learning-report";
@@ -5,34 +6,32 @@ import {stats,type DayPlan} from "../study-planning/workspace";
 import {evidenceInput,studyEvidence} from "./evidence";
 
 type DB=ReturnType<typeof storage>;
-type Archive={id:string;kind:string;createdAt:string;updatedAt:string;payload:string};
 const dateValue=(value:unknown)=>typeof value==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(value)
   ?Date.parse(value+"+08:00"):NaN;
 
 export async function studyOverview(db:DB,owner:string,now=Date.now()){
   const day=new Date(now+8*3600000).toISOString().slice(0,10);
-  const [sizes,planRow,admissions,activities,runs,due]=await Promise.all([
-    db.prepare(`SELECT id,length(cast(payload AS blob)) AS size FROM archive_records
-      WHERE owner_id=? AND kind IN ('written-attempt','oral-attempt','essay','error-set','review-attempt')
-      ORDER BY updated_at DESC,id DESC LIMIT 251`).bind(owner).all<{id:string;size:number}>(),
+  const [training,planRow,admissions,activities,runs,due,usage]=await Promise.all([
+    loadTraining(db,owner),
     db.prepare("SELECT payload FROM study_day_plans WHERE user_id=? AND day=?").bind(owner,day).first<{payload:string}>(),
     db.prepare("SELECT payload FROM admissions_plans WHERE user_id=?").bind(owner).first<{payload:string}>(),
     studyEvidence(db,owner,evidenceInput(new URLSearchParams({source:"training",limit:"5"}))),
-    db.prepare("SELECT kind,status,started_at AS startedAt,ended_at AS endedAt FROM workspace_task_runs WHERE owner_id=? ORDER BY started_at DESC,id DESC LIMIT 3")
-      .bind(owner).all<{kind:string;status:string;startedAt:string;endedAt:string|null}>(),
+    db.prepare(`SELECT kind,status,started_at AS startedAt,ended_at AS endedAt,
+      CASE WHEN kind='chief' THEN json_extract(result,'$.report') END AS review,
+      CASE WHEN kind='chief' THEN json_extract(result,'$.kind') END AS phase FROM workspace_task_runs WHERE owner_id=? ORDER BY started_at DESC,id DESC LIMIT 3`)
+      .bind(owner).all<{kind:string;status:string;startedAt:string;endedAt:string|null;review:string|null;phase:string|null}>(),
     db.prepare("SELECT count(*) AS count FROM entries WHERE user_id=? AND folder='active' AND review_on<>'' AND review_on<=?")
       .bind(owner,day).first<{count:number}>(),
+    db.prepare(`SELECT currency,COUNT(*) AS calls,COUNT(*)-COUNT(estimated_cost_micros) AS unpriced,
+      SUM(input_tokens) AS inputTokens,SUM(output_tokens) AS outputTokens,
+      CAST(SUM(CAST(estimated_cost_micros AS INTEGER)) AS TEXT) AS micros
+      FROM ai_usage_events WHERE user_id=? AND created_at>=? AND created_at<? GROUP BY currency`)
+      .bind(owner,new Date(day+"T00:00:00+08:00").toISOString(),
+        new Date(Date.parse(day+"T00:00:00+08:00")+86400000).toISOString())
+      .all<{currency:string;calls:number;unpriced:number;inputTokens:number|null;outputTokens:number|null;micros:string|null}>(),
+
   ]);
-  let size=0;
-  const ids:string[]=[];
-  for(const row of sizes.results.slice(0,250)){
-    size+=row.size;
-    if(size>3_000_000)break;
-    ids.push(row.id);
-  }
-  const records=ids.length?await db.prepare(`SELECT id,kind,created_at AS createdAt,updated_at AS updatedAt,payload FROM archive_records
-    WHERE owner_id=? AND id IN (SELECT value FROM json_each(?))`).bind(owner,JSON.stringify(ids)).all<Archive>():{results:[] as Archive[]};
-  const report=buildLearningReport(records.results.map(row=>({...row,payload:JSON.parse(row.payload)})));
+  const report=buildLearningReport(training.records);
   const plan=planRow?JSON.parse(planRow.payload) as DayPlan:null;
   const progress=plan?stats([plan]):null;
   const calendar=admissions?JSON.parse(admissions.payload):null;
@@ -52,8 +51,8 @@ export async function studyOverview(db:DB,owner:string,now=Date.now()){
   return {
     day,plan:progress&&plan?{done:progress.done,total:progress.total,budgetMinutes:plan.budgetMinutes,
       actualMinutes:progress.actualMinutes}:null,
-    dueNotes:due?.count??0,exams,focus,training:activities.items,runs:runs.results,
+    dueNotes:due?.count??0,exams,focus,training:activities.items,runs:runs.results,usage:usage.results,
     observed:{first:report.objective.first,repeat:report.objective.repeat,
-      records:records.results.length,truncated:sizes.results.length>ids.length},
+      records:training.records.length,truncated:training.truncated},
   };
 }
