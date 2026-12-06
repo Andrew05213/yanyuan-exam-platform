@@ -41,6 +41,12 @@ with sync_playwright() as p:
     atlas.locator("summary").filter(has_text="译自").click()
     expect(atlas.get_by_role("link", name="CC0-1.0")).to_be_visible()
     print("PASS catalog translation, language, direction, license")
+    atlas.get_by_role("button", name="鲁迅《故乡》 · 佐藤春夫日译").click()
+    expect(atlas.locator(".star-path line")).to_have_count(2)
+    expect(atlas.locator(".star-itinerary")).to_contain_text("佐藤春夫")
+    atlas.locator("summary").filter(has_text="译自").click()
+    expect(atlas.get_by_role("link", name="CC BY 4.0（书目卡元数据）")).to_be_visible()
+    print("PASS Aozora translation, attribution and license")
     print("PASS desktop, source direction, keyboard, alias, original reader link")
     mobile = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True,
                               has_touch=True, reduced_motion="reduce")
