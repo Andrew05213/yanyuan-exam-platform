@@ -15,7 +15,7 @@ export function Relations(){
  const themeGuide=id.startsWith("guide:theme:")?id.slice("guide:theme:".length):"";
  const movementStarts=[["romanticism","浪漫主义"],["symbolism","法国象征主义"],["imagism","意象主义"],["dada","达达主义"],["japan-naturalism","日本自然主义"],["shirakaba","白桦派"]];
 
- return <section data-domain className="atlas-detail-panel"><h2>文学关系网络</h2>
+ return <section data-domain className="atlas-detail-panel"><h2>文学关系网络</h2><a href="#stars">探索文学知识星图</a>
   <div className="movement-starts">
    <label>按语种读文学脉络 <select value={languageGuide} onChange={e=>{if(e.target.value)openGuide("guide:language:"+e.target.value);}}><option value="" disabled>选择语种</option>{languageTrails.map(trail=><option key={trail.language} value={trail.language}>{trail.label}</option>)}</select></label>
    <label>按主题跨语种对读 <select value={themeGuide} onChange={e=>{if(e.target.value)openGuide("guide:theme:"+e.target.value);}}><option value="" disabled>选择主题</option>{readingThemes.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
