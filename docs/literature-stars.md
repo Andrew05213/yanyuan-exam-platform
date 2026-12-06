@@ -106,3 +106,11 @@ Node v24.22.3，本地单进程，预热 20 次后每项测 300 次。表为同�
 以《包法利夫人》法语原作至德语译介版验证同一张星图上的版本与目录链接。版本年份、语种来自 ELTeC 译介索引，界面提供索引行号及 OCLC 原目录链接。浏览器验证星图内链接和定位；WorldCat 落地页受环境限制，未逐条核对。另抽查《诸神渴了》的 Calmann-Lévy 纸本和巴黎出版地。关系证据属于机构书目层。 [译介索引](https://github.com/COST-ELTeC/ELTeC-fra/blob/1ae88332c6b06a988c8806d53cd88bcc151360eb/ELTeC-fra_translations.tsv) · [奥地利图书馆协会书目](https://www.biblio.at/literatur/rezensionen/expert.html?action=swlist&idxid=2118&page=3&rezensent=Cornelia+Freiberger)
 
 复验：`python scripts/prepare_eltec_catalog.py <ELTeC-fra v1.0.1 checkout> fra --check`、`node scripts/verify_star_domain.mjs`，再从本地应用运行 `python scripts/verify_literature_stars.py`。
+
+## B2：ELTeC 德语原作与权威号码核对
+
+采用 ELTeC-deu v1.0.0 的固定提交 `08977ac`。已有提取器处理书目头，新增 94 部德语原作及其可定位版本。排除缺少可靠作者权威号的记录和可能重复计入的分卷、片段；核对贝蒂娜·冯·阿尔尼姆、威廉·拉贝、路易泽·冯·弗朗索瓦和法妮·莱瓦尔德后纠正了交叉的 GND 号码。法语来源另有两条使用同一个 VIAF、署名不同，移入待核范围。 [ELTeC-deu 许可](https://github.com/COST-ELTeC/ELTeC-deu/blob/08977acb04a401f28484a32784c259b1d4efcf3a/README.md#licence) · [阿尔尼姆权威档案](https://kalliope.staatsbibliothek-berlin.de/eac?eac.id=118504185) · [拉贝权威档案](https://sandbox.dev.textgridrep.org/reference/gnd%3A118597442) · [弗朗索瓦权威档案](https://www.deutsche-biographie.de/118692577.html) · [莱瓦尔德权威档案](https://www.deutsche-biographie.de/gnd118572393.html)
+
+净增加 92 部原作、945 条关系。累计 **553 部原作、4,179 条计入里程碑的关系**，总关系 4,450 条。作者与译者角色进一步区分，有创作或传统署名的节点 176 个，有翻译署名的节点 32 个，3 个节点同时具备两种角色。17 部原作语种仍待核实。
+
+通过 Chromium 搜索里尔克的《马尔特手记》，核对德语原作、数字来源和已标明的 TextGrid 定位。快照及页面回归沿用 B1 命令，代码改为 `deu`，另复算历史 `fra` 快照。距 B 阶段尚差约 47 部原作和 321 条可追溯关系。
