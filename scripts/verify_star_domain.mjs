@@ -91,3 +91,32 @@ assert.ok(query({stars:"local",id:feather[0].left.id,type:"翻译"}).edges.some(
 assert.equal(query({stars:"search",q:"Lucía Jerez",kind:"作品"}).nodes[0].id,"work:pg:18166");
 assert.equal(query({stars:"local",id:"work:catalog:world_zh-honglou"}).focus.workId,"world_zh-honglou");
 assert.ok(query({stars:"search",q:"拉丁美洲 墨西哥 小说",lang:"es",kind:"作品"}).total>=30);
+
+for(const [work,id,language] of [
+ ["work:pali-dhammapada","2017","pi"],["work:classical:poetics","1974","grc"],
+ ["work:catalog:world_sa-shakuntala","16659","sa"],["work:classical:guide","73584","jrb"],
+ ["work:catalog:world_ar-nights","34206","ar"],["work:pg:1045","25694","en"],
+]){
+ const edges=path(work,"edition:classical:pg:"+id);
+ assert.deepEqual(edges.map(e=>e.type),["译自","版本收录"]);
+ assert.equal(edges[0].right.originalLanguage,language);
+ assert.ok(edges[0].citation.url.endsWith("/"+id));
+}
+assert.deepEqual(path("edition:loc:2021667527","translation:guide:ibn-tibbon").map(e=>e.type),["版本收录","译自"]);
+assert.equal(query({stars:"local",id:"translation:guide:ibn-tibbon"}).focus.versionLanguage,"he");
+assert.equal(query({stars:"local",id:"work:catalog:world_sa-shakuntala"}).focus.workId,"world_sa-shakuntala");
+for(const lang of ["sa","pi","sa-pi"])assert.ok(query({stars:"cluster",lang}).total>0);
+for(const [id,author] of [
+ ["romanticism","author:hugo"],["naturalism","author:zola"],["decadence","author:huysmans"],
+ ["existentialism","author:nobel:637"],["modernism","author:apollinaire"],
+]){
+ const edges=path("school:french-"+id,author);
+ assert.equal(edges.length,2);
+ assert.ok(edges.some(e=>e.status==="具出处的文学史分类"&&e.locator));
+}
+assert.deepEqual(path("edition:pg:25352","work:genji").map(e=>e.type),["版本收录","文学影响"]);
+const imprint=relations.find(e=>e.source==="bibacme:imprint:E3"&&e.type==="出版地");
+assert.ok(imprint?.locator.includes("#E3"));
+assert.ok(query({stars:"local",id:imprint.from}).edges.some(e=>e.type==="底本出版"&&e.citation.url.includes("editions.xml#L")));
+assert.ok(query({stars:"search",q:"拉丁美洲 十四行诗",kind:"作品",lang:"es"}).total>=100);
+assert.ok(uniqueRelations.size>=7500,"7,500 distinct sourced relations");

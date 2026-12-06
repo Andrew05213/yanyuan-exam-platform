@@ -8,6 +8,84 @@ APP = Path(__file__).resolve().parents[1] / "app/literature/atlas"
 # One work per distinct book/text. Catalog roles such as compiler or
 # illustrator are never promoted to authorship.
 SELECTION = """
+1041 en 十四行诗集 - -
+1045 en 叙事诗 - -
+1505 en 叙事诗 - -
+1934 en 诗集 - -
+2678 en 诗集 - -
+2679 en 诗集 - -
+8209 en 诗集 - -
+9622 en 诗集 - -
+12241 en 诗集 - -
+1322 en 诗集 - -
+24280 en 叙事诗 - -
+48688 en 诗集 - -
+23825 zh 白话公案 施公案 -
+23834 zh 文言笔记 青箱杂记 吴处厚
+23867 zh 白话小说 斩鬼传 刘璋
+23876 zh 古典游记 徐霞客游记 徐弘祖
+23938 zh 白话小说 木兰奇女传 -
+23945 zh 文言故事集 新序 -
+24021 zh 白话短篇集 杜骗新书 张应俞
+24027 zh 白话短篇集 醉醒石 东鲁古狂生
+24068 zh 文言小说 燕丹子 -
+24113 zh 白话长篇 九命奇冤 吴趼人
+24114 zh 文言笔记 东坡志林 苏轼
+24137 zh 古典笔记 东京梦华录 孟元老
+24138 zh 白话长篇 官场现形记 李伯元
+24193 zh 古典戏曲 燕子笺 阮大铖
+24227 zh 白话小说 情变 吴趼人
+24234 zh 古典戏曲 桃花扇 孔尚任
+24273 zh 白话短篇集 西湖佳话 墨浪子
+24295 zh 文言传奇 游仙窟 张鷟
+24316 zh 古典词选 花间集 -
+24327 zh 白话长篇 何典 张南庄
+25121 zh 古典词集 花外集 王沂孙
+25128 zh 白话长篇 孽海花 曾朴
+25130 zh 文言小说集 夜雨秋灯录 宣鼎
+25146 zh 白话小说 山水情 -
+25162 zh 文言笔记 池北偶谈 王士禛
+25173 zh 文言笔记 北梦琐言 孙光宪
+25187 zh 白话长篇 花月痕 魏秀仁
+25202 zh 白话长篇 补红楼梦 嫏嬛山樵
+25217 zh 白话长篇 水浒后传 陈忱
+25218 zh 古典词集 六一词 欧阳修
+25225 zh 古文选集 古文观止 -
+25245 zh 文言小说集 子不语 袁枚
+25246 zh 古典戏曲 琵琶记 高明
+25253 zh 文言笔记 杜阳杂编 苏鹗
+25259 zh 现代小说集 公墓 穆时英
+25260 zh 现代短篇 丰收 叶紫
+25280 zh 文言笔记 大唐新语 刘肃
+25289 zh 古典诗论 沧浪诗话 严羽
+25324 zh 古典诗选 玉台新咏 -
+25327 zh 白话长篇 儿女英雄传 文康
+25328 zh 白话短篇集 豆棚闲话 艾衲居士
+25346 zh 现代杂文集 南腔北调集 鲁迅
+25352 zh 古典叙事诗 长恨歌 白居易
+25375 zh 文言小说集 谐铎 沈起凤
+25379 zh 白话长篇 文明小史 李伯元
+25380 zh 古典文艺论 闲情偶寄 李渔
+25391 zh 古典诗论 瓯北诗话 赵翼
+25392 zh 白话短篇集 西湖二集 周清原
+25399 zh 白话短篇集 石点头 天然痴叟
+25401 zh 文言小品集 陶庵梦忆 张岱
+25431 zh 文言笔记 归田录 欧阳修
+25521 zh 白话小说 玉梨魂 徐枕亚
+26746 zh 文言笔记 分甘余话 王士禛
+26873 zh 古典词集 龙川词 陈亮
+26887 zh 文言笔记 桯史 岳珂
+27088 zh 文言笔记 南部新书 钱易
+27122 zh 文言笔记 老学庵笔记 陆游
+27165 zh 文言小品集 西湖梦寻 张岱
+27398 zh 文言笔记 鸡肋编 庄绰
+27459 zh 文言小说集 耳食录 乐钧
+28714 zh 古典传记 唐才子传 辛文房
+52206 zh 古典诗论 随园诗话 袁枚
+52269 zh 古典蒙学 幼学琼林 程登吉
+52271 zh 文言传奇 汉武帝别国洞冥记 郭宪
+52278 zh 文言小说集 幽明录 刘义庆
+54670 zh 古典游记 裨海纪游 郁永河
 7220 zh 古典诗集 竹斋集 王冕
 7342 zh 古典诗论 诗品 钟嵘
 7420 zh 文言小品 幽梦影 张潮
@@ -78,6 +156,7 @@ SELECTION = """
 
 # The display title without the collected-works statement.
 SHORT_TITLES = {
+    48688: "The Poems of John Donne (Grierson edition)",
     47650: "Prosas profanas", 50341: "Cantos de vida y esperanza",
     51569: "Poema del otoño y otros poemas", 51627: "Cuentos y crónicas",
     51711: "El canto errante", 52894: "Azul…", 18166: "Amistad funesta",
@@ -87,7 +166,7 @@ REGIONS = {
     "Rodó": "乌拉圭", "Darío": "尼加拉瓜", "Lugones": "阿根廷", "Larraín": "智利",
 }
 # These works are traditionally attributed, or have a contested text history.
-TRADITIONAL = {23863, 23915, 23950, 23962, 24047, 24264, 25367, 52200}
+TRADITIONAL = {52271, 52278, 23863, 23915, 23950, 23962, 24047, 24264, 25367, 52200}
 
 def convert(catalog):
     rows = {int(row["Text#"]):row for row in csv.DictReader(catalog.open(encoding="utf-8-sig"))}

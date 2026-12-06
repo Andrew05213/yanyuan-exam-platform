@@ -107,6 +107,42 @@ with sync_playwright() as p:
         "href", "https://utpress.utexas.edu/9780292715417/"
     )
     print("PASS Chinese collection and Japanese translation, Latin American editions and English translation")
+    atlas.get_by_text("古典作品的译介", exact=True).click()
+    for label, terminal, evidence_url in [
+        ("巴利《法句经》 · Müller 英译", "Müller", "/2017"),
+        ("希腊《诗学》 · Butcher 英译", "Butcher", "/1974"),
+        ("阿拉伯《一千零一夜》 · Lane 英译", "Lane", "/34206"),
+        ("梵语《沙恭达罗》 · Ryder 英译", "Ryder", "/16659"),
+        ("《迷途指津》 · 犹太阿拉伯语至希伯来语", "希伯来语译本", "/2021667527/"),
+    ]:
+        atlas.get_by_role("button", name=label, exact=True).click()
+        expect(atlas.locator(".star-itinerary")).to_contain_text(terminal)
+        expect(atlas.locator(".star-path line")).to_have_count(2)
+        atlas.locator("summary").filter(has_text="译自").click()
+        expect(atlas.locator(f'details[open] a[href$="{evidence_url}"]').first).to_be_visible()
+    print("PASS five classical translation paths and cited records")
+    atlas.get_by_text("英语诗歌与法国文学流派", exact=True).click()
+    atlas.get_by_role("button", name="莎士比亚《维纳斯与阿多尼斯》 · Guizot 法译").click()
+    expect(atlas.locator(".star-itinerary")).to_contain_text("Guizot")
+    expect(atlas.locator(".star-path line")).to_have_count(3)
+    for label, work in [
+        ("法国浪漫主义", "欧那尼"), ("法国自然主义", "小酒店"),
+        ("法国颓废派", "逆流"), ("法国存在主义", "存在与虚无"),
+        ("法国文学现代主义", "醇酒集"),
+    ]:
+        atlas.get_by_role("button", name=label, exact=True).click()
+        evidence = atlas.locator("summary").filter(has_text=work)
+        evidence.click()
+        expect(atlas.locator("details[open]").get_by_text("具出处的文学史分类", exact=False)).to_be_visible()
+    atlas.get_by_role("button", name="拉美十四行诗", exact=True).click()
+    expect(atlas.locator(".star-point").first).to_be_visible()
+    atlas.locator(".star-point").first.click()
+    expect(atlas.get_by_text("十四行诗 · 拉丁美洲", exact=False).first).to_be_visible()
+    atlas.locator("summary").filter(has_text="版本收录").click()
+    expect(atlas.locator("details[open]").get_by_role("link", name="CC BY 4.0（改编书目字段）")).to_be_visible()
+    atlas.get_by_role("button", name="中文古典诗歌", exact=True).click()
+    expect(atlas.locator(".star-point").first).to_be_visible()
+    print("PASS French movements, Shakespeare translation, Chinese and Latin American poetry")
     print("PASS desktop, source direction, keyboard, alias, original reader link")
     mobile = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True,
                               has_touch=True, reduced_motion="reduce")
@@ -114,7 +150,7 @@ with sync_playwright() as p:
     session.send("Emulation.setCPUThrottlingRate", {"rate": 4})
     mobile.goto(base + "/literature#stars")
     atlas = mobile.get_by_role("region", name="文学知识星图")
-    expect(atlas.locator(".star-list li").first).to_be_visible()
+    expect(atlas.locator(".star-list li").first).to_be_visible(timeout=15000)
     expect(atlas.locator(".star-diagram")).to_have_count(0)
     atlas.get_by_role("button", name="泰戈尔 · 英语选译本 · 叶芝").click()
     expect(atlas.locator(".star-list li")).to_have_count(3)

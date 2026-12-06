@@ -7,16 +7,17 @@ const cligs="CLiGS · conha19（Ulrike Henny-Krahmer 编）";
 const relation=(from:string,to:string,predicate:Claim["predicate"],source:string,locator:string,evidence:string,referenceUrl?:string):Claim=>
  ({from,to,predicate,source,locator,evidence,referenceUrl,origin:"catalog",review:"checked"});
 const aliases:Record<number,readonly [string,string]>={
+ 25352:["work:everlasting-sorrow","长恨歌"],
  23873:["work:catalog:world_zh-shijing","诗经"],24264:["work:catalog:world_zh-honglou","红楼梦"],
 };
-const personIds:Record<string,string>={"鲁迅":"author:lu-xun","李白":"author:li-bai","曹雪芹":"author:catalog:world_zh-honglou","Martí, José":"author:bibacme:A269"};
+const personIds:Record<string,string>={"白居易":"author:bai-juyi","Shakespeare, William":"author:shakespeare","鲁迅":"author:lu-xun","李白":"author:li-bai","曹雪芹":"author:catalog:world_zh-honglou","Martí, José":"author:bibacme:A269"};
 const collectedIn:Record<number,readonly [string,string][]>={
  27166:[["work:lu-xun-small-incident","一件小事"],["work:lu-xun-home","故乡"],["work:lu-xun:狂人日记","狂人日记"]],
 };
 const pgBatches:CatalogBatch[]=gutenberg.map(row=>{
  const [work,title]=aliases[row.id]??["work:pg:"+row.id,row.title];
  const edition="edition:pg:"+row.id, source="pg:"+row.id, publisher="publisher:pg";
- const name=row.author||row.catalogAuthor.replace(/,\s*\d[^,]*$/,"");
+ const name=row.language==="zh"?row.author:row.catalogAuthor.replace(/,\s*\d[^,]*$/,"");
  const batch:CatalogBatch={id:source,mode:"bibliographic",nodes:[
   {id:work,kind:"work",name:title,language:row.language,aliases:[row.catalogTitle],genre:row.genre,
    region:row.region?"拉丁美洲 · "+row.region:undefined},
@@ -33,6 +34,11 @@ const pgBatches:CatalogBatch[]=gutenberg.map(row=>{
   const id=personIds[name]??"author:pg:"+name;
   batch.nodes.push({id,kind:"person",name,aliases:[row.catalogAuthor]});
   batch.claims.push(relation(id,work,row.traditional?"attribution":"authorship",source,"About this eBook / Author",row.catalogAuthor));
+ }
+ if(row.id===9622){
+  const coleridge="author:pg:Coleridge, Samuel Taylor";
+  batch.nodes.push({id:coleridge,kind:"person",name:"Coleridge, Samuel Taylor",aliases:["Samuel Taylor Coleridge","柯勒律治"]});
+  batch.claims.push(relation(coleridge,work,"authorship",source,"About this eBook / Author","该集由华兹华斯与柯勒律治合著。"));
  }
  for(const [id,name] of collectedIn[row.id]??[]){
   if(id==="work:lu-xun:狂人日记")batch.nodes.push({id,name,kind:"work",language:"zh",aliases:["狂人日記"]});
@@ -101,4 +107,20 @@ const featherBridge:CatalogBatch={
   relation(pedenEdition,featherTranslation,"editionOf","utpress:9780292715417","Print ISBN and Contents","1976 年纸本选集收载该译篇。"),
  ],
 };
-export const primaryLanguageBatches=[...pgBatches,...conhaBatches,featherBridge];
+const kelmscott="edition:loc:49034238",kelmscottSource="loc:49034238",kelmscottPress="publisher:kelmscott-press";
+const shakespearePrint:CatalogBatch={
+ id:kelmscottSource,mode:"bibliographic",
+ nodes:[
+  {id:kelmscott,kind:"edition",name:"Shakespeare’s Poems（Kelmscott Press，1893）",aliases:["PR2841.A2 E4"],language:"en"},
+  {id:kelmscottPress,kind:"publisher",name:"Kelmscott Press",aliases:[]},
+ ],
+ sources:[{id:kelmscottSource,title:"The poems of William Shakespeare",publisher:"Library of Congress",
+  url:"https://www.loc.gov/item/49034238/",locator:"About this Item / Title, Created / Published, Notes",
+  version:"LCCN 49034238",license:"公开馆藏书目事实",licenseUrl:"https://www.loc.gov/item/49034238/#rights-and-access"}],
+ claims:[
+  ...[1045,1505,1041].map(id=>relation(kelmscott,"work:pg:"+id,"editionOf",kelmscottSource,
+   "About this Item / Title","1893 年纸本目录在合刊题名中列出该作。")),
+  relation(kelmscottPress,kelmscott,"published",kelmscottSource,"Created / Published","Hammersmith · Kelmscott Press · 1893"),
+ ],
+};
+export const primaryLanguageBatches=[...pgBatches,...conhaBatches,featherBridge,shakespearePrint];

@@ -142,3 +142,40 @@ Node v24.22.3，本地单进程，预热 20 次后每项测 300 次。表为同�
 沿 #96 新增四条可追溯译介链：巴利《法句经》至 Müller 英译，希腊《诗学》至 Butcher 英译，梵语《沙恭达罗》至 Ryder 英译，以及犹太阿拉伯语《迷途指津》至 Friedländer 英译。各链将原作、译者、译作及古登堡电子版分开。既有《沙恭达罗》实体修正原文语种为梵语，保留其 ID、研习链接与原有语种导读入口。四条关系由对应电子书书目核对。 [法句经](https://www.gutenberg.org/ebooks/2017) · [诗学](https://www.gutenberg.org/ebooks/1974) · [沙恭达罗](https://www.gutenberg.org/ebooks/16659) · [迷途指津](https://www.gutenberg.org/ebooks/73584)
 
 本段增加两部原作与 12 条书目关系，累计 769 部原作、5,545 条去重关系。阿拉伯《一千零一夜》传播链、英语诗歌、法国五流派和中文及拉美后续扩容仍待完成。静态构建及图谱测试已运行；本段新增入口尚需实际浏览器验收。
+
+## 7,500 条关系验收批次
+
+集成 #95、#96、#97 与本批。由 #96 的 767 部原作、5,533 条关系扩至 **1,140 部原作和 7,573 条可追溯去重关系**，净增 373 部原作、2,040 条关系。按有向的「起点、关系类型、终点」计数。全量另有 8 条补充出处、82 条编者导读与对读、189 条旧待核关系。这 279 条记录及合成数据不进入 7,573 条。图中另有 143 个独立译本、2,735 个版本、1,610 项来源。有创作或传统署名的作者节点 497 个，有具名翻译关系的译者节点 40 个，两类重叠 3 个。这是图内已挂接角色的节点统计，仍有 16 部旧原作语种待核。
+
+| 原作主轴 | 相对 #96 新增 | 来源与范围 |
+|---|---:|---|
+| 中文 | 65 | 古典诗集、诗论、文言笔记、明清小说和近现代小说、散文。另为白居易《长恨歌》复用旧原作节点并补原文语种和电子版，可继续追到《源氏物语》。 |
+| 拉美西语 | 286 | conha19 增加墨西哥 66、阿根廷 62、古巴 19 部小说。DISCO 增加 14 个出生地区共 139 首有题名的十四行诗。出版地与诗人出生地分别处理。 |
+| 英语、法语及古典传统 | 22 | 12 部英语诗歌或诗集、8 部法国专题作品，另补古典作品节点及既有原作语种。 |
+
+### 来源与取样
+
+- **Project Gutenberg** 仅使用可重用书目目录与具名翻译记录，快照 SHA-256 为 `8c06ec1c46751dc184b640b8a8ed5842c873ae3b621d575f8e76837f12f33eb6`。分卷、选抄、同作品重录与编者署名保持区别。抽查中文《长恨歌》与《公墓》。莎士比亚《十四行诗》《维纳斯与阿多尼斯》《鲁克丽丝受辱记》共享一项 1893 年 Kelmscott 合刊记录，各自仍是独立原作。Guizot 法译另有译本与电子版本，电子版扉页记录底本为 Didier 1863 年全集第八卷。英语专题另有约翰·邓恩、布莱克、华兹华斯与柯勒律治、济慈、狄金森、惠特曼。 [目录许可](https://www.gutenberg.org/ebooks/offline_catalogs.html) · [Kelmscott 合刊](https://www.loc.gov/item/49034238/) · [Guizot 法译书目](https://gutenberg.org/ebooks/25694)
+- **conha19** 沿用提交 `d5def0a3b5900fd37172714d1b8b91bfce0a267c`。固定提交的 `metadata_free.csv` 有 237 行，README 正文仍写 234。以固定快照逐条确认 TEI 的 `availability=free`、唯一原作编号和单一可识别作者。新增 147 行，先前入图的 90 行字段完全一致。逐地区抽查署名、记录定位、首版与取材底本。纸本、转录底本和语料库本按各自记录区分。 [固定公版目录](https://github.com/cligs/conha19/blob/d5def0a3b5900fd37172714d1b8b91bfce0a267c/metadata_free.csv) · [Public Domain Mark 1.0](https://github.com/cligs/conha19/blob/d5def0a3b5900fd37172714d1b8b91bfce0a267c/LICENSE.txt)
+- **Bib-ACMé** 固定提交 `42eb0e5ad7fbfb0f6cc436aee151e6f1dc66a7fb`，数据 CC BY-SA 4.0，`bibacme-imprints.json` 中的提取字段沿用 CC BY-SA 4.0。只补 258 个已有稳定纸本 ID 的出版社、出版地，新增 516 条书目关系。每条保留 `editions.xml` 精确行号与 TEI ID。复核带机构 ID 的出版社、没有机构 ID 的署名、出版地与读者可点开的来源。出版项中的未知值、低可信度、同作品同年同机构地点的重复记录不进本批。 [数据许可](https://github.com/cligs/bibacme/blob/42eb0e5ad7fbfb0f6cc436aee151e6f1dc66a7fb/LICENSE_data.txt) · [纸本目录](https://github.com/cligs/bibacme/blob/42eb0e5ad7fbfb0f6cc436aee151e6f1dc66a7fb/app/data/editions.xml)
+- **DISCO v5.0** 固定提交 `b626fefad22b2c8a0ecec8903cb6a465ebadb541`，CC BY 4.0。按已核实作者、出生地区及单篇 TEI 题名取样。每名作者最多五首，每地最多十五首，只取公开可用、作者卒年明确且不晚于 1945 年的作品。留下不同题名和不同首句的单篇记录，同时聚合到同一语料库版本。快照只存题名和身份字段，无诗句。抽查阿马多·内尔沃、鲁文·达里奥与何塞·桑托斯·乔卡诺的记录。 [DISCO 许可](https://github.com/pruizf/disco/blob/b626fefad22b2c8a0ecec8903cb6a465ebadb541/LICENSE) · [版本及编者信息](https://github.com/pruizf/disco/blob/b626fefad22b2c8a0ecec8903cb6a465ebadb541/README.md)
+
+### 读者入口
+
+从 `/literature#stars` 可以展开古典译介，依次进入 Butcher 英译《诗学》、Lane 英译《一千零一夜》第一卷、Ryder 英译《沙恭达罗》、Müller 英译巴利《法句经》、伊本·提本希伯来语译本及犹太阿拉伯语《迷途指津》手稿。英语 Friedländer 译本另有独立节点。梵语与巴利语各自有语种群落，旧 `sa-pi` 导读和《沙恭达罗》深链接继续可用。 [犹太阿拉伯语手稿和希伯来语译者记录](https://www.loc.gov/item/2021667527/) · [Lane 第一卷](https://www.gutenberg.org/ebooks/34206)
+
+法国专题可分别进入浪漫主义、自然主义、颓废派、存在主义，以及以诗歌和小说革新为语境的现代主义。收录《欧那尼》《巴黎圣母院》《悲惨世界》《小酒店》《妇女乐园》《逆流》《存在与虚无》《醇酒集》《追忆似水年华》。界面标明文学史分类的出处和性质。现有 ELTeC 法语原作保留，逐部接入流派需要具体来源。 [法国文化部文学史](https://histoiredesarts.culture.gouv.fr/Fiches-reperes/Litterature) · [《逆流》法国国家图书馆首版记录](https://catalogue.bnf.fr/ark:/12148/cb30631441z)
+
+### 复算命令
+
+```sh
+python scripts/prepare_conha_atlas_catalog.py <conha19-worktree> --check
+python scripts/prepare_bibacme_atlas_catalog.py <bibacme-worktree> --check
+python scripts/prepare_disco_atlas_catalog.py <disco-worktree> --check
+python scripts/prepare_primary_atlas_catalog.py <pg_catalog.csv> --check
+node scripts/verify_star_domain.mjs
+node scripts/prepare-literature.mjs
+ATLAS_BASE=http://127.0.0.1:5187 CHROMIUM_PATH=<Chromium> python scripts/verify_literature_stars.py
+```
+
+来源快照、正文之外的字段、测试与导入口随 PR 提交。可从现有回归核对《故乡》《吉檀迦利》《包法利夫人》和研习深链接。此批优先扩可核书目及现有专题，仍待深入的部分包括近现代中文诗歌、拉美二十世纪小说的具名译介，以及法语 ELTeC 作品的逐部流派归类。

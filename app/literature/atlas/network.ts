@@ -1,3 +1,5 @@
+import {frenchEntities,frenchRelations,frenchSources} from "./french-currents.ts";
+import {expandedLiteratureBatches} from "./expanded-literature-batches.ts";
 import {classicalBatches} from "./classical-batches.ts";
 import {primaryLanguageBatches} from "./primary-language-batches.ts";
 import {eltecBatches} from "./eltec-batches.ts";
@@ -65,7 +67,9 @@ for(const {work,id,authorId} of catalogWorks){
 }
 for(const entity of movementEntities)mergeCatalogEntity(entity);
 relations.push(...movementRelations);
-sources.push(...movementSources);
+sources.push(...movementSources,...frenchSources);
+for(const entity of frenchEntities)mergeCatalogEntity(entity);
+relations.push(...frenchRelations);
 const knownNobelAuthors: Record<string,string> = {
  "583":"author:tagore", "593":"author:yeats", "602":"author:catalog:world_de-buddenbrooks",
  "620":"author:faulkner", "628":"author:catalog:world_fr-etranger",
@@ -123,7 +127,7 @@ for(const [id,label,items] of readingThemes){
  for(const work of items)edge(key,work,"主题对读",key,"可与本主题中的其他语种或体裁并读。",undefined,"编辑对读");
 }
 
-const catalog=importCatalog([...editionBatches,...aozoraBatches,...eltecBatches,...primaryLanguageBatches,...classicalBatches]);
+const catalog=importCatalog([...editionBatches,...aozoraBatches,...eltecBatches,...primaryLanguageBatches,...expandedLiteratureBatches,...classicalBatches]);
 for(const n of catalog.entities)mergeCatalogEntity(n);
 relations.push(...catalog.relations);
 sources.push(...catalog.sources);

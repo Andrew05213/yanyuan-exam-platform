@@ -14,29 +14,17 @@ APP = Path(__file__).resolve().parents[1] / "app/literature/atlas"
 NS = {"t": "http://www.tei-c.org/ns/1.0"}
 XML_ID = "{http://www.w3.org/XML/1998/namespace}id"
 COUNTRIES = {"Argentina":"阿根廷", "Cuba":"古巴", "Mexico":"墨西哥"}
-ANCHORS = {"nh0001", "nh0006", "nh0080", "nh0118", "nh0119"}
-
 def value(element):
     return " ".join("".join(element.itertext()).split()) if element is not None else ""
 
 def show(clone, path):
     return subprocess.check_output(["git", "-C", str(clone), "show", REV + ":" + path], text=True)
 
-def select(rows):
-    for country, region in COUNTRIES.items():
-        ordered = sorted((r for r in rows if r["country"] == country and r["year"].isdigit()),
-                         key=lambda r:(int(r["year"]),r["idno"]))
-        fixed = [r for r in ordered if r["idno"] in ANCHORS]
-        available = [r for r in ordered if r["idno"] not in ANCHORS]
-        size = 30 - len(fixed)
-        chosen = fixed + [available[i * (len(available) - 1) // (size - 1)] for i in range(size)]
-        for row in sorted(chosen, key=lambda r:r["idno"]):
-            yield row, region
-
 def convert(clone):
     rows = list(csv.DictReader(io.StringIO(show(clone,"metadata_free.csv"))))
     editions, result = {}, []
-    for row, region in select(rows):
+    for row in sorted(rows, key=lambda row: row["idno"]):
+        region = COUNTRIES[row["country"]]
         ident = row["idno"]
         path = "tei/" + ident + ".xml"
         header = show(clone,path).split("</fileDesc>",1)[0] + "</fileDesc></teiHeader></TEI>"
