@@ -1,17 +1,20 @@
+import {aozoraBatches} from "./aozora-batches.ts";
+import {importCatalog} from "./catalog-import.ts";
+import {editionBatches} from "./edition-batches.ts";
 import {additionalTrailSources,languageTrails,readingThemes} from "./language-trails.ts";
 import {movementEntities,movementRelations,movementSources} from "./movements.ts";
 import {nobelLiteratureRecords} from "./nobel-literature-data.ts";
 import {atlasAuthors,atlasPlaces,atlasEvents,atlasSources} from "./data.ts";
 import {transmissionEntities,transmissionRelations,transmissionRoutes,transmissionSources,comparisonNotes} from "./transmission-data.ts";
 import {catalogWorks,authorAliases,identityForMaterial,readerHref} from "./identity.ts";
-export type Kind="作家"|"作品"|"人物"|"地点"|"思想"|"事件"|"流派"|"机构";
-export type Entity={id:string;name:string;kind:Kind;alias:string;country:string;workId?:string;language?:string};
-export type Source={id:string;title:string;publisher:string;editor:string;year:string;language:string;url:string;locator:string;note:string;origin?:string;version?:string;accessedAt?:string|null};
-export type Relation={from:string;to:string;type:string;source:string;evidence:string;year?:number;status:string};
+export type Kind="译本"|"版本"|"作家"|"作品"|"人物"|"地点"|"思想"|"事件"|"流派"|"机构";
+export type Entity={id:string;name:string;kind:Kind;alias:string;country:string;workId?:string;language?:string;originalLanguage?:string;versionLanguage?:string};
+export type Source={id:string;title:string;publisher:string;editor:string;year:string;language:string;url:string;locator:string;note:string;origin?:string;version?:string;accessedAt?:string|null;license?:string;licenseUrl?:string};
+export type Relation={from:string;to:string;type:string;source:string;evidence:string;year?:number;status:string;locator?:string;review?:"source-checked"};
 export const entities:Entity[]=[];
 export const relations:Relation[]=[];
 export const sources:Source[]=atlasSources.map(s=>({...s,locator:s.note,language:"见原资料",year:"未载",editor:s.publisher}));
-export const definitions:Record<string,string>={创作:"作者创作作品",翻译:"译者完成指定译本",改编:"以已有作品为基础创作新作",师承:"文献记载的直接教习",交往:"有记录的人际接触",论争:"针对明确议题的公开争论",思想影响:"有传播与接受证据的观念影响",文学影响:"有文献依据的文学接受",引用:"作品明确引用其他作品",参与:"参与事件或运动",发生地:"作品叙事空间",所属作品:"人物出现于作品",思想关联:"有来源的思想解读",经历地点:"作家在当地的经历",作序:"为指定版本撰写序言",出版:"机构出版指定版本",引入:"讲演或作品引述已有文本",回应:"后作明确回应前作",自述亲近:"作者明确表达思想或精神亲近",接受:"可查证的出版、阅读或传播记录",传承:"资料记载的思想或学派传承",反拨:"后起流派有依据地反对早期写作惯例",流派支系:"较广泛运动中的文学支系",承接与改造:"吸收并重新发展既有主张",翻译接受:"通过译作形成的文学接受",先驱:"文献辨认的先行者",流派关联:"资料支持的作家与流派关联",推动:"参与组织或发展某种文学实践",纲领文本:"公开提出流派主张的文本",举例:"资料用该作品说明流派特征",形式借鉴:"跨文本或传统的写作形式借鉴",文学接受:"有资料支持的阅读、致意或接受",审美对照:"资料所作的观念或表现对照",同代并行:"同时期并行活动的文学流派",导读节点:"和知 AI 所编语种阅读路线中的条目",主题对读:"面向阅读的主题对照",形式关联:"资料支持的作品与体裁关联",译本书目:"馆藏或出版目录记录的版本",获奖:"官方奖项档案记录的授予结果",目录署名:"站内文学目录所登记的署名"};
+export const definitions:Record<string,string>={传统署名:"版本沿用的传统署名",译自:"该译本对应的原作",版本收录:"该版本收录的文本",创作:"作者创作作品",翻译:"译者完成指定译本",改编:"以已有作品为基础创作新作",师承:"文献记载的直接教习",交往:"有记录的人际接触",论争:"针对明确议题的公开争论",思想影响:"有传播与接受证据的观念影响",文学影响:"有文献依据的文学接受",引用:"作品明确引用其他作品",参与:"参与事件或运动",发生地:"作品叙事空间",所属作品:"人物出现于作品",思想关联:"有来源的思想解读",经历地点:"作家在当地的经历",作序:"为指定版本撰写序言",出版:"机构出版指定版本",引入:"讲演或作品引述已有文本",回应:"后作明确回应前作",自述亲近:"作者明确表达思想或精神亲近",接受:"可查证的出版、阅读或传播记录",传承:"资料记载的思想或学派传承",反拨:"后起流派有依据地反对早期写作惯例",流派支系:"较广泛运动中的文学支系",承接与改造:"吸收并重新发展既有主张",翻译接受:"通过译作形成的文学接受",先驱:"文献辨认的先行者",流派关联:"资料支持的作家与流派关联",推动:"参与组织或发展某种文学实践",纲领文本:"公开提出流派主张的文本",举例:"资料用该作品说明流派特征",形式借鉴:"跨文本或传统的写作形式借鉴",文学接受:"有资料支持的阅读、致意或接受",审美对照:"资料所作的观念或表现对照",同代并行:"同时期并行活动的文学流派",导读节点:"和知 AI 所编语种阅读路线中的条目",主题对读:"面向阅读的主题对照",形式关联:"资料支持的作品与体裁关联",译本书目:"馆藏或出版目录记录的版本",获奖:"官方奖项档案记录的授予结果",目录署名:"站内文学目录所登记的署名"};
 function node(id:string,name:string,kind:Kind,alias="",country=""){entities.push({id,name,kind,alias,country});}
 function edge(from:string,to:string,type:string,source:string,evidence:string,year?:number,status="有资料支持，待复核"){relations.push({from,to,type,source,evidence,year,status});}
 for(const p of atlasPlaces)node("place:"+p.id,p.name,"地点",p.localName,p.country);
@@ -43,6 +46,8 @@ function mergeCatalogEntity(entity:Entity){
  known.alias=Array.from(aliases).join(" · ");
  known.workId??=entity.workId;
  known.language??=entity.language;
+ known.originalLanguage??=entity.originalLanguage;
+ known.versionLanguage??=entity.versionLanguage;
 }
 for(const {work,id,authorId} of catalogWorks){
  mergeCatalogEntity({id,name:work.title,alias:work.originalTitle??"",kind:"作品",country:"",workId:work.id,language:work.languageId});
@@ -112,6 +117,17 @@ for(const [id,label,items] of readingThemes){
  addReadingHub(key,label,"主题对读依据体裁或文本议题建立。");
  for(const work of items)edge(key,work,"主题对读",key,"可与本主题中的其他语种或体裁并读。",undefined,"编辑对读");
 }
+
+const catalog=importCatalog([...editionBatches,...aozoraBatches]);
+for(const n of catalog.entities)mergeCatalogEntity(n);
+relations.push(...catalog.relations);
+sources.push(...catalog.sources);
+// Preserve legacy public IDs and reader links when clarifying bibliographic level.
+for(const [id,kind] of [["work:song-offerings","译本"],["work:nights-english-2021","版本"]] as const){
+ const n=byId.get(id)!;n.kind=kind;n.versionLanguage="en";n.language="en";
+}
+for(const n of entities)if(n.kind==="作品"&&n.language)n.originalLanguage??=n.language;
+
 export const domainEntity=(id:string)=>byId.get(id);
 export function queryNetwork(q:URLSearchParams){
  if(q.has("work")){const match=identityForMaterial(q.get("work")!);if(!match)throw Error("作品不存在");return {work:byId.get(match.id),author:match.authorId?byId.get(match.authorId):null};}
