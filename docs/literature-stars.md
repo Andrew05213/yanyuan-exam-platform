@@ -96,3 +96,13 @@ Node v24.22.3，本地单进程，预热 20 次后每项测 300 次。表为同�
 浏览器验证了莫泊桑《项链》经辻润日译、托马斯·曼《死于威尼斯》经实吉捷郎日译，分别进入青空文库数字版。还抽查道尔《红发会》的英语原题与卡夫卡《变形记》的旧图身份映射。原来《金甲虫》链路、桌面键盘和移动列表继续通过。 [《项链》卡 43555](https://www.aozora.gr.jp/cards/000903/card43555.html) · [《死于威尼斯》卡 55891](https://www.aozora.gr.jp/cards/001758/card55891.html) · [《红发会》卡 8](https://www.aozora.gr.jp/cards/000009/card8.html) · [《变形记》卡 49866](https://www.aozora.gr.jp/cards/001235/card49866.html)
 
 复验沿用 A2 命令及 `node scripts/verify_literary_atlas.mjs`。B 阶段以目前口径尚差 237 部原作、2,905 条关系。ELTeC 英法德原语小说合集作为下一来源候选，逐语种核对许可后只提取 TEI 书目头。 [ELTeC 发布总览](https://github.com/COST-ELTeC/ELTeC)
+
+## B1：ELTeC 法语小说与有目录号的译介版本
+
+采用 ELTeC-fra v1.0.1 固定提交 `1ae8833` 的 TEI 书目头及配套译介目录。只提取作品和权威作者标识、出版及发行、已定位的纸本与电子来源、明确的出版地。出版项保留字段出处，初版疑项跳过，初版与资料底本无法区分时共用一项。对于译介目录，保留带合法年份和唯一 OCLC 号的记录；同原作、语种及年份保守取一条，缺年份、原作之前的年份以及含混语言标记剔除。译者无独立署名的目录行只生成版本及其译介关系。 [ELTeC-fra 许可](https://github.com/COST-ELTeC/ELTeC-fra/blob/1ae88332c6b06a988c8806d53cd88bcc151360eb/README.md#licence)
+
+99 个法语原作书目通过提取，1 个权威作者标识待核。《包法利夫人》复用旧原作和研习深链接，因此增加 98 部原作。共导入 641 条有 OCLC 定位的译介版本目录记录。累计 461 部原作、135 个独立译本、1,343 个版本、270 个作者或译者节点、662 项来源和 3,505 条关系。剔除旧图 271 条导读、对读及待核记录后，B 计数为 **3,234 条**。与 B 目标相差约 139 部原作、1,266 条关系。
+
+以《包法利夫人》法语原作至德语译介版验证同一张星图上的版本与目录链接。版本年份、语种来自 ELTeC 译介索引，界面提供索引行号及 OCLC 原目录链接。浏览器验证星图内链接和定位；WorldCat 落地页受环境限制，未逐条核对。另抽查《诸神渴了》的 Calmann-Lévy 纸本和巴黎出版地。关系证据属于机构书目层。 [译介索引](https://github.com/COST-ELTeC/ELTeC-fra/blob/1ae88332c6b06a988c8806d53cd88bcc151360eb/ELTeC-fra_translations.tsv) · [奥地利图书馆协会书目](https://www.biblio.at/literatur/rezensionen/expert.html?action=swlist&idxid=2118&page=3&rezensent=Cornelia+Freiberger)
+
+复验：`python scripts/prepare_eltec_catalog.py <ELTeC-fra v1.0.1 checkout> fra --check`、`node scripts/verify_star_domain.mjs`，再从本地应用运行 `python scripts/verify_literature_stars.py`。

@@ -56,7 +56,7 @@ export function createStarIndex(nodes:Entity[],edges:Relation[],sources:Source[]
  for(const [group,items] of groups)for(const n of items){
   const key=group+"|"+n.kind;if(!typedGroups.has(key))typedGroups.set(key,[]);typedGroups.get(key)!.push(n);
  }
- const clusters=[...groups].map(([id,rows])=>({id,name:labels.get(id)??id,count:rows.length})).sort((a,b)=>b.count-a.count);
+ const clusters=[...groups].map(([id,rows])=>({id,name:labels.get(id)??new Intl.DisplayNames(["zh"],{type:"language",fallback:"code"}).of(id)??id,count:rows.length})).sort((a,b)=>b.count-a.count);
  const detail=(edge:Relation)=>({...edge,left:byId.get(edge.from)!,right:byId.get(edge.to)!,citation:citations.get(edge.source)!});
  const kinds=[...new Set(nodes.map(n=>n.kind))], types=[...new Set(edges.map(e=>e.type))];
  return (q:URLSearchParams)=>{
