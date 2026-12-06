@@ -1,3 +1,4 @@
+import {aozoraBridges} from "./aozora-batches.ts";
 import type {Entity,Relation,Source} from "./network.ts";
 import {normalizeSearch} from "../world-literature.ts";
 import {languageTrails} from "./language-trails.ts";
@@ -18,6 +19,7 @@ export const bridgePairs = [
  ["ar","en","work:catalog:world_ar-nights","work:nights-english-2021","译本书目"],
  ["en","ja","translation:natsume-soseki_kusamakura_takahashi-kazutomo","work:kusamakura","译自"],
  ["en","zh","translation:laozi_tao-te-ching_james-legge","work:tao-te-ching","译自"],
+ ...aozoraBridges,
 ] as const;
 export function editorial(e:Relation){return e.type==="主题对读"||e.type==="导读节点";}
 export const starPageSize=12;
