@@ -8,6 +8,7 @@ declare namespace Cloudflare {
     AI_MODEL_HOSTS?: string;
     AI_TASK_PROVIDERS?: string;
     ORAL_AUDIO_PROVIDER_ID?: string;
+    ORAL_AUDIO_MODEL?: string;
     AI_OPENAI_RELAY_URL?: string;
     AI_OPENAI_RELAY_TOKEN?: string;
   }

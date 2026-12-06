@@ -17,13 +17,44 @@ export function wavMetrics(bytes:Uint8Array){
 export function audioRate(transcript:string,duration:number,language='English'){
  if(language!=='English'||!transcript.trim()||/[^\u0000-\u024f\u2000-\u206f]/u.test(transcript))return {wordCount:null,wordsPerMinute:null};const wordCount=(transcript.match(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g)||[]).length;return {wordCount,wordsPerMinute:wordCount?Math.round(wordCount*60/duration):null};
 }
+export const SPEECH_DIMENSIONS={
+ pronunciation:'Pronunciation · 元音与辅音',stress:'Stress · 单词与句子重音',
+ intonation:'Intonation · 语调',connectedSpeech:'Connected Speech · 连读与弱读',
+ fluency:'Fluency · 流利度、停顿与节奏',
+} as const;
+
 export function validateAudioFeedback(input:unknown,duration:number){
- const bad=()=>new AccessError('音频模型反馈格式无效，不生成分数。',502),text=(v:unknown,n:number):v is string=>typeof v==='string'&&v.length<=n;
- if(!input||typeof input!=='object'||Array.isArray(input))throw bad();const r=input as Record<string,unknown>;
- if(typeof r.assessable!=='boolean'||!text(r.transcript,16000)||!text(r.summary,2000)||typeof r.confidence!=='string'||!['low','medium','high'].includes(r.confidence)||!Array.isArray(r.issues)||r.issues.length>20||!Array.isArray(r.practice)||r.practice.length>10||r.practice.some((s:unknown)=>!text(s,600)))throw bad();
- const pronunciation=r.pronunciation,fluency=r.fluency;if(r.assessable?(!text(pronunciation,2000)||!text(fluency,2000)):(pronunciation!==null||fluency!==null))throw bad();if(!r.assessable&&(r.transcript!==''||r.issues.length))throw bad();
- const issues=r.issues.map((value:unknown)=>{if(!value||typeof value!=='object'||Array.isArray(value))throw bad();const s=value as Record<string,unknown>;if(typeof s.startSeconds!=='number'||typeof s.endSeconds!=='number'||!Number.isFinite(s.startSeconds)||!Number.isFinite(s.endSeconds)||s.startSeconds<0||s.endSeconds<s.startSeconds||s.endSeconds>duration||!text(s.heard,300)||!text(s.advice,1000))throw bad();return {startSeconds:s.startSeconds,endSeconds:s.endSeconds,heard:s.heard,advice:s.advice};});
- return {assessable:r.assessable,transcript:r.transcript,summary:r.summary,confidence:r.confidence,pronunciation:pronunciation as string|null,fluency:fluency as string|null,issues,practice:r.practice as string[]};
+ const bad=()=>new AccessError('音频模型反馈格式无效，未生成语音评分。',502);
+ const text=(value:unknown,limit:number):value is string=>typeof value==='string'&&value.trim().length>0&&value.length<=limit;
+ if(!input||typeof input!=='object'||Array.isArray(input))throw bad();
+ const r=input as Record<string,unknown>;
+ if(typeof r.assessable!=='boolean'||typeof r.transcript!=='string'||r.transcript.length>16000||
+    !text(r.summary,2000)||!['low','medium','high'].includes(String(r.confidence))||
+    !Array.isArray(r.dimensions)||r.dimensions.length!==5||!Array.isArray(r.practice)||
+    r.practice.length>10||r.practice.some(value=>!text(value,600)))throw bad();
+ if(!r.assessable&&r.transcript!=='')throw bad();
+ const dimensions=Object.entries(SPEECH_DIMENSIONS).map(([id,name])=>{
+  const matches=r.dimensions as unknown[];
+  const entries=matches.filter((value):value is Record<string,unknown>=>!!value&&typeof value==='object'&&(value as Record<string,unknown>).id===id);
+  if(entries.length!==1)throw bad();
+  const item=entries[0],{score,reason,evidence}=item;
+  if(!text(reason,1000)||!Array.isArray(evidence)||evidence.length>3)throw bad();
+  if(score===null){if(evidence.length)throw bad();}
+  else if(!r.assessable||r.confidence==='low'||typeof score!=='number'||!Number.isInteger(score)||score<0||score>20||!evidence.length)throw bad();
+  const observations=evidence.map(value=>{
+   if(!value||typeof value!=='object')throw bad();
+   const {words,observation,advice,startSeconds,endSeconds}=value;
+   if(!text(words,160)||!text(observation,600)||!text(advice,600))throw bad();
+   if(startSeconds!==null||endSeconds!==null){
+    if(typeof startSeconds!=='number'||typeof endSeconds!=='number'||!Number.isFinite(startSeconds)||!Number.isFinite(endSeconds)||
+       startSeconds<0||endSeconds<=startSeconds||endSeconds>duration)throw bad();
+   }
+   return {words,observation,advice,startSeconds,endSeconds};
+  });
+  return {id,name,max:20,score:score as number|null,reason,evidence:observations};
+ });
+ const score=dimensions.every(item=>item.score!==null)?dimensions.reduce((sum,item)=>sum+(item.score??0),0):null;
+ return {assessable:r.assessable,transcript:r.transcript,summary:r.summary,confidence:String(r.confidence),dimensions,score,practice:r.practice as string[]};
 }
 
 export type TranscriptReview={status:"unavailable"|"manual-review"|"provisional";message:string;silentRatio:number};

@@ -23,6 +23,9 @@ export async function GET(request:Request){try{
  const enabled=available.some(Boolean);
  return reply({enabled,status:enabled?'ready':'not_configured',message:enabled?'AI 批改已就绪':'请管理员配置默认 Provider、模型及密钥（OpenAI 兼容协议）。',kinds:[...kinds],availableKinds:available.filter(Boolean),score:null});
 }catch(e){return fail(e);}}
+function gradingFingerprint(source:ReturnType<typeof gradingSource>,audioId:unknown){
+ return textHash(JSON.stringify(source.kind==='oral'&&typeof audioId==='string'?[source,audioId]:source));
+}
 export async function POST(request:Request){
  let jobId='',userId='',created=false;
  try{
@@ -31,7 +34,7 @@ export async function POST(request:Request){
   jobId='grade-'+await textHash(user.id+'|'+body.requestId);const db=adminDb();await expire(user.id);
   const prior=await db.prepare('SELECT * FROM ai_grading_jobs WHERE id=? AND owner_id=?').bind(jobId,user.id).first<any>();if(prior){if(prior.record_id!==body.recordId||prior.question_id!==(body.questionId||''))throw new AccessError('请求编号不能用于另一份作答。',409);return reply(present(prior),prior.status==='pending'?202:200);}
   const record=await getRecord(body.recordId,user);if(record.revision!==body.expectedRevision)throw new AccessError('作答已更新，请刷新后重新发起批改。',409);
-  const source=gradingSource(record,body.questionId||''),sourceHash=await textHash(JSON.stringify(source)),provider=await providerForTask(source.kind as 'writing'|'translation'|'oral');
+  const source=gradingSource(record,body.questionId||''),sourceHash=await gradingFingerprint(source,record.payload.audioId),provider=await providerForTask(source.kind as 'writing'|'translation'|'oral');
   if(!isOpenAIProtocol(provider.protocol))throw new AdminInputError('默认 Provider 须使用 OpenAI Chat Completions / Responses 协议。');modelListUrl(provider.baseUrl,env.AI_MODEL_HOSTS);
   const now=new Date().toISOString();try{await db.prepare("INSERT INTO ai_grading_jobs(id,owner_id,record_id,question_id,source_hash,kind,status,provider_id,model,created_at,updated_at) VALUES(?,?,?,?,?,?,'pending',?,?,?,?)").bind(jobId,user.id,record.id,body.questionId||'',sourceHash,source.kind,provider.id,provider.model,now,now).run();}catch{const concurrent=await db.prepare('SELECT * FROM ai_grading_jobs WHERE id=? AND owner_id=?').bind(jobId,user.id).first<any>();if(concurrent)return reply(present(concurrent),202);throw new AccessError('当前已有批改在进行，请等待完成。',429);}
   created=true;const task=source.kind as 'writing'|'translation'|'oral';
@@ -41,7 +44,7 @@ export async function POST(request:Request){
   if(execution.error){await db.prepare("UPDATE ai_grading_jobs SET status='failed',error=?,updated_at=? WHERE id=? AND owner_id=?").bind(execution.error,new Date().toISOString(),jobId,user.id).run();return reply({jobId,status:'failed',error:execution.error});}
   const result={assessment:execution.result,provider:{name:provider.name,model:provider.model},usage:execution.counts,gradedAt:new Date().toISOString(),sourceHash,applied:false};
   let current:any=null,sourceUnchanged=false;
-  try{current=await getRecord(record.id,user);sourceUnchanged=await textHash(JSON.stringify(gradingSource(current,body.questionId||'')))===sourceHash;}catch{/* Deleted records or cleared answers retain their result in the job only. */}
+  try{current=await getRecord(record.id,user);sourceUnchanged=await gradingFingerprint(gradingSource(current,body.questionId||''),current.payload.audioId)===sourceHash;}catch{/* Deleted records or cleared answers retain their result in the job only. */}
   if(sourceUnchanged){
    try{
     if(record.kind==='essay'){const completed={...execution.result,sourceHash:await textHash(source.answer),reviewedAt:result.gradedAt,reviewer:'AI · '+provider.name+' / '+provider.model};await updateRecord(current,{...current.payload,firstReview:current.payload.firstReview||completed,latestReview:completed,reviews:[...(current.payload.reviews||[]),completed].slice(-30),status:'reviewed'},user);}

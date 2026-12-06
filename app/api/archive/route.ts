@@ -3,7 +3,7 @@ import {principal,owned,owns,AccessError,fail,sameOrigin,readLimitedText} from '
 import {checkPrivateReferences} from '../../../lib/study-store';
 import { and, desc, eq, like, lt, or, sql } from "drizzle-orm";
 import { getDb } from "../../../db/index";
-import { archiveRecords } from "../../../db/schema";
+import { archiveRecords, oralAudio } from "../../../db/schema";
 import {textHash,validateStudyPayload} from "../../../lib/study-contracts";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +26,10 @@ export async function GET(request: Request) {
       const record = await db.select().from(archiveRecords).where(and(eq(archiveRecords.id,id),owned(archiveRecords.ownerId,user))).get();
       if(!record)return reply({error:"档案不存在"},404);
       const payload=JSON.parse(record.payload);
+      if(record.kind==='oral-attempt'&&typeof payload.audioId==='string'){
+        const audio=await db.select({size:oralAudio.size}).from(oralAudio).where(and(eq(oralAudio.id,payload.audioId),eq(oralAudio.ownerId,user.id))).get();
+        if(!audio?.size){payload.audioId=null;payload.audioFormatIssue=null;}
+      }
       return reply({...metadata(record),payload,...(record.kind==='essay'?{sourceHash:await textHash(payload.originalText||'')}:{})});
     }
     const conditions=[owned(archiveRecords.ownerId,user)];const kind=params.get('kind'),schoolId=params.get('schoolId'),query=params.get('q')?.slice(0,200);

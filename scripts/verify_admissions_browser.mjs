@@ -208,6 +208,11 @@ try{
   assert.equal(await js("document.querySelector('[name=city]').value"),'北京');
   await js("document.querySelector('.admissions-results a[href^=\"#task/\"]').click()");
   await until("location.hash.startsWith('#task/') && !!document.querySelector('#screen h1') && !document.querySelector('.admissions-workspace')");
+  await until("document.querySelector('#hub-oral-content-title')?.textContent==='内容质量' && document.querySelector('#hub-oral-sound-title')?.textContent==='声音表现'");
+  assert.equal(await js("document.querySelector('[data-ai-grade=oral]').textContent"),'按文字批改');
+  assert.equal(await js("document.querySelector('[data-audio-analyze]')?.textContent"),'分析录音与转写');
+  assert.ok(await js("document.documentElement.scrollWidth <= innerWidth + 1"),'oral mode layout overflows at '+width);
+
   await send('Page.navigate',{url:base+'/index.html#today'});
   await until("!!document.querySelector('[data-sp-add]')");
   await js("document.querySelector('[data-sp-budget]').value='65';document.querySelector('[data-sp-budget-form]').requestSubmit()");
