@@ -30,7 +30,7 @@ export const bridgePairs = [
 ] as const;
 export function editorial(e:Relation){return e.type==="主题对读"||e.type==="导读节点";}
 export const starPageSize=12;
-export function createStarIndex(nodes:Entity[],edges:Relation[],sources:Source[],bridges:ReadonlyArray<readonly [string,string,string,string,string]>=bridgePairs){
+export function createStarIndex(nodes:Entity[],edges:Relation[],sources:Source[],bridges:ReadonlyArray<readonly [string,string,string,string,string]>=bridgePairs,languageMemberships:ReadonlyArray<readonly [string,string]>=[]){
  const byId=new Map(nodes.map(n=>[n.id,n])), citations=new Map(sources.map(s=>[s.id,s]));
  const adjacent=new Map<string,Relation[]>(), memberships=new Map<string,Set<string>>();
  const labels=new Map<string,string>(languageTrails.map(t=>[t.language,t.label]));
@@ -40,6 +40,7 @@ export function createStarIndex(nodes:Entity[],edges:Relation[],sources:Source[]
  ])labels.set(code,label);
  const add=(id:string,lang:string)=>{if(!memberships.has(id))memberships.set(id,new Set());memberships.get(id)!.add(lang);};
  for(const node of nodes){if(node.language)add(node.id,node.language);}
+ for(const [id,language] of languageMemberships)add(id,language);
  for(const e of edges){
   for(const id of new Set([e.from,e.to])){if(!adjacent.has(id))adjacent.set(id,[]);adjacent.get(id)!.push(e);}
   if(e.type==="导读节点"&&e.from.startsWith("guide:language:"))add(e.to,e.from.slice(15));
@@ -91,7 +92,7 @@ export function createStarIndex(nodes:Entity[],edges:Relation[],sources:Source[]
   if(view==="overview"){
    const describe=(b:typeof bridgeEdges[number])=>({...b,edge:detail(b.edge)});
    const overviewBridges=bridgeEdges.filter((_,i)=>[0,1,3,6].includes(i));
-   return {clusters,kinds,types,bridges:overviewBridges.map(describe),galaxyBridges:sectorRoutes.map(describe)};
+   return {clusters,kinds,types,nodeCount:nodes.length,edgeCount:edges.length,bridges:overviewBridges.map(describe),galaxyBridges:sectorRoutes.map(describe)};
   }
   if(view==="cluster"||view==="search"){
    const words=normalizeSearch(q.get("q")??"").split(/\s+/).filter(Boolean);

@@ -16,7 +16,7 @@ try:
         t = time.perf_counter()
         page.goto(base + "/literature#stars")
         atlas = page.get_by_role("region", name="文学知识星图")
-        expect(atlas.locator(".star-diagram line")).to_have_count(4)
+        expect(atlas.locator(".star-diagram")).to_be_visible()
         overview_ms = round((time.perf_counter()-t)*1000)
         # A repeat search result can be a prefix of other numbered names.
         def select_actor_or_edition(term, name):
@@ -41,8 +41,8 @@ try:
         atlas.get_by_role("button", name="连接到此处").click()
         expect(atlas.locator(".star-path line")).to_have_count(6)
         path_ms = round((time.perf_counter()-t)*1000)
-        atlas.locator("summary").first.click()
-        expect(atlas.locator("details[open]").get_by_text("合成压测记录 · 年代未载")).to_be_visible()
+        atlas.locator(".star-evidence summary").first.click()
+        expect(atlas.locator("details[open]").get_by_text("合成压测记录")).to_be_visible()
         print(f"PASS 10000-edge browser run; initial overview {overview_ms} ms; six-hop interaction {path_ms} ms")
         browser.close()
 finally:

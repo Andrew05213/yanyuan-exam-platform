@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {entities,relations,sources} from "../app/literature/atlas/network.ts";
-import {queryStars} from "../app/literature/atlas/star-domain.ts";
+import {queryCatalogStars} from "../app/literature/atlas/star-domain.ts";
 import {bridgePairs} from "../app/literature/atlas/star-index.ts";
 const tally=values=>Object.fromEntries([...Map.groupBy(values,x=>x)].map(([k,v])=>[k,v.length]));
 const authorshipIds=new Set(relations.filter(e=>e.type==="创作"||e.type==="传统署名").map(e=>e.from));
@@ -20,7 +20,7 @@ console.log(JSON.stringify({
  versionLanguages:tally(entities.filter(n=>n.kind==="译本"||n.kind==="版本").map(n=>n.versionLanguage??"und")),byEvidenceStatus:tally(relations.map(e=>e.status)),
  explicitlyIdentifiedBridges:bridgePairs.length
 },null,2));
-const query=p=>queryStars(new URLSearchParams(p));
+const query=p=>queryCatalogStars(new URLSearchParams(p));
 const path=(id,target)=>query({stars:"path",id,target}).edges;
 assert.deepEqual(path("author:tagore","author:yeats").map(e=>e.type),["翻译","作序"]);
 assert.deepEqual(path("author:kawabata","work:everlasting-sorrow").map(e=>e.type),["自述亲近","文学影响"]);
@@ -36,7 +36,7 @@ assert.deepEqual(home.map(e=>e.type),["译自","版本收录"]);
 assert.equal(home[0].left.id,"translation:aozora:59433");
 assert.equal(home[0].citation.license,"CC BY 4.0（书目卡元数据）");
 assert.equal(query({stars:"local",id:"work:lu-xun-home"}).edges.filter(e=>e.type==="译自").length,2);
-assert.equal(query({stars:"local",id:"work:poe-rue-morgue"}).edges.filter(e=>e.type==="译自").length,2);
+assert.equal(query({stars:"local",id:"work:poe-rue-morgue"}).edges.filter(e=>e.type==="译自"&&e.left.versionLanguage==="ja").length,2);
 assert.equal(query({stars:"local",id:"author:catalog:research_13"}).edges.filter(e=>e.to==="translation:aozora:2076").length,1);
 assert.equal(query({stars:"search",q:"岡倉天心"}).nodes[0].id,"author:okakura-kakuzo");
 assert.equal(query({stars:"local",id:"work:catalog:research_17"}).focus.workId,"research_17");
@@ -122,8 +122,8 @@ assert.ok(query({stars:"search",q:"拉丁美洲 十四行诗",kind:"作品",lang
 assert.ok(uniqueRelations.size>=7500,"7,500 distinct sourced relations");
 
 assert.ok(uniqueRelations.size>10000,"more than 10,000 unique sourced facts");
-for(const [lang,expected] of [["zh",136],["es",394]]){
- assert.equal(entities.filter(n=>n.kind==="作品"&&n.originalLanguage===lang).length,expected,"paused original-language batch");
+for(const [lang,expected] of [["zh",138],["es",442]]){
+ assert.equal(entities.filter(n=>n.kind==="作品"&&n.originalLanguage===lang).length,expected,"original-language total including the sourced reading entries");
 }
 for(const [work,translation,edition,language] of [
  ["work:catalog:world_ru-onegin","translation:located:pg:23997","edition:located:pg:23997","ru"],
@@ -157,7 +157,7 @@ assert.match(nineCloud[0].evidence,/底稿语种为韩语/);
 assert.equal(query({stars:"local",id:nineCloud[0].from,type:"翻译"}).total,2);
 assert.equal(query({stars:"search",q:"구운몽",kind:"作品"}).total,1);
 
-for(const [language,count] of [["ru",30],["ko",15]]){
+for(const [language,count] of [["ru",31],["ko",15]]){
  assert.equal(entities.filter(n=>n.kind==="作品"&&n.originalLanguage===language).length,count);
 }
 assert.ok(uniqueRelations.size>=10248,"retain the existing eligible baseline");
@@ -171,3 +171,178 @@ for(const [work,edition,language,source] of [
  assert.ok(edges[0].citation.url.endsWith(source));
 }
 assert.equal(path("work:pushkin:prophet","edition:located:pg:54991-monument").length,2);
+
+// The default star API is an evidence-backed projection of the complete catalogue.
+const {queryStars,mainnetNodes,mainnetEdges}=await import("../app/literature/atlas/star-domain.ts");
+const {entryArticles,featureArticle,passageParts}=await import("../app/literature/atlas/star-articles.ts");
+const main=params=>queryStars(new URLSearchParams(params));
+const local=id=>main({stars:"local",id});
+const closeness=(from,to)=>main({stars:"path",id:from,target:to}).edges;
+const overview=main({stars:"overview"});
+assert.equal(overview.nodeCount,main({stars:"search"}).total);
+assert.equal(overview.edgeCount,mainnetEdges.length);
+// Admit the exactly enumerated works and credit edges. Keep the catalogue's
+// original ten-percent limits for auxiliary nodes and non-credit edges.
+const auxiliaryNodes=mainnetNodes.filter(node=>node.kind!=="作品");
+const auxiliaryEdges=mainnetEdges.filter(edge=>!["创作","传统署名"].includes(edge.type));
+assert.ok(auxiliaryNodes.length<entities.length/10);
+assert.ok(auxiliaryEdges.length<relations.length/10);
+assert.ok(overview.nodeCount<=1280);
+assert.ok(overview.edgeCount<=1380);
+assert.ok(!overview.kinds.some(kind=>["版本","地点","机构"].includes(kind)));
+assert.ok(!overview.types.some(type=>["版本收录","数字化底本","底本出版","出版地","获奖","导读节点","主题对读"].includes(type)));
+assert.ok(mainnetNodes.every(n=>mainnetEdges.some(e=>e.from===n.id||e.to===n.id)));
+const sourcesById=new Map(sources.map(s=>[s.id,s]));
+assert.ok(mainnetEdges.every(e=>e.evidence&&sourcesById.get(e.source)?.url&&sourcesById.get(e.source)?.locator));
+assert.equal(main({stars:"search",q:"青空文库 2525"}).total,0);
+assert.equal(main({stars:"search",q:"新潮社"}).total,0);
+assert.throws(()=>local("edition:aozora:2525"));
+assert.throws(()=>closeness("work:poe-gold-bug","edition:aozora:2525"));
+const book=main({stars:"evidence",id:"translation:aozora:2525"});
+assert.ok(book.edges.some(e=>e.type==="版本收录"&&e.from==="edition:aozora:2525"));
+assert.ok(local("translation:aozora:2525").edges.every(e=>e.from!=="edition:aozora:2525"));
+assert.deepEqual(closeness("author:tagore","author:yeats").map(e=>e.type),["翻译","作序"]);
+assert.deepEqual(closeness("work:gim-manjung:nine-cloud-dream","translation:located:ltikorea:414250").map(e=>e.type),["译自"]);
+assert.equal(local("work:catalog:research_17").focus.workId,"research_17");
+assert.equal(local("work:catalog:research_8").focus.workId,"research_8");
+
+const debate="event:novel-plot-debate-1927";
+const plot="work:akutagawa:bungeiteki";
+assert.deepEqual(closeness(plot,"work:poe-usher").map(e=>e.type),["论争文本","参与","翻译","译自"]);
+assert.ok(local(debate).edges.some(e=>e.from==="author:akutagawa"&&e.citation.id==="plot-kodansha"));
+const poetNotes=local("work:verlaine:poetes-maudits").edges.filter(e=>e.type==="评论与推介");
+assert.deepEqual(poetNotes.map(e=>e.to).sort(),["author:corbiere","author:mallarme","author:rimbaud"]);
+assert.ok(poetNotes.every(e=>e.citation.id==="poetes-bnf"));
+assert.ok(mainnetEdges.every(e=>!["author:corbiere","author:mallarme","author:rimbaud"].includes(e.from)||
+ !["author:corbiere","author:mallarme","author:rimbaud"].includes(e.to)));
+assert.deepEqual(closeness("work:zola:jaccuse","author:anatole-france").map(e=>e.type),["发文介入","请求复审","签署请愿"]);
+assert.ok(local("event:dreyfus-affair").edges.some(e=>e.type==="作品再现"&&e.citation.id==="guermantes-text"));
+const articleTargets=paragraphs=>new Set(paragraphs.flatMap(p=>passageParts(p).flatMap(part=>typeof part==="string"?[]:[part.id])));
+const entries=Object.entries(entryArticles);
+assert.ok(entries.length>=40 && featureArticle.length>=7);
+const direct=new Set(mainnetEdges.flatMap(e=>[e.from+"|"+e.to,e.to+"|"+e.from]));
+for(const [id,paragraphs] of entries){
+ const targets=articleTargets(paragraphs);
+ assert.ok(targets.size>=2,id+" has at least two documented reading directions");
+ for(const target of targets)assert.ok(direct.has(id+"|"+target),id+" → "+target);
+ for(const paragraph of paragraphs){
+  assert.ok(paragraph.sources.length>0);
+  for(const source of paragraph.sources)assert.ok(local(id).articleSources[source]?.url,id+" → "+source);
+ }
+}
+for(const section of featureArticle){
+ for(const target of articleTargets(section.paragraphs))assert.ok(local(target).focus.id===target);
+ for(const paragraph of section.paragraphs)for(const source of paragraph.sources)assert.ok(overview.articleSources[source]?.url);
+}
+const crossTopicConnections=[
+ ["work:aozora-179","work:konjaku-monogatari","改编","konjaku-grove"],
+ ["author:catalog:world_es-ficciones","translation:akutagawa:rosenberg-selection","阅读引介","akutagawa-borges-epilogue"],
+ ["work:cortazar:62","work:cortazar:hopscotch","承接与改造","cortazar-62-origin"],
+ ["work:faulkner:as-i-lay-dying","work:marquez:leaf-storm","文学影响","leaf-storm-faulkner"],
+ ["work:fuentes:old-gringo","author:aozora-1066","作品再现","fuentes-gringo-peden"],
+ ["work:balzac:lost-illusions","author:hugo","题献","balzac-illusions-furne"],
+ ["work:lu-xun-tomorrow","work:pg:27166","结集收录","nahan-contents"],
+ ["author:lu-xun","work:gogol:dead-souls","阅读引介","luxun-dead-souls-pictures"],
+ ["author:catalog:research_8","translation:genji:tanizaki-chuko","翻译","genji-tanizaki"],
+ ["translation:genji:tanizaki-chuko","work:genji","译自","genji-tanizaki"],
+ ["work:mallarme:mystere-dans-les-lettres","work:proust:contre-obscurite","回应","mallarme-debate"],
+];
+for(const [from,to,type,source] of crossTopicConnections){
+ assert.ok(mainnetEdges.some(e=>e.from===from&&e.to===to&&e.type===type&&e.source===source));
+}
+console.log("Linked articles:",entries.length,"entries,",entries.reduce((sum,[,ps])=>sum+articleTargets(ps).size,0),"distinct paragraph continuations.");
+assert.ok(entities.filter(e=>e.kind==="作品").length>=1749);
+assert.ok(uniqueRelations.size>=10572);
+assert.ok(entries.length>=200);
+for(const [from,to,types] of [
+ ["work:aozora-1927","work:oe:silent-cry",["译自","翻译","翻译","译自"]],
+ ["work:asturias:president","work:catalog:world_fr-madame",["译自","作序","创作","评论与推介"]],
+ ["work:aozora-1567","work:schiller:burgschaft",["改编","译自"]],
+ ["work:borges:pierre-menard","work:cervantes:堂吉诃德",["引用"]],
+]){
+ const steps=closeness(from,to);
+ assert.deepEqual(steps.map(edge=>edge.type),types);
+ assert.ok(steps.every(edge=>edge.citation.url.startsWith("https://")));
+}
+console.log("Curated reading network:",overview.nodeCount,"nodes,",overview.edgeCount,"edges.");
+
+
+// A credited author must have an enrolled original. Story collections, standalone
+// stories, and a bibliography's series volumes have intentionally different scope.
+const {mainnetSelection}=await import("../app/literature/atlas/star-domain.ts");
+const {measureSelectedWorks}=await import("../app/literature/atlas/selection-metrics.ts");
+const selection=measureSelectedWorks(mainnetNodes,mainnetEdges);
+assert.deepEqual(overview.selection,mainnetSelection);
+assert.equal(selection.summary.authors,200);
+assert.equal(selection.summary.creditedWorks,600);
+assert.ok(!selection.owners.has("work:konjaku-monogatari"));
+for(const id of ["work:eltec:FRA00502","work:eltec:FRA00503"]){
+ assert.ok(entities.some(n=>n.id===id));
+ assert.ok(!selection.owners.has(id));
+}
+for(const id of ["work:balzac:lost-illusions","work:balzac:courtesans"]){
+ assert.ok(selection.owners.get(id)?.has("author:aozora-1850"));
+}
+const canonicalNames=new Map(mainnetNodes.map(node=>[node.id,node]));
+const normalizeTitle=name=>name.toLowerCase().normalize("NFKD").replace(/\p{M}|[^\p{L}\p{N}]/gu,"");
+const creditedWorkKeys=[...selection.owners].map(([id,owners])=>{
+ const node=canonicalNames.get(id);
+ return JSON.stringify([node.originalLanguage,normalizeTitle(node.name),[...owners].sort()]);
+});
+assert.equal(new Set(creditedWorkKeys).size,600);
+const creditedAuthorNames=[...selection.creditedAuthors].map(id=>normalizeTitle(canonicalNames.get(id).name));
+assert.equal(new Set(creditedAuthorNames).size,200);
+assert.ok(!selection.owners.has("work:tang:du-zichun"));
+assert.ok(!selection.owners.has("work:tang:ren-hu"));
+assert.ok(!selection.owners.has("translation:miyazawa:restaurant-bester"));
+assert.ok(selection.owners.has("work:rabasa:quartet"));
+for(const id of ["work:bibacme:W223","work:bibacme:W224","work:bibacme:W225","work:bibacme:W226"]){
+ assert.ok(mainnetNodes.some(node=>node.id===id&&node.genre==="系列分部"));
+ assert.ok(!selection.selectedWorks.has(id));
+}
+assert.ok(selection.owners.has("work:aozora-1927")&&selection.owners.has("work:miyazawa:restaurant-collection"));
+assert.ok(selection.summary.withLiteraryConnection>=311&&selection.summary.withBranches>=70);
+assert.ok(selection.creditedAuthors.has("author:mishima"));
+assert.ok(selection.creditedAuthors.has("author:nobel:615"));
+assert.ok(!selection.creditedAuthors.has("author:constance-garnett"));
+assert.ok(selection.selectedWorks.has("work:catalog:research_22"));
+assert.ok(!selection.selectedWorks.has("work:mishima:spring-snow"));
+assert.ok(selection.selectedWorks.has("work:aozora-2232"));
+assert.ok(!mainnetNodes.some(n=>n.id==="work:wilde:happy-prince"));
+assert.ok(selection.owners.get("work:catalog:world_es-ficciones").has("author:catalog:world_es-ficciones"));
+assert.ok(!selection.owners.has("work:bilara:dn1"));
+assert.ok(!selection.owners.has("work:korean:sim-cheong"));
+assert.equal(closeness("work:dostoevsky:three-tales-poe","work:poe-black-cat")[0].type,"阅读引介");
+assert.equal(closeness("author:kawabata","work:mishima:tobacco")[0].type,"推介发表");
+assert.equal(closeness("work:poe-marie-roget","work:poe-rue-morgue")[0].type,"系列续篇");
+assert.ok(selection.neighbors.get("work:neruda:macchu-picchu").has("work:neruda:canto-general"));
+console.log("Qualified selection:",JSON.stringify(mainnetSelection));
+
+
+// The expansion connects existing author identities through documentary credits.
+const focusCounts=new Map();
+for(const [id,minimum] of [
+ ["author:garcia-marquez",6],["author:cortazar",5],["author:carlos-fuentes",5],["author:nobel:854",8],
+ ["author:oe",6],["author:kawabata",8],["author:nobel:641",3],
+]){
+ const works=[...selection.owners].filter(([,credits])=>credits.has(id));
+ focusCounts.set(id,works.length);
+ assert.ok(works.length>=minimum,id+" original-work coverage");
+}
+for(const [author,translation,work] of [
+ ["author:lysander-kemp","translation:boom:aura","work:fuentes:aura"],
+ ["author:lysander-kemp","translation:boom:time-hero","work:llosa:city-dogs"],
+ ["author:gregory-rabassa","translation:boom:solitude","work:catalog:world_es-soledad"],
+ ["author:gregory-rabassa","translation:boom:hopscotch","work:cortazar:hopscotch"],
+ ["author:john-nathan","translation:japan:personal-matter","work:oe:personal-matter"],
+ ["author:john-nathan","translation:japan:sailor","work:mishima:sailor"],
+ ["author:john-nathan","translation:japan:light-dark","work:aozora-782"],
+]){
+ assert.ok(mainnetEdges.some(e=>e.from===author&&e.to===translation&&e.type==="翻译"));
+ assert.ok(mainnetEdges.some(e=>e.from===translation&&e.to===work&&e.type==="译自"));
+ assert.ok(!selection.creditedAuthors.has(author));
+ assert.ok(!selection.selectedWorks.has(translation));
+}
+assert.equal(closeness("work:llosa:temptation","work:catalog:world_fr-miserables")[0].type,"评论与推介");
+assert.ok(!selection.owners.has("work:boom:revolution-debate"));
+console.log("Regional original works per author:",JSON.stringify(Object.fromEntries(focusCounts)));

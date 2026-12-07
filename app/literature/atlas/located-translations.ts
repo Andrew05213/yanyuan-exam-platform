@@ -25,6 +25,9 @@ const lermontov=["lermontov","米哈伊尔·莱蒙托夫","Михаил Лерм
 
 type RussianWork=readonly [number,string,string,string,string,Credit,readonly Credit[],string?];
 const russianWorks:RussianWork[]=[
+ [2600,"tolstoy:战争与和平","战争与和平","Война и мир","War and Peace",tolstoy,[["aylmer-maude","Aylmer Maude"],["louise-maude","Louise Maude"]],"长篇小说"],
+ [2554,"catalog:world_ru-crime","罪与罚","Преступление и наказание","Crime and Punishment",dostoevsky,[garnett],"小说"],
+ [7986,"catalog:world_ru-cherry","樱桃园","Вишнёвый сад","The Cherry Orchard",chekhov,[["julius-west","Julius West"]],"戏剧"],
  [23058,"pushkin:queen-of-spades","黑桃皇后","Пиковая дама","The Queen of Spades",pushkin,[["h-twitchell","H. Twitchell"]],"短篇小说"],
  [5089,"pushkin:boris-godunov","鲍里斯·戈都诺夫","Борис Годунов","Boris Godunov",pushkin,[["alfred-hayes","Alfred Hayes"]],"诗体戏剧"],
  [913,"lermontov:hero-of-our-time","当代英雄","Герой нашего времени","A Hero of Our Time",lermontov,[["marr-murray","Marr Murray"],["jh-wisdom","J. H. Wisdom"]],"小说"],
@@ -48,6 +51,7 @@ const russianWorks:RussianWork[]=[
  [52468,"gorky:lower-depths","底层","На дне","The Lower Depths",["gorky","马克西姆·高尔基","Максим Горький"],[["jenny-covan","Jenny Covan"]],"戏剧"],
 ];
 const containedRussian:Record<number,string>={
+ 7986:"Plays by Anton Chekhov, Second Series / The Cherry Orchard",
  13415:"The Lady with the Dog and Other Stories / 首篇",13505:"The Duel and Other Stories / 首篇",
  56878:"First Love, and Other Stories / 首篇",8597:"A Sportsman's Sketches / Volume I",
  36034:"White Nights, and Other Stories / 首篇",
@@ -122,6 +126,21 @@ const koreanWorks:Witness[]=[
 ];
 const records:Witness[]=[
  ...russianBatches,...pushkinPoems,...koreanWorks,
+ {id:"prh:9780679761044",work:"kawabata:雪国",title:"雪国",aliases:["雪國","Snow Country"],original:"ja",genre:"长篇小说",
+  author:["kawabata","川端康成","Yasunari Kawabata"],translators:[["edward-seidensticker","Edward G. Seidensticker"]],
+  translated:"《雪国》赛登施蒂克英译",language:"en",source:"https://www.penguinrandomhouse.com/books/90459/snow-country-by-yasunari-kawabata/9780679761044/",
+  publisher:"Penguin Random House",locator:"By Yasunari Kawabata / Translated by Edward G. Seidensticker；ISBN 9780679761044",
+  note:"出版社页分别署原作者和具名英译者。"},
+ {id:"nobel:kawabata-thousand-cranes",work:"kawabata:thousand-cranes",title:"千只鹤",aliases:["千羽鶴","Thousand Cranes"],original:"ja",genre:"长篇小说",
+  author:["kawabata","川端康成","Yasunari Kawabata"],translators:[["edward-seidensticker","Edward G. Seidensticker"]],
+  translated:"《千只鹤》赛登施蒂克英译",language:"en",source:"https://www.nobelprize.org/prizes/literature/1968/kawabata/bibliography/",
+  publisher:"诺贝尔奖官网",locator:"Translations / Snow Country ; and, Thousand Cranes : the Nobel Prize Edition of Two Novels / translated by Edward G. Seidensticker",
+  note:"诺奖书目中的两部小说合刊共用同一译者署名；两部原作与译文各自建条。"},
+ {id:"pg:42704",work:"wilde:salome",title:"莎乐美",aliases:["Salomé"],original:"fr",genre:"独幕悲剧",
+  author:["aozora-332","ワイルドオスカー","Oscar Wilde"],translators:[["alfred-bruce-douglas","阿尔弗雷德·布鲁斯·道格拉斯","Alfred Bruce Douglas"]],
+  translated:"《莎乐美》道格拉斯英译",language:"en",source:"https://www.gutenberg.org/cache/epub/42704/pg42704-images.html",
+  publisher:pg,locator:"Translator；题名页 Translated from the French of Oscar Wilde；Ross 导言",
+  edition:"Project Gutenberg 42704",note:"馆藏页列出法语原作者、具名英语译者、导言作者和插图作者。"},
  {...nineCloudWork,id:"ltikorea:414250",author:["gim-manjung","金万重","김만중"],
   translators:[["anna-artemeva","Анна Андреевна Артемьева","А. А. Артемьева"],["gennady-rachkov","Геннадий Евгеньевич Рачков","Г. Рачков"]],
   translated:"Облачный сон девяти（1961 双人俄译）",language:"ru",source:"https://library.ltikorea.or.kr/translatedbooks/414250",

@@ -1,8 +1,13 @@
+import {continuityEntities,continuityRelations,continuitySources} from "./reading-continuity.ts";
+import {connectionEntities,connectionRelations,connectionSources} from "./reading-connections.ts";
+import {regionalEntities,regionalRelations,regionalSources} from "./reading-regions.ts";
+import {expansionEntities,expansionRelations,expansionSources} from "./reading-expansion.ts";
 import {keatsPublication} from "./keats-publication.ts";
 import {saritBatches} from "./sarit-batches.ts";
 import {bilaraBatches} from "./bilara-batches.ts";
 import {perseusBatches} from "./perseus-batches.ts";
 import {locatedTranslationBatches} from "./located-translations.ts";
+import {readingEntities,readingRelations,readingSources} from "./mainnet-reading.ts";
 import {frenchEntities,frenchRelations,frenchSources} from "./french-currents.ts";
 import {expandedLiteratureBatches} from "./expanded-literature-batches.ts";
 import {classicalBatches} from "./classical-batches.ts";
@@ -24,7 +29,13 @@ export type Relation={from:string;to:string;type:string;source:string;evidence:s
 export const entities:Entity[]=[];
 export const relations:Relation[]=[];
 export const sources:Source[]=atlasSources.map(s=>({...s,locator:s.note,language:"见原资料",year:"未载",editor:s.publisher}));
-export const definitions:Record<string,string>={底本出版:"书目登记的版本出版者",数字版发行:"书目登记的数字版本发行者",版本依据:"电子版本注明采用的纸本",出版地:"版次书目注明的出版地",译本版本:"出版目录定位到此作品的外语版本",结集收录:"单篇作品载在已有作品集",数字化底本:"电子版本录入所采用的具体印本",传统署名:"版本沿用的传统署名",译自:"该译本对应的原作",主要参考译本:"出版说明明示该译本主要参考另一个译本",版本收录:"该版本收录的文本",创作:"作者创作作品",编纂:"书目确认的选编或编纂角色",翻译:"译者完成指定译本",改编:"以已有作品为基础创作新作",师承:"文献记载的直接教习",交往:"有记录的人际接触",论争:"针对明确议题的公开争论",思想影响:"有传播与接受证据的观念影响",文学影响:"有文献依据的文学接受",引用:"作品明确引用其他作品",参与:"参与事件或运动",发生地:"作品叙事空间",所属作品:"人物出现于作品",思想关联:"有来源的思想解读",经历地点:"作家在当地的经历",作序:"为指定版本撰写序言",出版:"机构出版指定版本",引入:"讲演或作品引述已有文本",回应:"后作明确回应前作",自述亲近:"作者明确表达思想或精神亲近",接受:"可查证的出版、阅读或传播记录",传承:"资料记载的思想或学派传承",反拨:"后起流派有依据地反对早期写作惯例",流派支系:"较广泛运动中的文学支系",承接与改造:"吸收并重新发展既有主张",翻译接受:"通过译作形成的文学接受",先驱:"文献辨认的先行者",流派关联:"资料支持的作家与流派关联",推动:"参与组织或发展某种文学实践",纲领文本:"公开提出流派主张的文本",举例:"资料用该作品说明流派特征",形式借鉴:"跨文本或传统的写作形式借鉴",文学接受:"有资料支持的阅读、致意或接受",审美对照:"资料所作的观念或表现对照",同代并行:"同时期并行活动的文学流派",导读节点:"和知 AI 所编语种阅读路线中的条目",主题对读:"面向阅读的主题对照",形式关联:"资料支持的作品与体裁关联",译本书目:"馆藏或出版目录记录的版本",获奖:"官方奖项档案记录的授予结果",目录署名:"站内文学目录所登记的署名"};
+export const definitions:Record<string,string>={底本出版:"书目登记的版本出版者",数字版发行:"书目登记的数字版本发行者",版本依据:"电子版本注明采用的纸本",出版地:"版次书目注明的出版地",译本版本:"出版目录定位到此作品的外语版本",结集收录:"单篇作品载在已有作品集",数字化底本:"电子版本录入所采用的具体印本",传统署名:"版本沿用的传统署名",译自:"该译本对应的原作",选译收录:"具名编选的译文选集收录这部原作的译文",主要参考译本:"出版说明明示该译本主要参考另一个译本",版本收录:"该版本收录的文本",创作:"作者创作作品",编纂:"书目确认的选编或编纂角色",翻译:"译者完成指定译本",改编:"以已有作品为基础创作新作",师承:"文献记载的直接教习",交往:"有记录的人际接触",论争:"针对明确议题的公开争论",思想影响:"有传播与接受证据的观念影响",文学影响:"有文献依据的文学接受",引用:"作品明确引用其他作品",参与:"参与事件或运动",发生地:"作品叙事空间",所属作品:"人物出现于作品",思想关联:"有来源的思想解读",经历地点:"作家在当地的经历",作序:"为指定版本撰写序言",出版:"机构出版指定版本",引入:"讲演或作品引述已有文本",回应:"后作明确回应前作",自述亲近:"作者明确表达思想或精神亲近",接受:"可查证的出版、阅读或传播记录",传承:"资料记载的思想或学派传承",反拨:"后起流派有依据地反对早期写作惯例",流派支系:"较广泛运动中的文学支系",承接与改造:"吸收并重新发展既有主张",翻译接受:"通过译作形成的文学接受",先驱:"文献辨认的先行者",流派关联:"资料支持的作家与流派关联",推动:"参与组织或发展某种文学实践",纲领文本:"公开提出流派主张的文本",举例:"资料用该作品说明流派特征",形式借鉴:"跨文本或传统的写作形式借鉴",文学接受:"有资料支持的阅读、致意或接受",审美对照:"资料所作的观念或表现对照",同代并行:"同时期并行活动的文学流派",导读节点:"和知 AI 所编语种阅读路线中的条目",主题对读:"面向阅读的主题对照",形式关联:"资料支持的作品与体裁关联",译本书目:"馆藏或出版目录记录的版本",获奖:"官方奖项档案记录的授予结果",目录署名:"站内文学目录所登记的署名",
+ 论争文本:"在公开论争中发表的文本",评论与推介:"评论者介绍作品或作家",赠阅:"有资料记录的赠书或赠阅",
+ 发文介入:"通过公开发表的文字介入事件",请求复审:"请愿直接要求复审案件",签署请愿:"档案列明的请愿署名",
+ 作品再现:"作品中可定位的历史事件再现",所属套书:"书目明确收录该卷的套书",
+ 人物再现:"同一具名虚构人物在不同作品中出现",题献:"原作卷首将作品献给具名对象",系列续篇:"有文献支持的叙事承接",系列次序:"有书目依据的系列阅读次序",阅读引介:"导言或编者为读者介绍原作",推介发表:"创作者明确回忆或记录的发表推荐",
+ 文学交往:"有公开文献记录的实际来往",指导阅读:"资料记载的赠书、阅读启发或写作鼓励",
+};
 function node(id:string,name:string,kind:Kind,alias="",country=""){entities.push({id,name,kind,alias,country});}
 function edge(from:string,to:string,type:string,source:string,evidence:string,year?:number,status="有资料支持，待复核"){relations.push({from,to,type,source,evidence,year,status});}
 for(const p of atlasPlaces)node("place:"+p.id,p.name,"地点",p.localName,p.country);
@@ -142,6 +153,9 @@ for(const [id,kind] of [["work:song-offerings","译本"],["work:nights-english-2
 }
 const shakuntala=byId.get("work:catalog:world_sa-shakuntala");
 if(shakuntala){shakuntala.language="sa";shakuntala.originalLanguage="sa";}
+for(const n of [...readingEntities,...expansionEntities,...regionalEntities,...connectionEntities,...continuityEntities])mergeCatalogEntity(n);
+relations.push(...readingRelations,...expansionRelations,...regionalRelations,...connectionRelations,...continuityRelations);
+sources.push(...readingSources,...expansionSources,...regionalSources,...connectionSources,...continuitySources);
 for(const n of entities)if(n.kind==="作品"&&n.language)n.originalLanguage??=n.language;
 
 export const domainEntity=(id:string)=>byId.get(id);

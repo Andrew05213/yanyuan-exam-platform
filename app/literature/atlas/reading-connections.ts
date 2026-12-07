@@ -1,0 +1,181 @@
+import type {Entity, Relation, Source} from "./network.ts";
+
+const rows=[
+ ["ndl-akutagawa","芥川龍之介｜近代日本人の肖像","日本国立国会图书馆","ja","https://www.ndl.go.jp/portrait/datas/224","人物介绍：1916 年《鼻》得到夏目漱石认可。"],
+ ["akutagawa-du-zichun","芥川龍之介の『杜子春』に就いて","日本比较文学会","ja","https://www.jstage.jst.go.jp/article/hikaku/8/0/8_12/_article/-char/en","论文关于芥川《杜子春》与同名中国故事的比较。"],
+ ["dazai-schiller","太宰治《奔跑吧，梅勒斯》的原案","日本国立国会图书馆参考咨询数据库","ja","https://crd.ndl.go.jp/reference/entry/index.php?id=1000034123&page=ref_view","回答列出席勒《人质》及太宰治所用小栗孝则日译。"],
+ ["miyazawa-ihatev","宮沢賢治《注文の多い料理店》","日本国立信息学研究所 CiNii Books","ja","https://ci.nii.ac.jp/ncid/BA45361934","收录内容及说明，记录宫泽贤治生前的同名九篇童话集。"],
+ ["miyazawa-contents","注文の多い料理店","新潮社","ja","https://www.shinchosha.co.jp/book/109206/","目录及出版说明分别列出童话集全编与后选作品。"],
+ ["nakajima-tiger","中島敦「山月記」の研究","日本学术机构知识库数据库","ja","https://irdb.nii.ac.jp/01375/0005777512","副题与摘要明确比较《山月记》及其原典《人虎传》。"],
+ ["nakajima-shiji","中島敦『李陵』における「述而不作」に関する一考察","日本国立国会图书馆","ja","https://ndlsearch.ndl.go.jp/books/R000000025-I009180007382300","论文副题定位对《史记》记述的讨论。"],
+ ["ctext-shiji","史記","中国哲学书电子化计划","zh","https://ctext.org/shiji/zh","全书正文、作者及篇目索引。"],
+ ["cervantes-quixote","Don Quijote","古登堡计划","es","https://www.gutenberg.org/ebooks/2000","西语原作完整文本与作者署名。"],
+ ["miyazawa-bester","宮沢賢治作品的英语翻译","宮沢賢治の宇宙","en","https://www.kenji-world.net/english/translat/translat.html","列表第 4、6、7 项列出约翰·贝斯特译本及部分短篇目录。"],
+ ["bnf-menard","Pierre Ménard, autor del Quijote","法国国家图书馆","fr","https://catalogue.bnf.fr/ark:/12148/cb12153617r","规范作品名、副题和《虚构集》归属。"],
+ ["rulfo-cervantes","Fondo de Cultura Económica 向书信箱移交鲁尔福作品","塞万提斯学院","es","https://cervantes.org/es/sobre-nosotros/sala-prensa/notas-prensa/primera-edicion-pedro-paramo-juan-rulfo-libros-legados","移交作品中列出鲁尔福的《佩德罗·巴拉莫》与《燃烧的原野》。"],
+ ["rulfo-marquez","Juan Rulfo, un clásico mexicano de la literatura universal","墨西哥文化部","es","https://www.gob.mx/cultura/prensa/juan-rulfo-un-clasico-mexicano-de-la-literatura-universal","开头引述马尔克斯自述：穆蒂斯交给他《佩德罗·巴拉莫》后，他接着读鲁尔福的短篇集。"],
+ ["cortazar-model-rabassa","62: A Model Kit","New Directions","en","https://www.ndbooks.com/book/62-a-model-kit/","译者署名及出版简介引用卡洛斯·富恩特斯对书中城市的评论。"],
+ ["fuentes-artemio-translations","The death of Artemio Cruz","墨西哥文学百科","es","https://www.elem.mx/obra/datos/213543","1964 年萨姆·希尔曼英译与 1991 年阿尔弗雷德·麦克亚当英译分别署名。"],
+ ["asturias-maize-martin","Men of Maize","企鹅经典","en","https://www.penguinrandomhouse.com/books/750899/men-of-maize-by-miguel-angel-asturias-translated-with-an-introduction-and-notes-by-gerald-martin-foreword-by-hector-tobar/9780143138402/","杰拉尔德·马丁的译文、导言和注释，以及托瓦尔的序。"],
+ ["asturias-president-unger","Mr. President","企鹅经典","en","https://www.penguinrandomhouse.com/books/667936/mr-president-by-miguel-angel-asturias-a-new-translation-by-david-unger-foreword-by-mario-vargas-llosa-introduction-by-gerald-martin/9780143136385/","戴维·翁格尔英译；略萨写前言，杰拉尔德·马丁写导言。"],
+ ["avellaneda-sab-scott","Sab and Autobiography","得克萨斯大学出版社","en","https://utpress.utexas.edu/9780292792173/","译者署名与分别列出《萨布》和自传的目录。"],
+ ["poe-baudelaire-bnf","La chute de la maison Usher et autres histoires extraordinaires","法国国家图书馆","fr","https://catalogue.bnf.fr/ark:/12148/cb47284983d","波德莱尔译者署名与各篇法语标题。"],
+ ["poe-baudelaire-histoires","Histoires extraordinaires","法国国家图书馆","fr","https://catalogue.bnf.fr/ark:/12148/cb31126312c","波德莱尔译者署名及《玛丽·罗热疑案》法文篇名。"],
+ ["rabasa-cycle","Emilio Rabasa","墨西哥文学百科","es","https://www.elem.mx/autor/datos/2610","小说段记载四部曲和《假币》作为《第四权力》第二部，另附何塞·路易斯·马丁内斯对四卷连载叙事的解读。"],
+ ["gutierrez-montoneros","Los montoneros (continuación de El Chacho)","ARCHIVO.AR · HathiTrust","es","https://archivo.ar/item/hathitrust-txu-059173024398370/","题名明记《蒙托内罗斯》接续《查乔》。"],
+ ["dario-cantos-duke","Songs of Life and Hope / Cantos de vida y esperanza","杜克大学出版社","en","https://www.dukeupress.edu/Songs-of-Life-and-Hope-Cantos-de-vida-y-esperanza","1905 年诗集的具名完整英译，译者为威尔·德鲁沙和阿尔韦托·阿塞雷达。"],
+ ["mistral-lagar-bn","Lagar (1954)","智利国家图书馆","es","https://www.memoriachilena.gob.cl/602/w3-article-100844.html","诗集初版、分节及首篇《另一个我》的讨论。"],
+ ["neruda-estravagario-bn","Portada de Estravagario, 1958","智利国家图书馆","es","https://www.memoriachilena.gob.cl/602/w3-article-72295.html","1958 年原作封面与作者署名。"],
+ ["neruda-estravagario-reid","Extravagaria","Farrar, Straus and Giroux","en","https://us.macmillan.com/books/9780374512385/extravagaria/","原作英译署名阿拉斯泰尔·里德，出版说明详述诗集语调。"],
+ ["dazai-setting-sun-keene","The Setting Sun","New Directions","en","https://www.ndbooks.com/book/the-setting-sun/","太宰治小说及唐纳德·基恩英译署名。"],
+ ["dazai-no-longer-keene","No Longer Human","New Directions","en","https://www.ndbooks.com/book/no-longer-human/","太宰治小说及唐纳德·基恩英译署名。"],
+ ["marquez-bnb-novellas","Three novellas","英国国家书目","en","https://obnb.uk/p6721555-three-novellas","目录逐篇记录拉巴萨翻译《枯枝败叶》《一桩事先张扬的凶杀案》，伯恩斯坦翻译《没有人给他写信的上校》。"],
+ ["cortazar-manuel-rabassa","A manual for Manuel","日本国立信息学研究所 CiNii Books","en","https://ci.nii.ac.jp/ncid/BA20909895","书名页记录 Libro de Manuel 与拉巴萨的英译署名。"],
+ ["fuentes-air-hileman","Where the air is clear","瑞士国家档案馆","en","https://www.helveticarchives.admin.ch/detail.aspx?ID=1351946","档案目录明确署名萨姆·希尔曼。"],
+ ["fuentes-gringo-peden","The Old Gringo","Farrar, Straus and Giroux","en","https://us.macmillan.com/books/9780374530525/theoldgringo/","题头列佩登和富恩特斯共同英译，内容简介说明小说再现安布罗斯·比尔斯。"],
+ ["ogai-wild-goose","The Wild Goose","密歇根大学出版社","en","https://press.umich.edu/Books/T/The-Wild-Goose","作者、博顿·华兹生英译署名及作品背景。"],
+ ["ogai-historical-selection","The historical fiction of Mori Ōgai","日本国立国会图书馆","en","https://ndlsearch.ndl.go.jp/books/R100000002-I000003197718","题名列迪尔沃思与里默为总编，馆藏记录可对应原选集。"],
+ ["ogai-historical-contents","The historical fiction of Mori Ogai","Japanese Literature in English 书目","en","https://japaneseliteratureinenglish.com/translated-books/23217510-ogai-mori-the-historical-fiction-of-mori-ogai/","目录逐篇列出历史小说的日文原题和英文题名，馆藏号 23217510。"],
+ ["doyle-adventures-toc","The Adventures of Sherlock Holmes","古登堡计划","en","https://www.gutenberg.org/ebooks/1661","作者署名和 Contents 所列独立短篇。"],
+ ["doyle-memoirs-toc","The Memoirs of Sherlock Holmes","古登堡计划","en","https://www.gutenberg.org/files/834/834-h/834-h.htm","作者署名和 Contents 所列独立短篇。"],
+] as const;
+export const connectionSources:Source[]=rows.map(([id,title,publisher,language,url,locator])=>({
+ id,title,publisher,editor:publisher,language,url,locator,year:"见出处",note:locator,
+}));
+
+const schiller="author:friedrich-schiller", rulfo="author:juan-rulfo", gerald="author:gerald-martin",
+ llosa="author:nobel:854", marques="author:garcia-marquez", doyle="author:aozora-9",
+ miyazawa="author:catalog:research_19", baudelaire="author:baudelaire";
+const rabasa="author:bibacme:A101", neruda="author:nobel:645", mistral="author:nobel:615";
+const originals=[
+ [marques,"work:marquez:leaf-storm","枯枝败叶","La hojarasca","es","中篇小说","marquez-bnb-novellas"],
+ ["author:carlos-fuentes","work:fuentes:old-gringo","老美国佬","Gringo Viejo","es","长篇小说","rulfo-cervantes"],
+ [rabasa,"work:rabasa:quartet","拉瓦萨四部曲","Tetralogía de Emilio Rabasa","es","系列小说（四部作）","rabasa-cycle"],
+ [mistral,"work:mistral:lagar","榨酒坊","Lagar","es","诗集","mistral-lagar-bn"],
+ [mistral,"work:mistral:la-otra","另一个我","La otra","es","单篇诗","mistral-lagar-bn"],
+ [neruda,"work:neruda:estravagario","漫游集","Estravagario","es","诗集","neruda-estravagario-bn"],
+ [schiller,"work:schiller:burgschaft","人质","Die Bürgschaft","de","叙事诗","dazai-schiller"],
+ [rulfo,"work:rulfo:pedro-paramo","佩德罗·巴拉莫","Pedro Páramo","es","长篇小说","rulfo-cervantes"],
+ [rulfo,"work:rulfo:burning-plain","燃烧的原野","El llano en llamas","es","短篇小说集","rulfo-cervantes"],
+ [miyazawa,"work:miyazawa:restaurant-collection","要求特别多的餐厅（童话集）","イーハトヴ童話 注文の多い料理店","ja","童话集","miyazawa-ihatev"],
+ [doyle,"work:doyle:adventures","福尔摩斯冒险史","The Adventures of Sherlock Holmes","en","短篇小说集","doyle-adventures-toc"],
+ [doyle,"work:doyle:memoirs","福尔摩斯回忆录","The Memoirs of Sherlock Holmes","en","短篇小说集","doyle-memoirs-toc"],
+ [llosa,"work:llosa:perpetual-orgy","永恒的狂欢","La orgía perpetua: Flaubert y «Madame Bovary»","es","文学评论","boom-llosa"],
+] as const;
+export const connectedSeriesParts=new Set([
+ "work:bibacme:W223","work:bibacme:W224","work:bibacme:W225","work:bibacme:W226",
+]);
+
+const translators=[
+ ["author:js-bernstein","J. S. 伯恩斯坦","J. S. Bernstein"],
+ ["author:burton-watson","博顿·华兹生","Burton Watson"],
+ ["author:david-dilworth","戴维·迪尔沃思","David A. Dilworth"],
+ ["author:thomas-rimer","J. 托马斯·里默","J. Thomas Rimer"],
+ ["author:donald-keene","唐纳德·基恩","Donald Keene"],
+ ["author:alastair-reid","阿拉斯泰尔·里德","Alastair Reid"],
+ ["author:will-derusha","威尔·德鲁沙","Will Derusha"],
+ ["author:alberto-acereda","阿尔韦托·阿塞雷达","Alberto Acereda"],
+ ["author:david-unger","戴维·翁格尔","David Unger"],
+ [gerald,"杰拉尔德·马丁","Gerald Martin"],
+ ["author:sam-hileman","萨姆·希尔曼","Sam Hileman"],
+ ["author:alfred-mac-adam","阿尔弗雷德·麦克亚当","Alfred Mac Adam"],
+ ["author:nina-scott","妮娜·斯科特","Nina M. Scott"],
+ ["author:takanori-oguri","小栗孝则","小栗孝則 · Takanori Oguri"],
+] as const;
+const translations=[
+ ["translation:marquez:leaf-storm-rabassa","work:marquez:leaf-storm","《枯枝败叶》拉巴萨英译","Leaf Storm","en","author:gregory-rabassa","marquez-bnb-novellas"],
+ ["translation:marquez:chronicle-rabassa","work:marquez:chronicle","《一桩事先张扬的凶杀案》拉巴萨英译","Chronicle of a Death Foretold","en","author:gregory-rabassa","marquez-bnb-novellas"],
+ ["translation:marquez:colonel-bernstein","work:marquez:colonel","《没有人给他写信的上校》伯恩斯坦英译","No One Writes to the Colonel","en","author:js-bernstein","marquez-bnb-novellas"],
+ ["translation:cortazar:manuel-rabassa","work:cortazar:manuel","《曼努埃尔之书》拉巴萨英译","A Manual for Manuel","en","author:gregory-rabassa","cortazar-manuel-rabassa"],
+ ["translation:fuentes:air-hileman","work:fuentes:air-clear","《最明净的地区》希尔曼英译","Where the Air Is Clear","en","author:sam-hileman","fuentes-air-hileman"],
+ ["translation:fuentes:gringo-peden","work:fuentes:old-gringo","《老美国佬》佩登、富恩特斯英译","The Old Gringo","en","author:peden","fuentes-gringo-peden"],
+ ["translation:ogai:wild-goose-watson","work:aozora-45224","《雁》华兹生英译","The Wild Goose","en","author:burton-watson","ogai-wild-goose"],
+ ["translation:dazai:no-longer-keene","work:catalog:research_5","《人间失格》基恩英译","No Longer Human","en","author:donald-keene","dazai-no-longer-keene"],
+ ["translation:dazai:setting-sun-keene","work:aozora-1565","《斜阳》基恩英译","The Setting Sun","en","author:donald-keene","dazai-setting-sun-keene"],
+ ["translation:neruda:estravagario-reid","work:neruda:estravagario","《漫游集》里德英译","Extravagaria","en","author:alastair-reid","neruda-estravagario-reid"],
+ ["translation:dario:cantos-duke","work:pg:50341","《生命与希望之歌》德鲁沙、阿塞雷达英译","Songs of Life and Hope","en","author:will-derusha","dario-cantos-duke"],
+ ["translation:miyazawa:railway-bester","work:catalog:research_19","《银河铁道之夜》贝斯特英译","Night Train to the Stars","en","author:john-bester","miyazawa-bester"],
+ ["translation:miyazawa:restaurant-bester","work:aozora-1927","《要求特别多的餐厅》贝斯特英译","The Restaurant of Many Orders","en","author:john-bester","miyazawa-bester"],
+ ["translation:miyazawa:deer-bester","work:aozora-43760","《鹿舞的由来》贝斯特英译","The First Deer Dance","en","author:john-bester","miyazawa-bester"],
+ ["translation:miyazawa:obbel-bester","work:aozora-466","《奥茨贝尔与象》贝斯特英译","Ozbel and the Elephant","en","author:john-bester","miyazawa-bester"],
+ ["translation:miyazawa:gauche-bester","work:aozora-470","《大提琴手高修》贝斯特英译","Gorsch the Cellist","en","author:john-bester","miyazawa-bester"],
+ ["translation:miyazawa:matasaburo-bester","work:aozora-462","《风之又三郎》贝斯特英译","Matasaburo the Wind Imp","en","author:john-bester","miyazawa-bester"],
+ ["translation:schiller:oguri","work:schiller:burgschaft","《人质》小栗孝则日译","人質","ja","author:takanori-oguri","dazai-schiller"],
+ ["translation:cortazar:model-rabassa","work:cortazar:62","《62：组装模型》拉巴萨英译","62: A Model Kit","en","author:gregory-rabassa","cortazar-model-rabassa"],
+ ["translation:fuentes:artemio-hileman","work:fuentes:artemio-cruz","《阿尔特米奥·克罗斯之死》希尔曼英译","The Death of Artemio Cruz","en","author:sam-hileman","fuentes-artemio-translations"],
+ ["translation:fuentes:artemio-mac-adam","work:fuentes:artemio-cruz","《阿尔特米奥·克罗斯之死》麦克亚当英译","The Death of Artemio Cruz","en","author:alfred-mac-adam","fuentes-artemio-translations"],
+ ["translation:asturias:president-unger","work:asturias:president","《总统先生》翁格尔英译","Mr. President","en","author:david-unger","asturias-president-unger"],
+ ["translation:asturias:maize-martin","work:asturias:maize","《玉米人》马丁英译","Men of Maize","en",gerald,"asturias-maize-martin"],
+ ["translation:avellaneda:sab-scott","work:bibacme:W936","《萨布》斯科特英译","Sab","en","author:nina-scott","avellaneda-sab-scott"],
+ ["translation:poe:rue-morgue-baudelaire","work:poe-rue-morgue","《莫尔格街凶杀案》波德莱尔法译","Double assassinat dans la rue Morgue","fr",baudelaire,"poe-baudelaire-bnf"],
+ ["translation:poe:purloined-baudelaire","work:poe-purloined-letter","《失窃的信》波德莱尔法译","La Lettre volée","fr",baudelaire,"poe-baudelaire-bnf"],
+ ["translation:poe:usher-baudelaire","work:poe-usher","《厄舍府的倒塌》波德莱尔法译","La Chute de la Maison Usher","fr",baudelaire,"poe-baudelaire-bnf"],
+ ["translation:poe:gold-bug-baudelaire","work:poe-gold-bug","《金甲虫》波德莱尔法译","Le Scarabée d’or","fr",baudelaire,"poe-baudelaire-bnf"],
+ ["translation:poe:marie-roget-baudelaire","work:poe-marie-roget","《玛丽·罗热疑案》波德莱尔法译","Le Mystère de Marie Roget","fr",baudelaire,"poe-baudelaire-histoires"],
+] as const;
+const ogaiSelection="translation:ogai:historical-fiction";
+export const connectionEntities:Entity[]=[
+ {id:ogaiSelection,name:"森鸥外历史小说英译选",alias:"The Historical Fiction of Mori Ōgai",country:"",kind:"译本",genre:"具名英译选集",language:"en",versionLanguage:"en"},
+ {id:schiller,name:"弗里德里希·席勒",alias:"Friedrich Schiller",country:"德国",kind:"作家"},
+ {id:rulfo,name:"胡安·鲁尔福",alias:"Juan Rulfo",country:"墨西哥",kind:"作家"},
+ {id:"work:tang:du-zichun",name:"杜子春传",alias:"杜子春傳",country:"中国",kind:"作品",originalLanguage:"zh",language:"zh",genre:"文言传奇"},
+ {id:"work:tang:ren-hu",name:"人虎传",alias:"人虎傳",country:"中国",kind:"作品",originalLanguage:"zh",language:"zh",genre:"文言传奇"},
+ ...translators.map(([id,name,alias]):Entity=>({id,name,alias,country:"",kind:"作家"})),
+ ...originals.map(([,id,name,alias,language,genre]):Entity=>({id,name,alias,country:"",kind:"作品",language,originalLanguage:language,genre})),
+ ...translations.map(([id,,name,alias,language]):Entity=>({id,name,alias,country:"",kind:"译本",language,versionLanguage:language})),
+];
+
+const fact=(from:string,to:string,type:string,source:string,evidence:string):Relation=>({
+ from,to,type,source,evidence,status:"出处已核对",review:"source-checked",
+});
+const collections=[
+ ["work:miyazawa:restaurant-collection","miyazawa-ihatev",[
+  ["work:aozora-1927","要求特别多的餐厅"],["work:aozora-43760","鹿舞的由来"],["work:aozora-43753","狼森、笊森和盗森"],
+ ]],
+ ["work:doyle:adventures","doyle-adventures-toc",[
+  ["work:aozora-226","波希米亚丑闻"],["work:aozora-8","红发会"],["work:aozora-50712","歪嘴的人"],
+  ["work:aozora-50711","蓝宝石案"],["work:aozora-535","斑点带子案"],
+ ]],
+ ["work:doyle:memoirs","doyle-memoirs-toc",[
+  ["work:aozora-42929","银色马"],["work:aozora-61394","最后一案"],
+ ]],
+] as const;
+const ogaiSelections=[
+ ["work:aozora-45209","兴津弥五右卫门的遗书"],["work:aozora-1054","护持院原的复仇"],["work:aozora-2547","堺事件"],
+ ["work:aozora-2051","鱼玄机"],["work:aozora-45244","最后一句"],["work:aozora-45245","高濑舟"],
+ ["work:aozora-1071","寒山拾得"],["work:aozora-4459","细木香以"],
+] as const;
+export const connectionRelations:Relation[]=[
+ ...ogaiSelections.map(([id,title])=>fact(ogaiSelection,id,"选译收录","ogai-historical-contents","选集目录列有《"+title+"》的英文译文。")),
+ fact("author:david-dilworth",ogaiSelection,"编纂","ogai-historical-selection","日本国立国会图书馆的馆藏题名明确列迪尔沃思为总编之一。"),
+ fact("author:thomas-rimer",ogaiSelection,"编纂","ogai-historical-selection","日本国立国会图书馆的馆藏题名明确列里默为总编之一。"),
+ fact("author:carlos-fuentes","translation:fuentes:gringo-peden","翻译","fuentes-gringo-peden","出版方把英译共同署给佩登和原作者富恩特斯。"),
+ ...[...connectedSeriesParts].map(id=>fact(id,"work:rabasa:quartet","所属套书","rabasa-cycle","墨西哥文学百科将这一部列为拉瓦萨四部曲之一。")),
+ fact("work:bibacme:W224","work:bibacme:W223","系列续篇","rabasa-cycle","作品研究按故事顺序先写家乡冲突，再写主人公进入州首府的政治活动。"),
+ fact("work:bibacme:W225","work:bibacme:W224","系列续篇","rabasa-cycle","墨西哥文学百科所附文学史沿同一叙述者从州首府往墨西哥城的经历定位两部的先后。"),
+ fact("work:bibacme:W226","work:bibacme:W225","系列续篇","rabasa-cycle","《假币》的副标题明确标记它是《第四权力》的第二部。"),
+ fact("work:bibacme:W430","work:bibacme:W429","系列续篇","gutierrez-montoneros","历史书目主标题明确为《蒙托内罗斯（〈查乔〉续篇）》。"),
+ fact("work:mistral:la-otra","work:mistral:lagar","结集收录","mistral-lagar-bn","智利国家图书馆定位此诗为全诗集与第一节的首篇。"),
+ fact("author:alberto-acereda","translation:dario:cantos-duke","翻译","dario-cantos-duke","杜克大学出版社将完整英译共同署给威尔·德鲁沙和阿尔韦托·阿塞雷达。"),
+ ...originals.map(([author,id,name,,,,source])=>fact(author,id,"创作",source,"作品书目或正文明确记录《"+name+"》的作者署名。")),
+ ...translations.flatMap(([id,work,name,,,author,source])=>[
+  fact(author,id,"翻译",source,"出处明确记录"+name+"的译者。"),
+  fact(id,work,"译自",source,name+"对应这一部原作。"),
+ ]),
+ ...collections.flatMap(([collection,source,parts])=>parts.map(([id,title])=>
+  fact(id,collection,"结集收录",source,"这部作品集的目录列有独立单篇《"+title+"》。"))),
+ fact("author:soseki","work:catalog:akutagawa","评论与推介","ndl-akutagawa","日本国立国会图书馆的人物档案记录：《鼻》于 1916 年发表后获得夏目漱石认可。"),
+ fact("work:aozora-170","work:tang:du-zichun","改编","akutagawa-du-zichun","芥川借用中国《杜子春传》的故事，比较文学研究逐处讨论原典与日本改写之间的关系。"),
+ fact("work:aozora-624","work:tang:ren-hu","改编","nakajima-tiger","研究以《人虎传》为《山月记》的原典，比较李征化虎故事的改写。"),
+ fact("author:catalog:world_zh-shiji","work:catalog:world_zh-shiji","创作","ctext-shiji","中国哲学书电子化计划的《史记》文本索引列司马迁为作者。"),
+ fact("work:aozora-1737","work:catalog:world_zh-shiji","改编","nakajima-shiji","研究比较《李陵》小说中的司马迁与《史记》所记，论述中岛敦如何使用、改写史料。"),
+ fact("work:aozora-1567","translation:schiller:oguri","改编","dazai-schiller","日本国立国会图书馆参考咨询记录引材源考，确认太宰治以小栗孝则译《人质》为底稿。"),
+ fact("author:cervantes","work:cervantes:堂吉诃德","创作","cervantes-quixote","古登堡计划的西语全文书目署名米格尔·德·塞万提斯。"),
+ fact("work:borges:pierre-menard","work:cervantes:堂吉诃德","引用","bnf-menard","博尔赫斯让虚构作者梅纳尔重写《堂吉诃德》，短篇以旧文本片段为叙事材料。"),
+ fact("work:llosa:perpetual-orgy","work:catalog:world_fr-madame","评论与推介","boom-llosa","略萨的专著副标题直接标明研究对象是福楼拜与《包法利夫人》。"),
+ fact(marques,"work:rulfo:pedro-paramo","文学接受","rulfo-marquez","马尔克斯自述在墨西哥经穆蒂斯介绍读到《佩德罗·巴拉莫》。"),
+ fact(marques,"work:rulfo:burning-plain","文学接受","rulfo-marquez","马尔克斯回忆在发现鲁尔福时，接连读了长篇《佩德罗·巴拉莫》和短篇集《燃烧的原野》。"),
+ fact("author:carlos-fuentes","work:cortazar:62","评论与推介","cortazar-model-rabassa","英译出版方引用富恩特斯对小说核心意象‘城市’的具名评论。"),
+ fact(llosa,"translation:asturias:president-unger","作序","asturias-president-unger","企鹅经典版明确署略萨写前言。这条关系定位到他作序的翁格尔英译。"),
+ fact(gerald,"translation:asturias:president-unger","阅读引介","asturias-president-unger","翁格尔译本明确列马丁为导言作者，另一部《玉米人》由马丁自己翻译。"),
+];
