@@ -11,7 +11,7 @@ type Edge=Relation & {left:Entity;right:Entity;citation:Source};
 type Cluster={id:string;name:string;count:number};
 type Bridge={left:string;right:string;edge:Edge};
 type ArticleSources=Record<string,Source>;
-type Overview={articleSources?:ArticleSources;nodeCount:number;edgeCount:number;clusters:Cluster[];kinds:string[];types:string[];bridges:Bridge[];galaxyBridges?:Bridge[]};
+type Overview={selection?:{authors:number;creditedWorks:number};articleSources?:ArticleSources;nodeCount:number;edgeCount:number;clusters:Cluster[];kinds:string[];types:string[];bridges:Bridge[];galaxyBridges?:Bridge[]};
 type Slice={articleSources?:ArticleSources;nodes?:Entity[];edges?:Edge[];focus?:Entity;total:number};
 type Star={id:string;name:string;hint:string;size?:2|3};
 type Line={from:string;to:string;record:Edge};
@@ -285,7 +285,7 @@ export function StarMap(){
   </div>}
  </div>;
  return <section className="literary-atlas star-atlas" aria-label="文学知识星图">
-  <header className="atlas-heading"><div><h2>文学银河图</h2>{all&&<p>{all.nodeCount} 颗星 · {all.edgeCount} 条可查出处的关系</p>}</div>
+  <header className="atlas-heading"><div><h2>文学银河图</h2>{all&&<p>{all.selection&&<>{all.selection.authors} 位入选作家 · {all.selection.creditedWorks} 部有署名原作<br/></>}{all.nodeCount} 颗星 · {all.edgeCount} 条可查出处的关系</p>}</div>
    <button aria-pressed={!list} onClick={toggleDiagram}>{list?"显示星图":"收起星图"}</button></header>
   <div className="star-toolbar">
    <div className="star-actions">

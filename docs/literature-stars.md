@@ -1,6 +1,6 @@
 # 文学知识星图
 
-入口为 `/literature#stars`。文学关系页和主页导航均可进入。
+入口为 `/literature#stars`。文学关系页和主页导航均可进入。最新的配额、第二关系和正文覆盖见[文学精选主网第一批](literary-selection.md)。
 
 ## 正文连读及同步星图
 

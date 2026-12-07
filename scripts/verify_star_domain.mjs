@@ -122,7 +122,7 @@ assert.ok(query({stars:"search",q:"拉丁美洲 十四行诗",kind:"作品",lang
 assert.ok(uniqueRelations.size>=7500,"7,500 distinct sourced relations");
 
 assert.ok(uniqueRelations.size>10000,"more than 10,000 unique sourced facts");
-for(const [lang,expected] of [["zh",136],["es",395]]){
+for(const [lang,expected] of [["zh",136],["es",408]]){
  assert.equal(entities.filter(n=>n.kind==="作品"&&n.originalLanguage===lang).length,expected,"original-language total including the sourced reading entries");
 }
 for(const [work,translation,edition,language] of [
@@ -157,7 +157,7 @@ assert.match(nineCloud[0].evidence,/底稿语种为韩语/);
 assert.equal(query({stars:"local",id:nineCloud[0].from,type:"翻译"}).total,2);
 assert.equal(query({stars:"search",q:"구운몽",kind:"作品"}).total,1);
 
-for(const [language,count] of [["ru",30],["ko",15]]){
+for(const [language,count] of [["ru",31],["ko",15]]){
  assert.equal(entities.filter(n=>n.kind==="作品"&&n.originalLanguage===language).length,count);
 }
 assert.ok(uniqueRelations.size>=10248,"retain the existing eligible baseline");
@@ -240,3 +240,28 @@ console.log("Linked articles:",entries.length,"entries,",entries.reduce((sum,[,p
 assert.ok(entities.filter(e=>e.kind==="作品").length>=1671);
 assert.ok(uniqueRelations.size>=10383);
 console.log("Curated reading network:",overview.nodeCount,"nodes,",overview.edgeCount,"edges.");
+
+
+// A credited author must have an enrolled original. Story collections, standalone
+// stories, and a bibliography's series volumes have intentionally different scope.
+const {mainnetSelection}=await import("../app/literature/atlas/star-domain.ts");
+const {measureSelectedWorks}=await import("../app/literature/atlas/selection-metrics.ts");
+const selection=measureSelectedWorks(mainnetNodes,mainnetEdges);
+assert.deepEqual(overview.selection,mainnetSelection);
+assert.ok(selection.summary.authors>=80&&selection.summary.creditedWorks>=200);
+assert.ok(selection.summary.withLiteraryConnection>=140&&selection.summary.withBranches>=25);
+assert.ok(selection.creditedAuthors.has("author:mishima"));
+assert.ok(selection.creditedAuthors.has("author:nobel:615"));
+assert.ok(!selection.creditedAuthors.has("author:constance-garnett"));
+assert.ok(selection.selectedWorks.has("work:catalog:research_22"));
+assert.ok(!selection.selectedWorks.has("work:mishima:spring-snow"));
+assert.ok(selection.selectedWorks.has("work:aozora-2232"));
+assert.ok(!mainnetNodes.some(n=>n.id==="work:wilde:happy-prince"));
+assert.ok(selection.owners.get("work:catalog:world_es-ficciones").has("author:catalog:world_es-ficciones"));
+assert.ok(!selection.owners.has("work:bilara:dn1"));
+assert.ok(!selection.owners.has("work:korean:sim-cheong"));
+assert.equal(closeness("work:dostoevsky:three-tales-poe","work:poe-black-cat")[0].type,"阅读引介");
+assert.equal(closeness("author:kawabata","work:mishima:tobacco")[0].type,"推介发表");
+assert.equal(closeness("work:poe-marie-roget","work:poe-rue-morgue")[0].type,"系列续篇");
+assert.ok(selection.neighbors.get("work:neruda:macchu-picchu").has("work:neruda:canto-general"));
+console.log("Qualified selection:",JSON.stringify(mainnetSelection));

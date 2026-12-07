@@ -2,6 +2,9 @@ import {entryArticles,featureArticle,passageParts} from "./star-articles.ts";
 import {entities,relations,sources,sourcesById,withEvidence} from "./network.ts";
 import {bridgePairs,createStarIndex} from "./star-index.ts";
 import {languageTrails} from "./language-trails.ts";
+import {expansionEntities,expansionRelations} from "./reading-expansion.ts";
+import {measureSelectedWorks} from "./selection-metrics.ts";
+import {readingSelection} from "./reading-selection.ts";
 import {readingEntities,readingRelations} from "./mainnet-reading.ts";
 
 // Seed the reading network from the authored language itineraries, documented
@@ -9,6 +12,9 @@ import {readingEntities,readingRelations} from "./mainnet-reading.ts";
 const priority = new Set([
  ...languageTrails.flatMap(trail=>trail.stops.map(([id])=>id)),
  ...readingEntities.map(n=>n.id),
+ ...expansionEntities.map(n=>n.id),
+ ...expansionRelations.flatMap(e=>[e.from,e.to]),
+ ...Object.values(readingSelection).flat(),
  ...Object.keys(entryArticles),
  ...[...Object.values(entryArticles).flat(),...featureArticle.flatMap(section=>section.paragraphs)]
   .flatMap(paragraph=>passageParts(paragraph).flatMap(part=>typeof part==="string"?[]:[part.id])),
@@ -32,7 +38,7 @@ const priority = new Set([
 // notice, while the resulting edge can still attest authorship or translation.
 const readingTypes = new Set([
  "创作","传统署名","翻译","译自","主要参考译本","作序","编纂","结集收录",
- "回应","赠阅","论争文本","评论与推介","发文介入","请求复审","签署请愿","作品再现","所属套书",
+ "回应","赠阅","系列续篇","系列次序","阅读引介","推介发表","文学交往","指导阅读","论争文本","评论与推介","发文介入","请求复审","签署请愿","作品再现","所属套书",
  "自述亲近","引入","文学影响","接受","文学接受","翻译接受","文学史归类",
  "传承","先驱","流派关联","反拨","流派支系","承接与改造","推动","纲领文本",
  "举例","形式借鉴","审美对照","同代并行","小说举例","理论阐述","诗歌革新","小说革新","形式关联",
@@ -78,7 +84,14 @@ for(const e of substantive){
 }
 export const mainnetEdges=[...related.values()];
 const connected=new Set(mainnetEdges.flatMap(e=>[e.from,e.to]));
-export const mainnetNodes=entities.filter(n=>connected.has(n.id));
+const displayNames=new Map([
+ ["author:aozora-332","奥斯卡·王尔德"],["work:aozora-2232","快乐王子"],["work:aozora-2233","自私的巨人"],["author:nobel:645","巴勃罗·聂鲁达"],["author:nobel:615","加夫列拉·米斯特拉尔"],
+]);
+export const mainnetNodes=entities.filter(n=>connected.has(n.id)).map(n=>{
+ const name=displayNames.get(n.id);
+ return name?{...n,name,alias:[n.name,n.alias].filter(Boolean).join(" · ")}:n;
+});
+export const mainnetSelection=measureSelectedWorks(mainnetNodes,mainnetEdges).summary;
 const mainnetBridges=bridgePairs.filter(([, ,from,to,type])=>related.has(JSON.stringify([from,to,type])));
 const languageMemberships = [
  ...languageTrails.flatMap(trail=>trail.stops.map(([id])=>[id,trail.language] as const)),
@@ -119,5 +132,5 @@ export function queryStars(q:URLSearchParams){
  if(!paragraphs)return result;
  const ids=new Set(paragraphs.flatMap(paragraph=>paragraph.sources));
  const articleSources=Object.fromEntries([...ids].map(id=>[id,sourcesById.get(id)!]));
- return {...result,articleSources};
+ return {...result,articleSources,...(mode==="overview"?{selection:mainnetSelection}:{})};
 }
