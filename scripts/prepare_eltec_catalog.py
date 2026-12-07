@@ -12,6 +12,9 @@ RELEASES = {
     "fra": ("fr", "1ae88332c6b06a988c8806d53cd88bcc151360eb"),
     "deu": ("de", "08977acb04a401f28484a32784c259b1d4efcf3a"),
     "eng": ("en", "da9908779a0523b8716f4d110b33ba5423a49634"),
+    "por": ("pt", "62d63f4a0b3358e62b99b5bce060d6654c04a50c"),
+    "rom": ("ro", "d88f336cbe1606d804621f8c7a5d5eb7b1e3176d"),
+    "hun": ("hu", "0861d2bc3c9b9de4397cc2f272c20e29d6dc6691"),
 }
 NS = {"t": "http://www.tei-c.org/ns/1.0"}
 XML = "{http://www.w3.org/XML/1998/namespace}"
@@ -66,6 +69,7 @@ def extract(root, code, check):
         raise ValueError("Unexpected ELTeC revision")
     rows, excluded = {}, []
     authority_names = {}
+    seen_works = set()
     for file in sorted([*root.glob("level1/*.xml"), *root.glob("level0/*.xml")]):
         header_xml = file.read_text(encoding="utf-8").split("</teiHeader>", 1)[0] + "</teiHeader></TEI>"
         parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True))
@@ -97,12 +101,33 @@ def extract(root, code, check):
             if ident in {"DEU004", "DEU006", "DEU026", "DEU034", "DEU084"}:
                 excluded.append(ident)
                 continue
+        if code in ("por", "rom", "hun"):
+            first = header.find("t:sourceDesc/t:bibl[@type='firstEdition']", NS)
+            if first is not None and value(first.find("t:title", NS)):
+                title = value(first.find("t:title", NS))
+            # Keep one named work per clear title/author pairing; hold multi-
+            # volume records until membership can be checked against the print.
+            if re.search(r"(?:\bvol(?:ume)?[. ]+|partea? |tomul )\s*(?:[ivx]+|[0-9]+)\b", title, re.I):
+                excluded.append(ident)
+                continue
+            normalized_name = author_name.casefold().strip()
+            if not authority and re.search(r"\(\d{4}-\d{4}\)", author_name):
+                # Fully specified TEI name and lifespan, scoped to this release.
+                authority = f"{code}:" + normalized_name
+            signature = (authority, re.sub(r"[^\w]+", "", title.casefold()))
+            if signature in seen_works:
+                excluded.append(ident)
+                continue
+            seen_works.add(signature)
         if not authority:
             # Names without an identifier are held for author reconciliation.
             excluded.append(ident)
             continue
         short_name = re.sub(r"\s*\(\d{3,4}[^)]*\)\.?$", "", author_name)
         if authority in authority_names and authority_names[authority] != short_name:
+            if code in ("por", "rom", "hun"):
+                excluded.append(ident)
+                continue
             raise ValueError(f"Conflicting author identity: {ident} {authority}")
         authority_names[authority] = short_name
         records = {}
@@ -128,6 +153,19 @@ def extract(root, code, check):
         size = 61 - len(anchors)
         selected = sorted(anchors | {candidates[i * (len(candidates) - 1) // (size - 1)] for i in range(size)})
         print(f"{len(candidates) - size + 1} English records reserved for a future batch")
+    if code == "hun":
+        # Spread the sample across years and authors of the source corpus.
+        by_author = {}
+        for key in sorted(rows, key=lambda key: (rows[key]["records"].get("firstEdition", {}).get("date", ""), key)):
+            book = rows[key]
+            year = book["records"].get("firstEdition", {}).get("date", "")
+            if re.fullmatch(r"(?:18|19)\d{2}", year):
+                by_author.setdefault(book["authority"], key)
+        candidates = list(by_author.values())
+        size = 24
+        if len(candidates) < size:
+            raise ValueError("Too few dated Hungarian originals for the planned sample")
+        selected = sorted(candidates[i * (len(candidates)-1) // (size-1)] for i in range(size))
     dump(APP / f"eltec-{code}.json", [rows[key] for key in selected], check)
     if code == "fra":
         translations = {}

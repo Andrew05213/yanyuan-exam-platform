@@ -4,8 +4,8 @@ export type CatalogKind="person"|"work"|"translation"|"edition"|"publisher"|"pla
 export type CatalogNode={id:string;kind:CatalogKind;name:string;aliases:string[];language?:string;genre?:string;region?:string};
 export type CatalogSource={id:string;title:string;publisher:string;url:string;locator:string;version:string;license:string;licenseUrl:string};
 const directions={
- authorship:["person","work"], attribution:["person","work"], translates:["person","translation"],
- translationOf:["translation","work"], editionOf:["edition","translation","work"],
+ authorship:["person","work"], compiles:["person","work"], attribution:["person","work"], translates:["person","translation"],
+ translationOf:["translation","work"], translationBasis:["translation","translation"], editionOf:["edition","translation","work"],
  published:["publisher","edition"], digitizedFrom:["edition","edition"],
  distributed:["publisher","edition"], printBasis:["edition","edition"],
  publishedAt:["edition","place"], translationEditionOf:["edition","work"], collectedIn:["work","work"]
@@ -14,7 +14,7 @@ export type Predicate=keyof typeof directions;
 export type Claim={from:string;to:string;predicate:Predicate;source:string;locator:string;evidence:string;referenceUrl?:string;origin:"catalog"|"ai"|"unknown";review:"checked"|"pending"};
 export type CatalogBatch={id:string;mode:"bibliographic"|"synthetic";nodes:CatalogNode[];sources:CatalogSource[];claims:Claim[]};
 const kinds:Record<CatalogKind,Kind>={person:"作家",work:"作品",translation:"译本",edition:"版本",publisher:"机构",place:"地点"};
-const labels:Record<Predicate,string>={authorship:"创作",attribution:"传统署名",translates:"翻译",translationOf:"译自",editionOf:"版本收录",published:"底本出版",digitizedFrom:"数字化底本",distributed:"数字版发行",printBasis:"版本依据",publishedAt:"出版地",translationEditionOf:"译本版本",collectedIn:"结集收录"};
+const labels:Record<Predicate,string>={authorship:"创作",compiles:"编纂",attribution:"传统署名",translates:"翻译",translationOf:"译自",translationBasis:"主要参考译本",editionOf:"版本收录",published:"底本出版",digitizedFrom:"数字化底本",distributed:"数字版发行",printBasis:"版本依据",publishedAt:"出版地",translationEditionOf:"译本版本",collectedIn:"结集收录"};
 const prefixes:Record<CatalogKind,string>={person:"author:",work:"work:",translation:"translation:",edition:"edition:",publisher:"publisher:",place:"place:"};
 
 function insertUnique<T>(map:Map<string,T>,id:string,value:T){
