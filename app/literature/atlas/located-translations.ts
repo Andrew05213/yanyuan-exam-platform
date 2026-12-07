@@ -4,7 +4,7 @@ type Credit=readonly [id:string,name:string,alias?:string];
 type Witness={
  id:string; work:string; title:string; aliases:string[]; original:string; genre:string;
  author?:Credit; traditional?:boolean; translators:Credit[]; translated:string; language:string;
- source:string; publisher:string; locator:string; edition?:string; editionLanguage?:string; note:string; evidenceUrl?:string;
+ source:string; publisher:string; locator:string; edition?:string; editionId?:string; editionLanguage?:string; note:string; evidenceUrl?:string;
 };
 const pushkin=["pushkin","亚历山大·普希金","Александр Пушкин"] as const;
 const agnon=["catalog:world_he-agnon","谢缪尔·约瑟夫·阿格农","ש״י עגנון"] as const;
@@ -14,7 +14,114 @@ const nineCloudWork={
  work:"gim-manjung:nine-cloud-dream",title:"九云梦",aliases:["구운몽","九雲夢","The Nine Cloud Dream","Guunmong"],
  original:"und",genre:"古典小说",
 };
+const garnett=["constance-garnett","Constance Garnett"] as const;
+const tolstoy=["tolstoy","列夫·托尔斯泰","Лев Толстой"] as const;
+const dostoevsky=["catalog:world_ru-crime","费奥多尔·陀思妥耶夫斯基","Фёдор Достоевский"] as const;
+const chekhov=["catalog:world_ru-cherry","安东·契诃夫","Антон Чехов"] as const;
+const gogol=["gogol","尼古拉·果戈理","Николай Гоголь"] as const;
+const turgenev=["turgenev","伊万·屠格涅夫","Иван Тургенев"] as const;
+const hogarth=["cj-hogarth","C. J. Hogarth"] as const;
+const lermontov=["lermontov","米哈伊尔·莱蒙托夫","Михаил Лермонтов"] as const;
+
+type RussianWork=readonly [number,string,string,string,string,Credit,readonly Credit[],string?];
+const russianWorks:RussianWork[]=[
+ [23058,"pushkin:queen-of-spades","黑桃皇后","Пиковая дама","The Queen of Spades",pushkin,[["h-twitchell","H. Twitchell"]],"短篇小说"],
+ [5089,"pushkin:boris-godunov","鲍里斯·戈都诺夫","Борис Годунов","Boris Godunov",pushkin,[["alfred-hayes","Alfred Hayes"]],"诗体戏剧"],
+ [913,"lermontov:hero-of-our-time","当代英雄","Герой нашего времени","A Hero of Our Time",lermontov,[["marr-murray","Marr Murray"],["jh-wisdom","J. H. Wisdom"]],"小说"],
+ [3735,"gogol:inspector-general","钦差大臣","Ревизор","The Inspector-General",gogol,[["thomas-seltzer","Thomas Seltzer"]],"戏剧"],
+ [13415,"chekhov:lady-with-dog","带小狗的女人","Дама с собачкой","The Lady with the Dog",chekhov,[garnett],"短篇小说"],
+ [13505,"chekhov:duel","决斗","Дуэль","The Duel",chekhov,[garnett],"中篇小说"],
+ [55351,"chekhov:three-sisters","三姐妹","Три сестры","The Three Sisters",chekhov,[["elena-harper","Elena Harper"],["temi-rose","Temi Rose"]],"戏剧"],
+ [30723,"turgenev:fathers-and-sons","父与子","Отцы и дети","Fathers and Children",turgenev,[garnett],"小说"],
+ [56878,"turgenev:first-love","初恋","Первая любовь","First Love",turgenev,[["isabel-florence-hapgood","Isabel Florence Hapgood"]],"中篇小说"],
+ [8597,"turgenev:sportsmans-sketches","猎人笔记","Записки охотника","A Sportsman's Sketches",turgenev,[garnett],"叙事散文集"],
+ [6900,"turgenev:rudin","罗亭","Рудин","Rudin",turgenev,[garnett],"小说"],
+ [600,"dostoevsky:notes-underground","地下室手记","Записки из подполья","Notes from the Underground",dostoevsky,[garnett],"中篇小说"],
+ [2638,"dostoevsky:idiot","白痴","Идиот","The Idiot",dostoevsky,[["eva-martin","Eva Martin"]],"小说"],
+ [28054,"dostoevsky:brothers-karamazov","卡拉马佐夫兄弟","Братья Карамазовы","The Brothers Karamazov",dostoevsky,[garnett],"小说"],
+ [8117,"dostoevsky:demons","群魔","Бесы","The Possessed",dostoevsky,[garnett],"小说"],
+ [36034,"dostoevsky:white-nights","白夜","Белые ночи","White Nights",dostoevsky,[garnett],"短篇小说"],
+ [2197,"dostoevsky:gambler","赌徒","Игрок","The Gambler",dostoevsky,[hogarth],"小说"],
+ [1399,"tolstoy:anna-karenina","安娜·卡列尼娜","Анна Каренина","Anna Karenina",tolstoy,[garnett],"小说"],
+ [1938,"tolstoy:resurrection","复活","Воскресение","Resurrection",tolstoy,[["louise-maude","Louise Maude"]],"小说"],
+ [54700,"goncharov:oblomov","奥勃洛莫夫","Обломов","Oblomov",["goncharov","伊万·冈察洛夫","Иван Гончаров"],[hogarth],"小说"],
+ [52468,"gorky:lower-depths","底层","На дне","The Lower Depths",["gorky","马克西姆·高尔基","Максим Горький"],[["jenny-covan","Jenny Covan"]],"戏剧"],
+];
+const containedRussian:Record<number,string>={
+ 13415:"The Lady with the Dog and Other Stories / 首篇",13505:"The Duel and Other Stories / 首篇",
+ 56878:"First Love, and Other Stories / 首篇",8597:"A Sportsman's Sketches / Volume I",
+ 36034:"White Nights, and Other Stories / 首篇",
+};
+const russianBatches:Witness[]=russianWorks.map(([number,work,title,ru,en,author,credits,genre])=>({
+ id:"pg:"+number,work,title,aliases:[ru,en],original:"ru",genre:genre??"小说",author,translators:[...credits],
+ translated:en+"（"+credits.map(item=>item[1]).join("、")+" 英译）",language:"en",
+ source:"https://www.gutenberg.org/ebooks/"+number,publisher:pg,
+ locator:"About this eBook / Author, Translator, Title"+(containedRussian[number]?"；"+containedRussian[number]:""),
+ edition:"Project Gutenberg "+number,note:containedRussian[number]
+  ?"该电子版本的收录位置："+containedRussian[number]+"。":"目录登记作者、具名译者及电子版本。",
+}));
+
+const pushkinPoems:Witness[]=[
+ ["prophet","先知","Пророк","The Prophet",74],
+ ["black-shawl","黑披巾","Чёрная шаль","The Black Shawl",82],
+].map(([slug,title,ru,en,page]):Witness=>({
+ id:"pg:54991-"+slug,work:"pushkin:"+slug,title:String(title),aliases:[String(ru),String(en)],original:"ru",
+ genre:slug==="prophet"?"抒情诗":"叙事诗",author:pushkin,translators:[["ivan-panin","Ivan Panin"]],
+ translated:en+"（Panin 英译）",language:"en",source:"https://www.gutenberg.org/files/54991/54991-h/54991-h.htm",
+ publisher:pg,locator:"Title page / Translated from the Russian；Contents / "+en+", p. "+page,
+ edition:"Poems by Alexander Pushkin（Project Gutenberg 54991）",editionId:"pg:54991-monument",
+ note:"独立诗篇有明确篇名，沿用同一 Ivan Panin 选集的电子版本。",
+}));
+const lti="Literature Translation Institute of Korea";
+const ltiBook=(id:number)=>"https://library.ltikorea.or.kr/translatedbooks/"+id;
+const koreanWorks:Witness[]=[
+ {id:"ltikorea:413121-sim",work:"korean:sim-cheong",title:"沈清传",aliases:["심청전","Simcheongjeon","The Story of Sim Cheong"],
+  original:"ko",genre:"古典叙事",translators:[["hong-jong-u","洪鍾宇","Hong Tjyong-Ou"]],
+  translated:"Le Bois sec refleuri（洪鍾宇法语译述）",language:"fr",source:"https://library.ltikorea.or.kr/themes/413121",
+  publisher:lti,locator:"Le Bois sec refleuri / Translator；The Story of Sim Cheong",
+  edition:"Le Bois sec refleuri（LTI Korea，2016）",evidenceUrl:ltiBook(699),
+  note:"文学翻译院列朝鲜古典叙事与洪鍾宇法语译述；韩语原文题名见独立书目 699。作者无考。"},
+ {id:"ltikorea:12739",work:"yi-sang:wings",title:"翅膀",aliases:["날개","Nalgae","Wings"],original:"ko",genre:"现代短篇",
+  author:["yi-sang","李箱","이상"],translators:[["kevin-orourke","Kevin O’Rourke"]],
+  translated:"Wings（O’Rourke 英译）",language:"en",source:ltiBook(12739),publisher:lti,locator:"Translator, Original Language, ISBN",
+  edition:"Wings（Asia Publishers 韩英对照版，ISBN 9791156620686）",editionLanguage:"mul",note:"馆藏标明原文语种、译者与韩英对照系列。"},
+ {id:"ltikorea:1408",work:"cho-sehui:dwarf",title:"矮人",aliases:["난장이가 쏘아올린 작은 공","The Dwarf"],original:"ko",genre:"连作小说",
+  author:["cho-sehui","赵世熙","조세희"],translators:[["bruce-fulton","Bruce Fulton"],["ju-chan-fulton","Ju-Chan Fulton"]],
+  translated:"The Dwarf（Fulton 夫妇英译）",language:"en",source:"https://uhpress.hawaii.edu/title/the-dwarf/",publisher:"University of Hawaiʻi Press",
+  locator:"Translated by；Description；ISBN 9780824831011",edition:"The Dwarf（夏威夷大学出版社，ISBN 9780824831011）",evidenceUrl:ltiBook(1408),
+  note:"出版社并列两位译者，LTI Korea 书目另核对原文语种。"},
+ {id:"ltikorea:10944",work:"hwang-sunmi:hen",title:"走出院子的母鸡",aliases:["마당을 나온 암탉","The Hen Who Dreamed She Could Fly"],original:"ko",genre:"童话小说",
+  author:["hwang-sunmi","黄善美","황선미"],translators:[["chi-young-kim","Chi-Young Kim"]],translated:"The Hen Who Dreamed She Could Fly（Chi-Young Kim 英译）",language:"en",
+  source:ltiBook(10944),publisher:lti,locator:"Translator；Original Title；Original Language",edition:"The Hen Who Dreamed She Could Fly（Penguin Books）",
+  note:"馆藏登记韩语原题、译者和英语版本。"},
+ {id:"cup:9780231148986",work:"park-wansuh:shinga",title:"谁吃掉了所有的酸浆草",aliases:["그 많던 싱아는 누가 다 먹었을까","Who Ate Up All the Shinga?"],original:"ko",genre:"自传体小说",
+  author:["park-wansuh","朴婉绪","박완서"],translators:[["yu-young-nan","Yu Young-nan"],["stephen-epstein","Stephen J. Epstein"]],
+  translated:"Who Ate Up All the Shinga?（Yu 与 Epstein 英译）",language:"en",source:"https://cup.columbia.edu/book/who-ate-up-all-the-shinga/9780231148986/",
+  publisher:"Columbia University Press",locator:"Translated by / Yu Young-nan and Stephen J. Epstein；ISBN",edition:"Who Ate Up All the Shinga?（ISBN 9780231148986）",note:"按出版社双译者署名及版次记录。"},
+ {id:"prh:9781101906743",work:"han:human-acts",title:"少年来了",aliases:["소년이 온다","Human Acts"],original:"ko",genre:"当代小说",
+  author:["nobel:1042","Han Kang","한강"],translators:[["deborah-smith","Deborah Smith"]],translated:"Human Acts（Deborah Smith 英译）",language:"en",
+  source:"https://www.penguinrandomhouseretail.com/book/?isbn=9781101906743",publisher:"Penguin Random House",
+  locator:"By Han Kang / Translated by Deborah Smith；ISBN 9781101906743",edition:"Human Acts（ISBN 9781101906743）",note:"按英文版版权页书目所列译者和 ISBN 登记。"},
+ {id:"ltikorea:8440",work:"shin-kyungsook:please-look-after-mom",title:"请照顾好我妈妈",aliases:["엄마를 부탁해","Please Look After Mom"],original:"ko",genre:"当代小说",
+  author:["shin-kyungsook","申京淑","신경숙"],translators:[["chi-young-kim","Chi-Young Kim"]],translated:"Please Look After Mom（Chi-Young Kim 英译）",language:"en",
+  source:ltiBook(8440),publisher:lti,locator:"Translator；Original Title；Original Language",edition:"Please Look After Mom（LTI Korea 8440）",note:"馆藏区分原文题名和具名英译。"},
+ {id:"ltikorea:27414",work:"kim-hyesoon:autobiography-death",title:"死亡自传",aliases:["죽음의 자서전","Autobiography of Death"],original:"ko",genre:"当代诗集",
+  author:["kim-hyesoon","金惠顺","김혜순"],translators:[["don-mee-choi","Don Mee Choi"]],translated:"Autobiography of Death（Don Mee Choi 英译）",language:"en",
+  source:ltiBook(27414),publisher:lti,locator:"Translator；Original Language；ISBN 9780811227346",
+  edition:"Autobiography of Death（New Directions，2018）",note:"按诗集计一部原作，保留 2018 年具名英译版本。"},
+ {id:"ltikorea:9284",work:"yi-munyol:twisted-hero",title:"我们扭曲的英雄",aliases:["우리들의 일그러진 영웅","Our Twisted Hero"],original:"ko",genre:"现代中篇",
+  author:["yi-munyol","李文烈","이문열"],translators:[["kevin-orourke","Kevin O’Rourke"]],
+  translated:"Our Twisted Hero（O’Rourke 英译）",language:"en",source:"https://www.hachettebookgroup.com/titles/yi-munyol/our-twisted-hero/9780786866700/",
+  publisher:"Hachette Book Group",locator:"About the Author / Translator；ISBN 9780786866700",
+  edition:"Our Twisted Hero（2001，ISBN 9780786866700）",evidenceUrl:"https://library.ltikorea.or.kr/originalworks/102135",
+  note:"出版社有具名译者，LTI Korea 原作档案核对韩语题名。"},
+ {id:"archipelago:three-generations",work:"yom-sangseop:three-generations",title:"三代",aliases:["삼대","Three Generations"],original:"ko",genre:"现代小说",
+  author:["yom-sangseop","廉想涉","염상섭"],translators:[["yu-young-nan","Yu Young-nan"]],translated:"Three Generations（Yu Young-nan 英译）",language:"en",
+  source:"https://archipelagobooks.org/book/three-generations/",publisher:"Archipelago Books",locator:"Translated from the Korean by Yu Young-nan；题名",
+  edition:"Three Generations（Archipelago Books）",note:"出版社标明译自韩语及具名译者。"},
+];
 const records:Witness[]=[
+ ...russianBatches,...pushkinPoems,...koreanWorks,
  {...nineCloudWork,id:"ltikorea:414250",author:["gim-manjung","金万重","김만중"],
   translators:[["anna-artemeva","Анна Андреевна Артемьева","А. А. Артемьева"],["gennady-rachkov","Геннадий Евгеньевич Рачков","Г. Рачков"]],
   translated:"Облачный сон девяти（1961 双人俄译）",language:"ru",source:"https://library.ltikorea.or.kr/translatedbooks/414250",
@@ -141,7 +248,7 @@ export const locatedTranslationBatches:CatalogBatch[]=records.map(row=>{
  }
  claim(translation,work,"translationOf");
  if(row.edition){
-  const id="edition:located:"+row.id;
+  const id="edition:located:"+(row.editionId??row.id);
   nodes.push({id,kind:"edition",name:row.edition,aliases:[],language:row.editionLanguage??row.language});
   claim(id,translation,"editionOf");
  }

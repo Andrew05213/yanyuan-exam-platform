@@ -156,3 +156,18 @@ assert.equal(nineCloud[0].left.versionLanguage,"ru");
 assert.match(nineCloud[0].evidence,/底稿语种为韩语/);
 assert.equal(query({stars:"local",id:nineCloud[0].from,type:"翻译"}).total,2);
 assert.equal(query({stars:"search",q:"구운몽",kind:"作品"}).total,1);
+
+for(const [language,count] of [["ru",30],["ko",15]]){
+ assert.equal(entities.filter(n=>n.kind==="作品"&&n.originalLanguage===language).length,count);
+}
+assert.ok(uniqueRelations.size>=10248,"retain the existing eligible baseline");
+for(const [work,edition,language,source] of [
+ ["work:pushkin:queen-of-spades","edition:located:pg:23058","ru","/23058"],
+ ["work:korean:sim-cheong","edition:located:ltikorea:413121-sim","ko","/413121"],
+]){
+ const edges=path(work,edition);
+ assert.deepEqual(edges.map(e=>e.type),["译自","版本收录"]);
+ assert.equal(edges[0].right.originalLanguage,language);
+ assert.ok(edges[0].citation.url.endsWith(source));
+}
+assert.equal(path("work:pushkin:prophet","edition:located:pg:54991-monument").length,2);

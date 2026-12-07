@@ -174,6 +174,12 @@ with sync_playwright() as p:
     atlas.locator("summary").filter(has_text="译自").click()
     expect(atlas.locator('details[open] a[href$="/23997"]')).to_be_visible()
     print("PASS desktop Russian original, Spalding translation, citation and legacy reader link")
+    atlas.get_by_role("button", name="全景", exact=True).click()
+    atlas.get_by_label("搜索名称或多语别名").fill("Пиковая дама")
+    atlas.locator(".star-point").get_by_text("黑桃皇后", exact=True).click()
+    atlas.locator("summary").filter(has_text="Twitchell").filter(has_text="译自").click()
+    expect(atlas.locator('details[open] a[href$="/23058"]')).to_be_visible()
+    print("PASS desktop Pushkin Queen of Spades, named English translation and citation")
     print("PASS desktop, source direction, keyboard, alias, original reader link")
     mobile = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True,
                               has_touch=True, reduced_motion="reduce")
@@ -201,6 +207,14 @@ with sync_playwright() as p:
     )
     expect(atlas.locator("details[open]")).to_contain_text("所译底稿语种为韩语")
     print("PASS mobile Nine Cloud Dream, Russian translation and Korean source-language evidence")
+    atlas.get_by_role("button", name="全景", exact=True).click()
+    atlas.get_by_label("搜索名称或多语别名").fill("심청전")
+    atlas.locator(".star-list").get_by_role("button", name="沈清传 作品").click()
+    atlas.locator("summary").filter(has_text="洪鍾宇").filter(has_text="译自").click()
+    expect(atlas.locator("details[open]").get_by_role("link", name="Literature Translation Institute of Korea · Le Bois sec refleuri（洪鍾宇法语译述）")).to_have_attribute(
+        "href", "https://library.ltikorea.or.kr/themes/413121"
+    )
+    print("PASS mobile Sim Cheong, French rendition and authority record")
     print("PASS mobile viewport, 4x CPU, reduced motion, WebGL disabled, list route")
     browser.close()
 
