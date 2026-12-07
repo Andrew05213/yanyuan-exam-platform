@@ -90,3 +90,44 @@ const godan=queryNetwork(new URLSearchParams({id:"work:catalog:world_hi-godan",t
 assert.deepEqual(godan.edges.map(edge=>edge.type),["目录署名","创作"]);
 const withoutGuideShortcut=queryNetwork(new URLSearchParams({id:"work:catalog:world_en-hamlet",target:"work:catalog:world_sa-shakuntala"}));
 assert.equal(withoutGuideShortcut.edges.length,0);
+
+const {atlasBirthEra,mapAuthors,mapPlaces,mapSources,mapEvents,unmappedReadings}=await import("../app/literature/atlas/atlas-coverage.ts");
+const {domainResponse}=await import("../app/literature/atlas/domain-response.ts");
+const {mainnetSelection,mainnetNodes}=await import("../app/literature/atlas/star-domain.ts");
+assert.equal(atlasBirthEra(undefined),"unknown");
+assert.equal(atlasBirthEra(1799),"early");
+assert.equal(atlasBirthEra(1800),"nineteenth");
+assert.equal(atlasBirthEra(1900),"modern");
+const mappedWriters=unique(mapAuthors,"map author"),mappedPlaces=unique(mapPlaces,"map place"),mapSourceIds=unique(mapSources,"map source");
+unique(mapEvents,"map event");
+for(const author of mapAuthors){
+ assert.ok(mappedPlaces.has(author.birthPlaceId));
+ for(const l of author.locations)assert.ok(mappedPlaces.has(l.placeId)&&mapSourceIds.has(l.sourceId));
+}
+for(const event of mapEvents)assert.ok(mappedWriters.has(event.authorId)&&mapSourceIds.has(event.sourceId)&&(!event.placeId||mappedPlaces.has(event.placeId)));
+assert.equal(mapPlaces.find(p=>p.id===mapAuthors.find(a=>a.id==="cortazar")?.birthPlaceId)?.country,"比利时");
+assert.ok(mapAuthors.find(a=>a.id==="cortazar").locations.some(l=>l.placeId==="buenos-aires"));
+assert.equal(mapEvents.find(e=>e.id==="atlas-marquez-solitude")?.placeId,undefined);
+const starIds=new Set(mainnetNodes.map(n=>n.id));
+for(const row of unmappedReadings){
+ assert.ok(starIds.has(row.author)&&starIds.has(row.work));
+ assert.ok(!mappedWriters.has(row.author.slice("author:".length)));
+}
+const readAtlas=author=>domainResponse(new Request("https://wachi.test/api/literature/domain?"+new URLSearchParams({atlasAuthor:author})));
+for(const [author,work] of [
+ ["author:garcia-marquez","work:catalog:world_es-soledad"],
+ ["author:cortazar","work:cortazar:hopscotch"],
+ ["author:kawabata","work:kawabata:雪国"],
+ ["author:hugo","work:catalog:world_fr-miserables"],
+]){
+ const response=readAtlas(author);
+ assert.equal(response.status,200);
+ const payload=await response.json();
+ assert.ok(payload.authorInStars&&payload.works.length<=6);
+ assert.ok(payload.works.some(entry=>entry.id===work&&entry.hasArticle));
+ assert.ok(payload.works.every(entry=>entry.id.startsWith("work:")));
+}
+assert.equal(readAtlas("author:unknown").status,400);
+assert.equal(mainnetSelection.authors,200);
+assert.equal(mainnetSelection.creditedWorks,600);
+console.log("PASS map-linked selected originals, independent geography/language, source-only places, and unchanged star selection.");

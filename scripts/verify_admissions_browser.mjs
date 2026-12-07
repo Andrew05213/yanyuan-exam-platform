@@ -864,6 +864,21 @@ try{
   await until("document.querySelector('.atlas-timeline')?.innerText.includes('夏目漱石')");
   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
   console.log('PASS stage 4.1 literary map, source-backed place details, language/year filters and timeline at width '+width);
+  await send('Page.navigate',{url:base+'/literature#atlas'});
+  await until("!!document.querySelector('.atlas-map-tools select')");
+  await js("(()=>{const x=document.querySelector('.atlas-map-tools select');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(x,'哥伦比亚');x.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await until("document.querySelectorAll('.atlas-map-marker').length===1");
+  await js("document.querySelector('.atlas-place-list button').click()");
+  await until("document.querySelector('.atlas-detail-panel')?.innerText.includes('生卒 1927–2014')");
+  await js("document.querySelector('.atlas-detail-panel .atlas-author-chip').click()");
+  await until("Array.from(document.querySelectorAll('.atlas-reading-links a')).some(a=>a.textContent.includes('百年孤独'))");
+  await js("Array.from(document.querySelectorAll('.atlas-reading-links a')).find(a=>a.textContent.includes('百年孤独')).click()");
+  await until("!!document.querySelector('article[aria-label=百年孤独正文]')");
+  await js("history.back()");
+  await until("document.querySelector('.atlas-map-tools select')?.value==='哥伦比亚' && document.querySelector('.atlas-detail-panel h3')?.textContent==='加夫列尔·加西亚·马尔克斯'");
+  assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+  console.log('PASS literary map geographic filter, sourced life dates, star prose and restored selection at width '+width);
+
   // Stage 6: unified personal archive and private-source handoff to training.
   await send('Page.navigate',{url:base+'/literature#integration'});
   await until("document.querySelector('.cross-track-integration h2')?.textContent.includes('两条主线联动')");
