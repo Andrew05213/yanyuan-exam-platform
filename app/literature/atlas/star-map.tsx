@@ -179,6 +179,7 @@ export function StarMap(){
    focusAfterLoad.current=false;
    scrollAfterLoad.current=history.state?.literaryScroll??null;
    setPosition(readPosition());setDepth(history.state?.literaryDepth??0);
+   if(typeof history.state?.literaryList==="boolean")setList(history.state.literaryList);
    selectSector(history.state?.literarySector??"");selectEvidence(-1);showBooks(false);setBookPage(0);
   }
   restore();
@@ -272,6 +273,7 @@ export function StarMap(){
  function toggleDiagram(){
   const reveal=list;
   setList(!list);
+  history.replaceState({...history.state,literaryList:!list},"");
   if(reveal&&matchMedia("(max-width: 700px)").matches){
    requestAnimationFrame(()=>galacticMap.current?.scrollIntoView({block:"start"}));
   }

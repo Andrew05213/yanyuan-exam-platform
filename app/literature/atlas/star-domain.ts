@@ -1,4 +1,4 @@
-import {connectionRelations} from "./reading-connections.ts";
+import {connectedSeriesParts,connectionRelations} from "./reading-connections.ts";
 import {regionalEntities,regionalNames,regionalRelations} from "./reading-regions.ts";
 import {entryArticles,featureArticle,passageParts} from "./star-articles.ts";
 import {entities,relations,sources,sourcesById,withEvidence} from "./network.ts";
@@ -42,7 +42,7 @@ const priority = new Set([
 // Relationship selection is semantic. A source's URL may be a catalogue
 // notice, while the resulting edge can still attest authorship or translation.
 const readingTypes = new Set([
- "创作","传统署名","翻译","译自","主要参考译本","作序","编纂","结集收录",
+ "创作","传统署名","翻译","译自","选译收录","主要参考译本","作序","编纂","结集收录",
  "改编","引用","回应","赠阅","系列续篇","系列次序","阅读引介","推介发表","文学交往","指导阅读","论争文本","评论与推介","发文介入","请求复审","签署请愿","作品再现","所属套书",
  "自述亲近","引入","文学影响","接受","文学接受","翻译接受","文学史归类",
  "传承","先驱","流派关联","反拨","流派支系","承接与改造","推动","纲领文本",
@@ -91,6 +91,9 @@ export const mainnetEdges=[...related.values()];
 const connected=new Set(mainnetEdges.flatMap(e=>[e.from,e.to]));
 const displayNames=new Map([
  ...regionalNames,
+ ["author:pg:Darío, Rubén","鲁文·达里奥"],["author:bibacme:A101","埃米利奥·拉瓦萨"],
+ ["work:pg:50341","生命与希望之歌"],["work:bibacme:W223","暴动"],["work:bibacme:W224","大学问"],
+ ["work:bibacme:W225","第四权力"],["work:bibacme:W226","假币"],
  ["author:aozora-119","中岛敦"],["author:aozora-64","樋口一叶"],["author:aozora-9","阿瑟·柯南·道尔"],
  ["author:bibacme:A370","赫特鲁迪斯·戈麦斯·德·阿韦亚内达"],["work:bibacme:W936","萨布"],
  ["work:aozora-43760","鹿舞的由来"],["work:aozora-43753","狼森、笊森和盗森"],
@@ -99,7 +102,8 @@ const displayNames=new Map([
 ]);
 export const mainnetNodes=entities.filter(n=>connected.has(n.id)).map(n=>{
  const name=displayNames.get(n.id);
- return name?{...n,name,alias:[n.name,n.alias].filter(Boolean).join(" · ")}:n;
+ const metadata=name?{...n,name,alias:[n.name,n.alias].filter(Boolean).join(" · ")}:n;
+ return connectedSeriesParts.has(n.id)?{...metadata,genre:"系列分部"}:metadata;
 });
 export const mainnetSelection=measureSelectedWorks(mainnetNodes,mainnetEdges).summary;
 const mainnetBridges=bridgePairs.filter(([, ,from,to,type])=>related.has(JSON.stringify([from,to,type])));

@@ -9,6 +9,17 @@ const data=measureSelectedWorks(mainnetNodes,mainnetEdges);
 const byId=new Map(mainnetNodes.map(n=>[n.id,n]));
 const works=[...data.owners.keys()].map(id=>byId.get(id));
 const countBy=(values,key)=>Object.fromEntries(Array.from(Map.groupBy(values,key),([name,items])=>[name,items.length]).sort((a,b)=>b[1]-a[1]));
+const ownersByLanguage=Map.groupBy(works,n=>n.originalLanguage??n.language??"未记");
+const authorCountsByLanguage=Object.fromEntries([...ownersByLanguage].map(([language,originals])=>[
+ language,new Set(originals.flatMap(n=>[...data.owners.get(n.id)])).size,
+]).sort((a,b)=>b[1]-a[1]));
+const translationTypes=new Set(["翻译","译自","主要参考译本","选译收录"]);
+const connectionTypesByWork=[...data.owners.keys()].map(id=>[...data.literaryTypes.get(id)??[]]);
+const translationCoverage={
+ withTranslation:connectionTypesByWork.filter(types=>types.some(type=>translationTypes.has(type))).length,
+ withOtherLiteraryConnection:connectionTypesByWork.filter(types=>types.some(type=>!translationTypes.has(type))).length,
+ translationOnly:connectionTypesByWork.filter(types=>types.length>0&&types.every(type=>translationTypes.has(type))).length,
+};
 const articleLinks=entries=>new Set(entries.flatMap(p=>passageParts(p)).filter(part=>typeof part!=="string").map(part=>part.id)).size;
 const era=work=>{
  const year=data.creditYears.get(work.id);
@@ -30,13 +41,15 @@ for(const id of neighbors.keys()){
 }
 const sourced=relations.filter(e=>!(editorial(e)||e.status.includes("待复核")||e.type==="目录署名"));
 console.log(JSON.stringify({
- fullCatalog:{workRecords:entities.filter(n=>n.kind==="作品").length,thereofQuotaExcludedSeriesParts:entities.filter(n=>n.kind==="作品"&&!data.selectedWorks.has(n.id)&&n.genre==="系列分部").length,
+ fullCatalog:{workRecords:entities.filter(n=>n.kind==="作品").length,thereofQuotaExcludedSeriesParts:mainnetNodes.filter(n=>n.kind==="作品"&&!data.selectedWorks.has(n.id)&&n.genre==="系列分部").length,
   evidencedFacts:new Set(sourced.map(e=>JSON.stringify([e.from,e.to,e.type]))).size},
  readingGraph:{nodes:mainnetNodes.length,edges:mainnetEdges.length,
   weakComponents:componentSizes.length,largestWeakComponent:Math.max(...componentSizes),
   byRelationType:countBy(mainnetEdges,edge=>edge.type)},
  selection:data.summary,
+ translationCoverage,
  creditedWorksByLanguage:countBy(works,n=>n.originalLanguage??n.language??"未记"),
+ creditedAuthorsByOriginalLanguage:authorCountsByLanguage,
  creditedWorksByGenre:countBy(works,n=>n.genre??"未记"),
  creditedWorksByRecordedCreditEra:countBy(works,era),
  creditedAuthorsByRecordedRegion:countBy([...data.creditedAuthors].map(id=>byId.get(id)),n=>n.country||n.region||"未记"),

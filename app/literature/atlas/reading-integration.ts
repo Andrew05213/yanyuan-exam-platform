@@ -80,7 +80,6 @@ export const integratedReadingSelection = {
     "work:aozora-1071",
     "work:aozora-2051",
     "work:aozora-45244",
-    "work:aozora-2522",
     "work:aozora-45209",
     "work:aozora-1054",
     "work:aozora-2547",
@@ -137,11 +136,9 @@ export const integratedReadingSelection = {
     "work:bibacme:W446",
     "work:bibacme:W429",
     "work:bibacme:W430",
-    "work:bibacme:W437",
     // Ocantos, Carlos María
     "work:bibacme:W556",
     "work:bibacme:W546",
-    "work:bibacme:W548",
     // Cuéllar, José Tomás de
     "work:bibacme:W1125",
     "work:bibacme:W1131",

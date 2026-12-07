@@ -1,4 +1,5 @@
 import type {Entity,Relation} from "./network.ts";
+import {connectedSeriesParts} from "./reading-connections.ts";
 import {nonQuotaWorkIds} from "./reading-expansion.ts";
 
 const creditTypes=new Set(["创作","传统署名"]);
@@ -7,7 +8,7 @@ const unattributed=/^(?:佚名|无名氏|作者未详|不详|anonymous|unknown|a
 
 export function measureSelectedWorks(nodes:Entity[],edges:Relation[]){
  const byId=new Map(nodes.map(n=>[n.id,n]));
- const selectedWorks=new Set(nodes.filter(n=>n.kind==="作品"&&!nonQuotaWorkIds.has(n.id)).map(n=>n.id));
+ const selectedWorks=new Set(nodes.filter(n=>n.kind==="作品"&&!nonQuotaWorkIds.has(n.id)&&!connectedSeriesParts.has(n.id)).map(n=>n.id));
  const creditedAuthors=new Set<string>();
  const owners=new Map<string,Set<string>>();
  const neighbors=new Map<string,Set<string>>();

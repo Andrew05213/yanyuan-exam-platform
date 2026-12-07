@@ -122,7 +122,7 @@ assert.ok(query({stars:"search",q:"拉丁美洲 十四行诗",kind:"作品",lang
 assert.ok(uniqueRelations.size>=7500,"7,500 distinct sourced relations");
 
 assert.ok(uniqueRelations.size>10000,"more than 10,000 unique sourced facts");
-for(const [lang,expected] of [["zh",138],["es",436]]){
+for(const [lang,expected] of [["zh",138],["es",442]]){
  assert.equal(entities.filter(n=>n.kind==="作品"&&n.originalLanguage===lang).length,expected,"original-language total including the sourced reading entries");
 }
 for(const [work,translation,edition,language] of [
@@ -243,8 +243,19 @@ for(const [from,to,type,source] of crossTopicConnections){
  assert.ok(mainnetEdges.some(e=>e.from===from&&e.to===to&&e.type===type&&e.source===source));
 }
 console.log("Linked articles:",entries.length,"entries,",entries.reduce((sum,[,ps])=>sum+articleTargets(ps).size,0),"distinct paragraph continuations.");
-assert.ok(entities.filter(e=>e.kind==="作品").length>=1671);
-assert.ok(uniqueRelations.size>=10383);
+assert.ok(entities.filter(e=>e.kind==="作品").length>=1749);
+assert.ok(uniqueRelations.size>=10572);
+assert.ok(entries.length>=164);
+for(const [from,to,types] of [
+ ["work:aozora-1927","work:oe:silent-cry",["译自","翻译","翻译","译自"]],
+ ["work:asturias:president","work:catalog:world_fr-madame",["译自","作序","创作","评论与推介"]],
+ ["work:aozora-1567","work:schiller:burgschaft",["改编","译自"]],
+ ["work:borges:pierre-menard","work:cervantes:堂吉诃德",["引用"]],
+]){
+ const steps=closeness(from,to);
+ assert.deepEqual(steps.map(edge=>edge.type),types);
+ assert.ok(steps.every(edge=>edge.citation.url.startsWith("https://")));
+}
 console.log("Curated reading network:",overview.nodeCount,"nodes,",overview.edgeCount,"edges.");
 
 
@@ -268,8 +279,13 @@ assert.equal(new Set(creditedAuthorNames).size,200);
 assert.ok(!selection.owners.has("work:tang:du-zichun"));
 assert.ok(!selection.owners.has("work:tang:ren-hu"));
 assert.ok(!selection.owners.has("translation:miyazawa:restaurant-bester"));
+assert.ok(selection.owners.has("work:rabasa:quartet"));
+for(const id of ["work:bibacme:W223","work:bibacme:W224","work:bibacme:W225","work:bibacme:W226"]){
+ assert.ok(mainnetNodes.some(node=>node.id===id&&node.genre==="系列分部"));
+ assert.ok(!selection.selectedWorks.has(id));
+}
 assert.ok(selection.owners.has("work:aozora-1927")&&selection.owners.has("work:miyazawa:restaurant-collection"));
-assert.ok(selection.summary.withLiteraryConnection>=280&&selection.summary.withBranches>=49);
+assert.ok(selection.summary.withLiteraryConnection>=304&&selection.summary.withBranches>=50);
 assert.ok(selection.creditedAuthors.has("author:mishima"));
 assert.ok(selection.creditedAuthors.has("author:nobel:615"));
 assert.ok(!selection.creditedAuthors.has("author:constance-garnett"));

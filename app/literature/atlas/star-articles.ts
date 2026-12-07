@@ -63,6 +63,7 @@ export const featureArticle=[
  {id:"latin-to-world",title:"从墨西哥小说、危地马拉英译走到欧洲经典",paragraphs:[
   p("从[[work:rulfo:pedro-paramo|《佩德罗·巴拉莫》]]开始，可以按马尔克斯自己的回忆走到他对鲁尔福的阅读，也能留在墨西哥，接着读鲁尔福的短篇。另一个关于阅读的例子来自[[work:borges:pierre-menard|《〈堂吉诃德〉的作者皮埃尔·梅纳尔》]]，短篇让一位虚构作者重新写出塞万提斯的文字。","rulfo-marquez","bnf-menard"),
   p("[[work:asturias:president|《总统先生》]]的翁格尔英译附有略萨写的前言。沿这位序作者可以读到他自己怎样评论雨果，或由[[work:llosa:perpetual-orgy|《永恒的狂欢》]]转进福楼拜。还可从同一部英译的导言作者马丁走到他的《玉米人》译本。","asturias-president-unger","asturias-maize-martin","boom-llosa"),
+  p("若想往文学爆炸之前读，可以顺序进入[[work:rabasa:quartet|拉瓦萨的四部曲]]，从乡镇、州首府转到墨西哥城；也可换到诗歌，比较[[work:pg:50341|达里奥的《生命与希望之歌》]]与[[work:mistral:lagar|米斯特拉尔的《榨酒坊》]]各自怎样编排诗集。","rabasa-cycle","dario-cantos-duke","mistral-lagar-bn"),
  ]},
 
 ];
@@ -230,6 +231,7 @@ export const entryArticles:Record<string,Passage[]> = {
   p("《百年孤独》之外，可以从[[work:marquez:patriarch|《族长的秋天》]]读权力怎样进入漫长的叙述，也可转进[[work:marquez:chronicle|《一桩事先张扬的凶杀案》]]和[[work:marquez:colonel|《没有人给他写信的上校》]]。若要听作家怎么谈小说，可以读他与略萨的[[work:boom:novel-dialogue|《拉丁美洲的小说》]]对谈。","boom-marquez","boom-llosa"),
   p("在联合国教科文组织的访谈里，马尔克斯谈起故乡的家庭记忆，也被问到《[[work:catalog:world_es-soledad|百年孤独]]》和《[[work:garcia-marquez:cholera|霍乱时期的爱情]]》如何取用这些经验。另一个阅读方向是[[author:mo-yan|莫言]]的自述，那里留下了译作怎样进入另一位作家写作的记录。","marquez-unesco","mo-yan-autobiography"),
   p("马尔克斯回忆，抵达墨西哥后经穆蒂斯介绍读到[[work:rulfo:pedro-paramo|《佩德罗·巴拉莫》]]，接下来又读了[[work:rulfo:burning-plain|《燃烧的原野》]]。这段自述给他的小说书目增加了一条读者路线。","rulfo-marquez"),
+  p("沿英国国家书目的三篇翻译记录，可以从[[work:marquez:leaf-storm|《枯枝败叶》]]重回马孔多，也可对照《一桩事先张扬的凶杀案》或《没有人给他写信的上校》的两位译者。","marquez-bnb-novellas"),
  ],
  "author:kafka":[
   p("从[[author:mo-yan|莫言]]的译作阅读回忆逆向走，会回到卡夫卡。可以从[[work:catalog:world_de-metamorphosis|《变形记》]]换到[[work:kafka:城堡|《城堡》]]，或者读[[work:aozora-47213|《在法的门前》]]，比较不同篇幅下人物怎样面对难以接近的规则。","mo-yan-autobiography","aozora:49866","aozora:49862","aozora:47213"),
@@ -303,6 +305,7 @@ export const entryArticles:Record<string,Passage[]> = {
  ],
  "author:nobel:615":[
   p("[[work:mistral:desolacion|《荒凉》]]是米斯特拉尔出版的第一部诗集；[[work:mistral:tala|《砍伐》]]编成十三组，可以从悼母、自然物和摇篮曲择一组进入。从她的阅读交往还可走到年轻的[[author:nobel:645|聂鲁达]]。","mistral-desolacion","mistral-tala","neruda-poetry"),
+  p("米斯特拉尔后期的[[work:mistral:lagar|《榨酒坊》]]还可以从一首短诗开始。[[work:mistral:la-otra|《另一个我》]]既开全书，也是‘疯女人们’一节的开端。","mistral-lagar-bn"),
  ],
  "work:neruda:canto-general":[
   p("智利国家图书馆把《诗歌总集》的形成追到[[author:nobel:645|聂鲁达]]在美洲各地的所见。可以从集中的具名长诗[[work:neruda:macchu-picchu|《马丘比丘之巅》]]开始，读旅途中的一个地点怎样被写进一部面向大陆历史的组诗。","neruda-canto"),
@@ -312,6 +315,7 @@ export const entryArticles:Record<string,Passage[]> = {
  ],
  "author:nobel:645":[
   p("从[[work:neruda:twenty-poems|《二十首情诗和一首绝望的歌》]]进入聂鲁达，可以继续对照旅居时写下的[[work:neruda:residence|《大地上的居所》]]，或改读面向大陆历史的[[work:neruda:canto-general|《诗歌总集》]]。青年聂鲁达在特木科认识了[[author:nobel:615|米斯特拉尔]]，她借书与鼓励所留下的经历可在传记中查到。也可沿他和[[author:lorca|洛尔迦]]的文学交往读到同一时期的[[work:neruda:espana-corazon|《西班牙在心中》]]。","neruda-poetry","neruda-lorca"),
+  p("晚些时候回到智利，聂鲁达另有一部[[work:neruda:estravagario|《漫游集》]]。诗的尺度回到海边生活、个人处境和有时很轻的玩笑。","neruda-estravagario-bn","neruda-estravagario-reid"),
  ],
  "author:soseki":[
   p("先从[[work:aozora-794|《三四郎》]]读一个青年怎样在东京入学、交友，然后到[[work:aozora-1746|《从此以后》]]和[[work:aozora-785|《门》]]，观察漱石如何把视线移向成年人的选择和责任。新潮社把三部小说列成一组，读者可以沿既有次序往下读。","soseki-trilogy","aozora:794","aozora:1746","aozora:785"),
@@ -323,10 +327,12 @@ export const entryArticles:Record<string,Passage[]> = {
 
  "author:cortazar":[
   p("科塔萨尔的小说可以从[[work:cortazar:hopscotch|《跳房子》]]的阅读次序开始，再用[[work:cortazar:62|《62：组装模型》]]和[[work:cortazar:around-the-day|《八十个世界环游一天》]]对照他怎样安排片段。另一条路从[[work:cortazar:bestiary|《动物寓言集》]]走向他译读的[[author:poe|爱伦·坡]]。","boom-cortazar"),
+  p("也可以接着读[[work:cortazar:manuel|《曼努埃尔之书》]]，看报刊剪片和小说片段怎样并置；从具名英译又能转入拉巴萨翻译的其他书。","boom-cortazar","cortazar-manuel-rabassa"),
  ],
  "author:carlos-fuentes":[
   p("从[[work:fuentes:air-clear|《最明净的地区》]]观察城市，到[[work:fuentes:artemio-cruz|《阿尔特米奥·克罗斯之死》]]重读个人记忆与墨西哥历史。若想换一个更短的范围，[[work:fuentes:aura|《奥拉》]]的屋子和第二人称叙述都值得细读，也能通过肯普的英译进入另一条作品线。","boom-fuentes","boom-aura","boom-aura-kemp"),
   p("小说以外，英译出版社刊有富恩特斯对[[work:cortazar:62|《62：组装模型》]]的评论，他注意到的是那座位置不断游移的城市。回到富恩特斯自己的小说，《阿尔特米奥·克罗斯之死》也可以接着读两种具名英译。","cortazar-model-rabassa","fuentes-artemio-translations"),
+  p("另一部有双重翻译署名的小说是[[work:fuentes:old-gringo|《老美国佬》]]，富恩特斯与佩登合作把它译成英语。沿佩登还可进一步换到这位译者的乌拉圭文学译作。","rulfo-cervantes","fuentes-gringo-peden","utpress:9780292715417"),
  ],
  "author:nobel:854":[
   p("略萨的早期作品可从[[work:llosa:city-dogs|《城市与狗》]]、[[work:llosa:green-house|《绿房子》]]和[[work:llosa:cathedral|《酒吧长谈》]]读起。小说之外，[[work:boom:novel-dialogue|《拉丁美洲的小说》]]保留了他与加西亚·马尔克斯的对话，[[work:llosa:temptation|《不可能的诱惑》]]则显示他怎样读雨果。","boom-llosa"),
@@ -359,6 +365,7 @@ export const entryArticles:Record<string,Passage[]> = {
  "author:gregory-rabassa":[
   p("拉巴萨的几项署名可把三位作家实际连起来：科塔萨尔的[[translation:boom:hopscotch|《跳房子》英译]]、加西亚·马尔克斯的[[translation:boom:solitude|《百年孤独》英译]]和略萨的[[translation:boom:cathedral|《酒吧长谈》英译]]。各译本提供一条回到西班牙语原作的路。","boom-rabassa","boom-llosa"),
   p("同一位译者还把[[translation:cortazar:model-rabassa|《62：组装模型》译成了英语]]。顺着这份署名回到科塔萨尔，可以把他不同的叙事编排放在一起读。","cortazar-model-rabassa"),
+  p("小说书目还列出他英译的[[translation:marquez:leaf-storm-rabassa|《枯枝败叶》]]、[[translation:marquez:chronicle-rabassa|《一桩事先张扬的凶杀案》]]与[[translation:cortazar:manuel-rabassa|《曼努埃尔之书》]]。","marquez-bnb-novellas","cortazar-manuel-rabassa"),
  ],
  "translation:boom:solitude":[
   p("可以回到[[work:catalog:world_es-soledad|《百年孤独》]]，也可沿明示署名去读[[author:gregory-rabassa|拉巴萨]]译过的另外两位作家。美国翻译协会的纪念资料一一列出了书名。","boom-rabassa"),
@@ -495,6 +502,101 @@ export const entryArticles:Record<string,Passage[]> = {
  ],
  "work:oe:silent-cry":[
   p("在[[author:oe|大江健三郎]]的这部小说里，兄弟俩回到故乡后，从眼前的村落生活追问祖辈的往事。可进入[[translation:japan:silent-cry|贝斯特的英译]]，比较英文书名怎样把重点从历史时点与运动移到另一种语言意象。","japan-oe-study"),
+ ],
+
+ "work:rabasa:quartet":[
+  p("[[author:bibacme:A101|埃米利奥·拉瓦萨]]让同一位讲述者穿过不同尺度的政治生活。[[work:bibacme:W223|《暴动》]]先写家乡的风波，[[work:bibacme:W224|《大学问》]]转向州首府。再读[[work:bibacme:W225|《第四权力》]]与[[work:bibacme:W226|《假币》]]，故事里的墨西哥城把报纸和权势带进了叙事。四部可分开读，在主网选目里按一项计算。","rabasa-cycle"),
+ ],
+ "work:bibacme:W223":[
+  p("《暴动》从小镇的冲突动笔，主人公胡安尼托一度为保护亲近的人而卷进去。沿[[work:bibacme:W224|《大学问》]]可看他到了州首府如何认识另一种政治。若想先了解整个顺序，可以回到[[work:rabasa:quartet|四部曲]]。","rabasa-cycle"),
+ ],
+ "work:bibacme:W224":[
+  p("主人公从[[work:bibacme:W223|《暴动》]]的小镇走到州首府，政治手段也从眼前的冲突变成更曲折的周旋。故事下一步进入[[work:bibacme:W225|《第四权力》]]，还可回到[[work:rabasa:quartet|四部曲]]看作者给各地留下多少篇幅。","rabasa-cycle"),
+ ],
+ "work:bibacme:W225":[
+  p("到了[[work:rabasa:quartet|四部曲]]第三部，都市报纸成了人物生活的一个新场所。可从前一部[[work:bibacme:W224|《大学问》]]追来，或者按副标题读它的续编[[work:bibacme:W226|《假币》]]。","rabasa-cycle"),
+ ],
+ "work:bibacme:W226":[
+  p("副标题把《假币》标为[[work:bibacme:W225|《第四权力》]]第二部。读完可以翻回[[work:rabasa:quartet|四部曲]]，回看主角怎样从起初的地方冲突走到了城市的舆论场。","rabasa-cycle"),
+ ],
+ "work:mistral:lagar":[
+  p("[[author:nobel:615|米斯特拉尔]]把这个诗集分成多组。可以从首篇[[work:mistral:la-otra|《另一个我》]]读起，看说话者怎样借一个被她放在面前的‘另一个’来思考自身。诗集目录再继续把这种声部递给不同处境下的女性。","mistral-lagar-bn"),
+ ],
+ "work:mistral:la-otra":[
+  p("这是[[author:nobel:615|米斯特拉尔]]放在[[work:mistral:lagar|《榨酒坊》]]开头的诗，也是其中‘疯女人们’一节的第一篇。可以先听这一位说话者，再翻到她在同一诗节安排的其他声音。","mistral-lagar-bn"),
+ ],
+ "work:neruda:estravagario":[
+  p("[[author:nobel:645|聂鲁达]]从漫游回到智利的海边，诗集里许多短诗转而思量生活里的细事、幽默与老去。[[translation:neruda:estravagario-reid|里德的对照英译]]使原诗与译诗可以并排读。","neruda-estravagario-bn","neruda-estravagario-reid"),
+ ],
+ "work:pg:50341":[
+  p("[[author:pg:Darío, Rubén|鲁文·达里奥]]在这部诗集中由个人的自述写到公共议题，节奏也随说话对象而变。读过其中一首后，可以打开[[translation:dario:cantos-duke|德鲁沙与阿塞雷达的完整英译]]，在两种语言里对照它的位置与调子。","dario-cantos-duke"),
+ ],
+ "translation:dario:cantos-duke":[
+  p("杜克大学出版社的双语书把[[work:pg:50341|达里奥的原诗集]]与译文对排，并署[[author:will-derusha|德鲁沙]]和[[author:alberto-acereda|阿塞雷达]]共同翻译。可以先定位一首原诗，再沿着同一页对照译文的节奏。","dario-cantos-duke"),
+ ],
+ "author:catalog:research_5":[
+  p("太宰治的长篇可分别从[[work:catalog:research_5|《人间失格》]]和[[work:aozora-1565|《斜阳》]]开始，两部都有唐纳德·基恩的具名英译。换到短篇[[work:aozora-1567|《奔跑吧，梅勒斯》]]，则可以从太宰所用的席勒日译走回德国叙事诗。","dazai-no-longer-keene","dazai-setting-sun-keene","dazai-schiller"),
+ ],
+ "work:catalog:research_5":[
+  p("从[[author:catalog:research_5|太宰治]]安排的框架和手记进入主人公的自述，读者始终隔着几层转述。想比较这种声音在英语里如何呈现，可以沿[[translation:dazai:no-longer-keene|基恩英译]]继续读。","dazai-no-longer-keene"),
+ ],
+ "work:aozora-1565":[
+  p("[[author:catalog:research_5|太宰治]]把战后一个家庭的变化放在和子讲述的日常里。沿[[translation:dazai:setting-sun-keene|基恩英译]]可换到英文，也可以经译者转去读他怎样处理《人间失格》里另一种第一人称。","dazai-setting-sun-keene","dazai-no-longer-keene"),
+ ],
+ "author:donald-keene":[
+  p("基恩英译太宰治的[[translation:dazai:no-longer-keene|《人间失格》]]和[[translation:dazai:setting-sun-keene|《斜阳》]]。同一译者的两项署名让两部原作可以连读，尤其容易对照不同讲述者怎样回忆自己的处境。","dazai-no-longer-keene","dazai-setting-sun-keene"),
+ ],
+ "translation:dazai:no-longer-keene":[
+  p("[[author:donald-keene|唐纳德·基恩]]把书译成 No Longer Human。可以回到[[work:catalog:research_5|《人间失格》]]读不同的叙述层，又或沿译者进入同一作者的《斜阳》。","dazai-no-longer-keene","dazai-setting-sun-keene"),
+ ],
+ "translation:dazai:setting-sun-keene":[
+  p("The Setting Sun 的英语署名是[[author:donald-keene|唐纳德·基恩]]。可对照[[work:aozora-1565|《斜阳》]]的日语叙述，或经译者前往另一本小说，分别观察时间和回忆如何支撑讲述。","dazai-setting-sun-keene","dazai-no-longer-keene"),
+ ],
+
+ "author:catalog:research_13":[
+  p("森鸥外的历史短篇可从[[work:aozora-45245|《高濑舟》]]读起，再换到[[work:aozora-45244|《最后一句》]]或[[work:aozora-2051|《鱼玄机》]]，三部都有选入同一部历史小说英译选的路径。换到写东京日常人物的[[work:aozora-45224|《雁》]]，也可以沿华兹生的另一份译文继续读。","ogai-historical-contents","ogai-historical-selection","ogai-wild-goose"),
+ ],
+ "translation:ogai:historical-fiction":[
+  p("这部选集由迪尔沃思和里默主编。读完[[work:aozora-45245|《高濑舟》]]，可以分别回日语原作读[[work:aozora-45244|《最后一句》]]、[[work:aozora-2051|《鱼玄机》]]或[[work:aozora-1071|《寒山拾得》]]，留意森鸥外在公案、传记和传说之间怎样改变写法。","ogai-historical-selection","ogai-historical-contents"),
+ ],
+ "work:aozora-45245":[
+  p("[[author:catalog:research_13|森鸥外]]把一段载犯人离开的航程写成两个人的谈话。可以沿[[translation:ogai:historical-fiction|历史小说英译选]]读这一篇的译文，然后从同一份目录换到另一则历史短篇。","aozora:45245","ogai-historical-contents"),
+ ],
+ "work:aozora-45224":[
+  p("[[author:catalog:research_13|森鸥外]]借一位回忆者的视角写明治早期的东京。进入[[translation:ogai:wild-goose-watson|博顿·华兹生的英译]]时，可以留意要经过几个人的观察，才逐渐理解人物所面对的选择。","ogai-wild-goose"),
+ ],
+ "work:marquez:leaf-storm":[
+  p("[[author:garcia-marquez|马尔克斯]]在《枯枝败叶》里写一场葬礼如何牵出小镇往事。[[translation:marquez:leaf-storm-rabassa|拉巴萨的英译]]与他译的《一桩事先张扬的凶杀案》曾同收一册，读完可沿译者走到后一本书。","marquez-bnb-novellas","boom-marquez"),
+ ],
+ "translation:marquez:leaf-storm-rabassa":[
+  p("[[author:gregory-rabassa|拉巴萨]]为 Leaf Storm 留有具名译文。由署名可以回读[[work:marquez:leaf-storm|《枯枝败叶》]]，也能换去读他译过的其他马尔克斯小说。","marquez-bnb-novellas"),
+ ],
+ "work:marquez:chronicle":[
+  p("[[author:garcia-marquez|马尔克斯]]从人人看似都知道即将发生的凶案写起，让叙述者在事后拼接不同人的证词。循[[translation:marquez:chronicle-rabassa|拉巴萨的英译]]可以查询英语译名，也可沿这位译者换到更早的一篇马尔克斯作品。","boom-marquez","marquez-bnb-novellas"),
+ ],
+ "translation:marquez:chronicle-rabassa":[
+  p("[[author:gregory-rabassa|拉巴萨]]的英语译文题作 Chronicle of a Death Foretold，可回到[[work:marquez:chronicle|《一桩事先张扬的凶杀案》]]，再从同一位译者去读另一个由多人回忆往事的马尔克斯故事。","marquez-bnb-novellas"),
+ ],
+ "work:marquez:colonel":[
+  p("[[author:garcia-marquez|马尔克斯]]让老上校按时间去等自己的信，读者也一次次跟他回到同一个地点。[[translation:marquez:colonel-bernstein|伯恩斯坦的英译]]可和这位作家其他小说的拉巴萨译文分开对照。","boom-marquez","marquez-bnb-novellas"),
+ ],
+ "work:cortazar:manuel":[
+  p("[[author:cortazar|科塔萨尔]]把文件和新闻带进人物正在写给曼努埃尔的书。沿[[translation:cortazar:manuel-rabassa|拉巴萨英译]]读这些材料如何嵌入小说，再循译者对照《跳房子》的章节安排。","boom-cortazar","cortazar-manuel-rabassa"),
+ ],
+ "translation:cortazar:manuel-rabassa":[
+  p("英语题名 A Manual for Manuel 保留了书名中的人名和手册双关。沿[[author:gregory-rabassa|拉巴萨]]的署名，可以换到其他作品的英译，也可以回到[[work:cortazar:manuel|《曼努埃尔之书》]]。","cortazar-manuel-rabassa"),
+ ],
+ "work:fuentes:air-clear":[
+  p("[[author:carlos-fuentes|富恩特斯]]在同一座城市里转换讲述人物，让读者逐渐拼出墨西哥城的社会关系。可沿[[translation:fuentes:air-hileman|希尔曼的英译]]进入这座城市，或跟着该译者去比较富恩特斯的另一部长篇。","boom-fuentes","fuentes-air-hileman","fuentes-artemio-translations"),
+ ],
+ "work:fuentes:old-gringo":[
+  p("[[author:carlos-fuentes|富恩特斯]]设想美国作家安布罗斯·比尔斯晚年在墨西哥革命中的经历。可打开[[translation:fuentes:gringo-peden|他和佩登合作的英译]]，留意原作者参与译介时留下了双重署名。","rulfo-cervantes","fuentes-gringo-peden"),
+ ],
+ "translation:fuentes:gringo-peden":[
+  p("书面署名把翻译交给[[author:peden|玛格丽特·塞耶斯·佩登]]和[[author:carlos-fuentes|富恩特斯]]两人。可以从英译回读[[work:fuentes:old-gringo|《老美国佬》]]，也可以循着佩登换到基罗加。","fuentes-gringo-peden","utpress:9780292715417"),
+ ],
+ "author:peden":[
+  p("佩登与富恩特斯合作译[[translation:fuentes:gringo-peden|《老美国佬》]]，也将[[translation:quiroga:feather-pillow:peden|基罗加的《羽毛枕》]]带到英语选集中。由译者换乘时，读者可以看到一部长篇和一则短篇各自怎样被译入英语。","fuentes-gringo-peden","utpress:9780292715417"),
  ],
 
 };

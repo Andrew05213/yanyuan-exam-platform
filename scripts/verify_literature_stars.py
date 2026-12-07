@@ -270,6 +270,7 @@ with sync_playwright() as playwright:
             page.reload()
             expect(page).to_have_url(saved_url)
             expect(heading(region, itinerary[-1][2])).to_be_visible()
+            centered(region, itinerary[-1][2])
             for previous, _, _ in reversed(itinerary):
                 back = region.get_by_role("button", name="返回上一步")
                 back.tap() if touch else back.click()
