@@ -18,3 +18,45 @@
 .star-evidence details {padding:.75rem 0;border-bottom:1px solid #dce5df}.star-evidence summary {cursor:pointer}
 @media(max-width:600px){.star-controls label,.star-controls select,.star-controls input{width:100%}.star-atlas .star-point{padding:.25rem;font-size:.82rem}}
 
+
+.galaxy-legend,.galaxy-selection {
+  display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1.2rem;margin:.65rem 0;
+  color:#3b5264;font-size:.84rem
+}
+.galaxy-legend span:first-child::before,.galaxy-legend span:nth-child(2)::before {
+  content:"";display:inline-block;width:1.4em;margin-right:.5em;vertical-align:.24em;
+  border-top:2px solid #85632d
+}
+.galaxy-legend span:nth-child(2)::before {border-color:#7454a1;border-top-style:dashed}
+.star-atlas .star-diagram {
+  overflow:hidden;border-color:#394263;border-radius:.9rem;color:#eaf1ff;
+  background:
+    radial-gradient(ellipse at 70% 45%,#50347955,transparent 53%),
+    radial-gradient(ellipse at 26% 70%,#214e8e74,transparent 50%),
+    radial-gradient(ellipse at 48% 58%,#231c52 0%,#0e1634 55%,#080c1e 100%);
+  box-shadow:inset 0 0 3rem #04061288
+}
+.star-diagram .galaxy-background {width:100%;height:100%;fill:#dce8ff;pointer-events:none;z-index:-1}
+.star-diagram .galaxy-routes {pointer-events:none;z-index:0;color:#eed495}
+.star-diagram .galaxy-route {
+  stroke:#d7b66f;stroke-width:1.6;stroke-opacity:.85;filter:drop-shadow(0 0 3px #dbab6d99)
+}
+.star-diagram .galaxy-route-hit {stroke:transparent;stroke-width:20;pointer-events:stroke;cursor:pointer}
+.star-diagram g:focus-visible .galaxy-route,.star-diagram g:hover .galaxy-route {stroke:#fff5c3;stroke-width:3}
+.star-diagram .editorial-route .galaxy-route {stroke:#b994ff;stroke-dasharray:4 6}
+.star-atlas .star-diagram .star-point {
+  border:1px solid transparent;background:none;color:#eef3ff;text-align:center;
+  min-width:58px;padding:.25rem .4rem;isolation:isolate;gap:.1rem;text-shadow:0 1px 3px #090d21,0 0 8px #090d21
+}
+.star-atlas .star-diagram .star-point:hover,.star-atlas .star-diagram .star-point[aria-pressed="true"] {
+  border-color:#d7b66f99;background:#141936d9;
+}
+.star-diagram .star-point:focus-visible {outline-color:#fff0bd}
+.star-diagram .star-point strong {font-size:.87rem}
+.star-diagram .star-point span {color:#bfcbe7;font-size:.71rem}
+.star-diagram .star-point i {
+  width:.48rem;height:.48rem;margin-bottom:.23rem;border-radius:50%;
+  background:#f4f9ff;box-shadow:0 0 .5rem .1rem #a9bcf9bb
+}
+.star-diagram .star-point[data-size="2"] i {width:.7rem;height:.7rem;background:#dfe7ff;box-shadow:0 0 .65rem .2rem #a395ecbb}
+.star-diagram .star-point[data-size="3"] i {width:.93rem;height:.93rem;background:#fff4d9;box-shadow:0 0 .85rem .25rem #ddae73aa}

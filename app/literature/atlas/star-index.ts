@@ -49,6 +49,21 @@ export function createStarIndex(nodes:Entity[],edges:Relation[],sources:Source[]
   if(!edge||!citations.get(edge.source)?.locator)throw Error("跨语种关系缺少出处 "+from);
   add(from,left);add(to,right);return {left,right,edge};
  });
+ // One documented route per sector pair keeps the same SVG segment from
+ // covering another clickable route. Local/path views keep all citations.
+ const classicalRoutes=edges.flatMap(edge=>{
+  if(edge.type!=="译自"||!edge.source.startsWith("classical:pg:")&&edge.source!=="loc:2021667527")return [];
+  const left=byId.get(edge.from)?.versionLanguage,right=byId.get(edge.to)?.originalLanguage;
+  return left&&right&&left!==right&&citations.get(edge.source)?.locator?[{left,right,edge}]:[];
+ });
+ const galaxyBridges=[...bridgeEdges.slice(0,13),...classicalRoutes];
+ const seenPairs=new Set<string>();
+ const sectorRoutes=galaxyBridges.filter(({left,right})=>{
+  const pair=[left,right].sort().join("/");
+  if(seenPairs.has(pair))return false;
+  seenPairs.add(pair);
+  return true;
+ });
  const groups=new Map<string,Entity[]>();
  for(const n of nodes)for(const lang of memberships.get(n.id)??["und"]){
   if(!groups.has(lang))groups.set(lang,[]);groups.get(lang)!.push(n);
@@ -73,7 +88,11 @@ export function createStarIndex(nodes:Entity[],edges:Relation[],sources:Source[]
   const view=q.get("stars"),page=Number(q.get("page")??0),lang=q.get("lang"),kind=q.get("kind"),type=q.get("type");
   if(!Number.isSafeInteger(page)||page<0||page>100000)throw Error("页码无效");
   const skip=page*starPageSize;
-  if(view==="overview")return {clusters,kinds,types,bridges:bridgeEdges.filter((_,i)=>[0,1,3,6].includes(i)).map(b=>({...b,edge:detail(b.edge)}))};
+  if(view==="overview"){
+   const describe=(b:typeof bridgeEdges[number])=>({...b,edge:detail(b.edge)});
+   const overviewBridges=bridgeEdges.filter((_,i)=>[0,1,3,6].includes(i));
+   return {clusters,kinds,types,bridges:overviewBridges.map(describe),galaxyBridges:sectorRoutes.map(describe)};
+  }
   if(view==="cluster"||view==="search"){
    const words=normalizeSearch(q.get("q")??"").split(/\s+/).filter(Boolean);
    let pool=lang&&kind?typedGroups.get(lang+"|"+kind)??[]:lang?groups.get(lang)??[]:kind?byKind.get(kind)??[]:nodes;
