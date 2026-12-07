@@ -1,3 +1,6 @@
+import hungarian from "./eltec-hun.json" with {type:"json"};
+import portuguese from "./eltec-por.json" with {type:"json"};
+import romanian from "./eltec-rom.json" with {type:"json"};
 import english from "./eltec-eng.json" with {type:"json"};
 import german from "./eltec-deu.json" with {type:"json"};
 import french from "./eltec-fra.json" with {type:"json"};
@@ -10,7 +13,7 @@ const project="COST Action Distant Reading for European Literary History · ELTe
 const licenseUrl="https://creativecommons.org/licenses/by/4.0/";
 const imprintKeys=["digitalSource","printSource","firstEdition"] as const;
 const translations=Map.groupBy(frenchTranslations,row=>String(row[0]));
-const books:Book[]=[...french,...german,...english];
+const books:Book[]=[...french,...german,...english,...portuguese,...romanian,...hungarian];
 const legacyAuthors:Record<string,readonly [string,string]>={
  "viaf:29529595":["author:aozora-1850","バルザックオノレ・ド"],
  "viaf:29537765":["author:aozora-903","モーパッサンギ・ド"],
@@ -26,7 +29,8 @@ const legacyWorks:Record<string,readonly [string,string]>={FRA01302:["work:catal
 const authors=new Map(books.map(book=>[book.authority,book.author]));
 const knownCities=new Map(Object.entries({Paris:"巴黎",London:"伦敦",Berlin:"柏林",Leipzig:"莱比锡",Wien:"维也纳",
  Frankfurt:"法兰克福",Stuttgart:"斯图加特",München:"慕尼黑",Hamburg:"汉堡",Dresden:"德累斯顿",Bruxelles:"布鲁塞尔",
- Genève:"日内瓦",Zürich:"苏黎世"}));
+ Genève:"日内瓦",Zürich:"苏黎世",Lisboa:"里斯本",Porto:"波尔图",Coimbra:"科英布拉",
+ "Bucureşti":"布加勒斯特","București":"布加勒斯特","Iaşi":"雅西","Iași":"雅西",Budapest:"布达佩斯"}));
 const languageNames=new Intl.DisplayNames(["zh"],{type:"language"});
 const translationLanguages:Record<string,string>={eng:"en",deu:"de",jpn:"ja",chi:"zh",spa:"es",rus:"ru",kor:"ko",ara:"ar",heb:"he",por:"pt",ita:"it"};
 
@@ -36,7 +40,7 @@ export const eltecBatches:CatalogBatch[]=books.map(book=>{
  const digital="edition:eltec:"+book.id, source="eltec:"+book.id;
  const batch:CatalogBatch={id:source,mode:"bibliographic",nodes:[
   {id:author,kind:"person",name:authorName,aliases:[book.author]},
-  {id:work,kind:"work",name:workName,language:book.language,aliases:[book.title]},
+  {id:work,kind:"work",name:workName,language:book.language,aliases:[book.title],genre:["pt","ro","hu"].includes(book.language)?"小说":undefined},
   {id:digital,kind:"edition",name:book.title+"（ELTeC 数字版）",language:book.language,aliases:[book.id]},
  ],sources:[{id:source,title:book.title+" · ELTeC "+book.id,publisher:project,url:book.url,
    locator:"TEI teiHeader · fileDesc",version:book.revision,license:"CC BY 4.0（TEI 书目头）",licenseUrl}],claims:[]};
@@ -50,7 +54,8 @@ export const eltecBatches:CatalogBatch[]=books.map(book=>{
  }
  claim(author,work,"authorship","titleStmt / author",book.author);
  claim(digital,work,"editionOf","titleStmt / title","ELTeC 发布版本收录此原作。");
- agent(book.publisher,"publisher:eltec:project","published",digital,"publicationStmt / publisher");
+ agent(book.publisher,["pt","ro","hu"].includes(book.language)
+  ?"publisher:eltec:"+book.publisher:"publisher:eltec:project","published",digital,"publicationStmt / publisher");
  agent(book.distributor,"publisher:eltec:zenodo","distributed",digital,"publicationStmt / distributor");
 
  const print=book.records.printSource;
@@ -70,7 +75,7 @@ export const eltecBatches:CatalogBatch[]=books.map(book=>{
   if(item.publisher)agent(item.publisher,"publisher:eltec:imprint:"+item.publisher,"published",edition,locator+" / publisher");
   const cityName=knownCities.get(item.pubPlace);
   if(cityName){
-   const city="place:eltec:"+item.pubPlace;
+   const city="place:eltec:"+item.pubPlace.replace("ş","ș");
    batch.nodes.push({id:city,kind:"place",name:cityName,aliases:[item.pubPlace]});
    claim(edition,city,"publishedAt",locator+" / pubPlace 或 publisher 中的地名",item.pubPlace);
   }

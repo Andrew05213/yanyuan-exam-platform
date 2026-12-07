@@ -120,3 +120,39 @@ assert.ok(imprint?.locator.includes("#E3"));
 assert.ok(query({stars:"local",id:imprint.from}).edges.some(e=>e.type==="底本出版"&&e.citation.url.includes("editions.xml#L")));
 assert.ok(query({stars:"search",q:"拉丁美洲 十四行诗",kind:"作品",lang:"es"}).total>=100);
 assert.ok(uniqueRelations.size>=7500,"7,500 distinct sourced relations");
+
+assert.ok(uniqueRelations.size>10000,"more than 10,000 unique sourced facts");
+for(const [lang,expected] of [["zh",136],["es",394]]){
+ assert.equal(entities.filter(n=>n.kind==="作品"&&n.originalLanguage===lang).length,expected,"paused original-language batch");
+}
+for(const [work,translation,edition,language] of [
+ ["work:catalog:world_ru-onegin","translation:located:pg:23997","edition:located:pg:23997","ru"],
+ ["work:kim-sowol:azaleas","translation:located:cup:9780231139724","edition:located:cup:9780231139724","ko"],
+ ["work:catalog:world_ko-chunhyang","translation:located:koreajournal:2020-179","edition:located:koreajournal:2020-179","ko"],
+ ["work:cts:greek:tlg0012.tlg001","translation:cts:tlg0012.tlg001.perseus-eng3","edition:cts:tlg0012.tlg001.perseus-eng3","grc"],
+ ["work:sarit:asvaghosa-buddhacarita","translation:located:abtexts:buddhacarita","edition:located:abtexts:buddhacarita","sa"],
+]){
+ const way=path(work,edition);
+ assert.deepEqual(way.map(x=>x.type),["译自","版本收录"]);
+ assert.equal(way[0].from,translation);
+ assert.equal(way[0].right.originalLanguage,language);
+ assert.ok(way[0].locator&&way[0].citation.url.startsWith("https://"));
+}
+const bilara=path("work:bilara:dn1","translation:bilara:scpub12:dn1");
+assert.deepEqual(bilara.map(e=>e.type),["译自","主要参考译本"]);
+assert.equal(bilara[0].left.versionLanguage,"en");
+assert.equal(bilara[1].left.versionLanguage,"de");
+assert.match(bilara[1].referenceUrl,/_publication\.json$/);
+assert.ok(!relations.some(r=>r.from==="translation:bilara:scpub12:dn1"&&r.to==="work:bilara:dn1"));
+assert.equal(query({stars:"local",id:"work:catalog:world_ru-onegin"}).focus.workId,"world_ru-onegin");
+assert.equal(query({stars:"local",id:"work:catalog:world_ko-chunhyang"}).focus.workId,"world_ko-chunhyang");
+assert.ok(path("work:keats:nightingale","edition:pg:23684").some(r=>r.type==="数字化底本"));
+assert.deepEqual(path("school:french-modernism","translation:located:wesleyan:9780819512284").map(e=>e.type),["诗歌革新","译自"]);
+
+const nineCloud=path("work:gim-manjung:nine-cloud-dream","edition:located:ltikorea:414250");
+assert.deepEqual(nineCloud.map(e=>e.type),["译自","版本收录"]);
+assert.equal(nineCloud[0].right.originalLanguage,"und");
+assert.equal(nineCloud[0].left.versionLanguage,"ru");
+assert.match(nineCloud[0].evidence,/底稿语种为韩语/);
+assert.equal(query({stars:"local",id:nineCloud[0].from,type:"翻译"}).total,2);
+assert.equal(query({stars:"search",q:"구운몽",kind:"作品"}).total,1);

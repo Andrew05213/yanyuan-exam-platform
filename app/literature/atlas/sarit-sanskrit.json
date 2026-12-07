@@ -1,0 +1,20 @@
+[
+  {"id":"asvaghosa-buddhacarita","title":"Buddhacarita","author":"Aśvaghoṣa","genre":"叙事诗","license":"4.0","traditional":false,"anthology":false},
+  {"id":"bana-kadambari","title":"Kādambarī","author":"Bāṇa","genre":"古典散文叙事","license":"4.0","traditional":false,"anthology":false},
+  {"id":"bhartrhari-vakyapadiya","title":"Vākyapadīya","author":"Bhartṛhari","genre":"语言哲学","license":"3.0","traditional":false,"anthology":false},
+  {"id":"bhoja-rajamartanda","title":"Rājamārtaṇḍa or Bhojavṛtti","author":"Bhojarāja","genre":"哲学评注","license":"3.0","traditional":false,"anthology":false},
+  {"id":"dasarupaka","title":"Daśarūpaka","author":"Dhanaṃjaya","genre":"戏剧理论","license":"4.0","traditional":false,"anthology":false},
+  {"id":"mahabharata-devanagari","title":"श्रीमन् महाभारतम्","author":"व्यास","genre":"史诗","license":"3.0","traditional":true,"anthology":false},
+  {"id":"patanjalayogasastra","title":"Pātañjalayogaśāstra","author":"Patañjali","genre":"哲学","license":"3.0","traditional":true,"anthology":false},
+  {"id":"ratnasritika-dn","title":"Kāvyādarśa","author":"Daṇḍin","genre":"诗学","license":"3.0","traditional":false,"anthology":false},
+  {"id":"sarasvatikanthabharana-dn","title":"Sarasvatīkaṇṭhābharaṇa","author":"Bhoja","genre":"诗学","license":"3.0","traditional":false,"anthology":false},
+  {"id":"sridharadasa-saduktikarnamrta","title":"Saduktikarṇāmṛtam","author":"Śrīdharadāsa","genre":"诗选","license":"4.0","traditional":false,"anthology":true},
+  {"id":"trivikrama-nalacampu","title":"Nalacampū","author":"Trivikramabhaṭṭa","genre":"韵散合体叙事","license":"4.0","traditional":false,"anthology":false},
+  {"id":"tattvasangrahapanjika","title":"Tattvasaṅgraha","author":"Śāntarakṣita","genre":"哲学","license":"4.0","traditional":false,"anthology":false},
+  {"id":"dharmottarapradipa","title":"Nyāyabindu","author":"Dharmakīrti","genre":"认识论","license":"4.0","traditional":false,"anthology":false},
+  {"id":"kautalyarthasastra","title":"Arthaśāstra","author":"Kauṭalya","genre":"政论","license":"3.0","traditional":true,"anthology":false},
+  {"id":"jnanasrimitra-nibandhavali","title":"Jñānaśrīmitranibandhāvali","author":"Jñānaśrīmitra","genre":"哲学论文集","license":"4.0","traditional":false,"anthology":false},
+  {"id":"nyayavarttikatatparyatika","title":"Nyāyasūtra","author":"Akṣapāda Gotama","genre":"推理与哲学","license":"4.0","traditional":true,"anthology":false},
+  {"id":"pujyapada-sarvarthasiddhi","title":"Sarvārthasiddhi [Srīmadācāryagṛddhapicchapraṇītasya tattvārthasūtrasya vṛttiḥ = Commentary on the Tattvārthasūtra]","author":"Pūjyapāda","genre":"宗教哲学","license":"4.0","traditional":false,"anthology":false},
+  {"id":"vidhiviveka-and-nyayakanika","title":"Vidhiviveka","author":"Maṇḍana Miśra","genre":"哲学论著","license":"4.0","traditional":false,"anthology":false}
+]
