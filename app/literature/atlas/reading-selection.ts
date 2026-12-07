@@ -1,5 +1,8 @@
+import {integratedReadingSelection} from "./reading-integration.ts";
+
 // Explicit reading choices. Shared authors do not automatically admit their catalogues.
 export const readingSelection = {
+ ...integratedReadingSelection,
  "王尔德的小说、喜剧与跨语戏剧":["work:wilde:salome","work:aozora-2232","work:aozora-2233"],
  "日本近现代小说与随笔": [
   "work:aozora-92","work:aozora-170","work:aozora-69","work:aozora-174","work:aozora-38",
