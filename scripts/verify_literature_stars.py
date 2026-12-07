@@ -196,7 +196,9 @@ with sync_playwright() as p:
     atlas.get_by_label("搜索名称或多语别名").fill("구운몽")
     atlas.locator(".star-list").get_by_role("button", name="九云梦 作品").click()
     atlas.locator("summary").filter(has_text="双人俄译").filter(has_text="译自").click()
-    expect(atlas.locator('details[open] a[href$="/414250"]')).to_be_visible()
+    expect(atlas.locator("details[open]").get_by_role("link", name="Literature Translation Institute of Korea · Облачный сон девяти（1961 双人俄译）")).to_have_attribute(
+        "href", "https://library.ltikorea.or.kr/translatedbooks/414250"
+    )
     expect(atlas.locator("details[open]")).to_contain_text("所译底稿语种为韩语")
     print("PASS mobile Nine Cloud Dream, Russian translation and Korean source-language evidence")
     print("PASS mobile viewport, 4x CPU, reduced motion, WebGL disabled, list route")
