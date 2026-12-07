@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {entities,relations,sources} from "../app/literature/atlas/network.ts";
-import {queryStars} from "../app/literature/atlas/star-domain.ts";
+import {queryCatalogStars} from "../app/literature/atlas/star-domain.ts";
 import {bridgePairs} from "../app/literature/atlas/star-index.ts";
 const tally=values=>Object.fromEntries([...Map.groupBy(values,x=>x)].map(([k,v])=>[k,v.length]));
 const authorshipIds=new Set(relations.filter(e=>e.type==="创作"||e.type==="传统署名").map(e=>e.from));
@@ -20,7 +20,7 @@ console.log(JSON.stringify({
  versionLanguages:tally(entities.filter(n=>n.kind==="译本"||n.kind==="版本").map(n=>n.versionLanguage??"und")),byEvidenceStatus:tally(relations.map(e=>e.status)),
  explicitlyIdentifiedBridges:bridgePairs.length
 },null,2));
-const query=p=>queryStars(new URLSearchParams(p));
+const query=p=>queryCatalogStars(new URLSearchParams(p));
 const path=(id,target)=>query({stars:"path",id,target}).edges;
 assert.deepEqual(path("author:tagore","author:yeats").map(e=>e.type),["翻译","作序"]);
 assert.deepEqual(path("author:kawabata","work:everlasting-sorrow").map(e=>e.type),["自述亲近","文学影响"]);
@@ -171,3 +171,52 @@ for(const [work,edition,language,source] of [
  assert.ok(edges[0].citation.url.endsWith(source));
 }
 assert.equal(path("work:pushkin:prophet","edition:located:pg:54991-monument").length,2);
+
+// The default star API is an evidence-backed projection of the complete catalogue.
+const {queryStars,mainnetNodes,mainnetEdges}=await import("../app/literature/atlas/star-domain.ts");
+const {readingGuides}=await import("../app/literature/atlas/mainnet-reading.ts");
+const main=params=>queryStars(new URLSearchParams(params));
+const local=id=>main({stars:"local",id});
+const closeness=(from,to)=>main({stars:"path",id:from,target:to}).edges;
+const overview=main({stars:"overview"});
+assert.equal(overview.nodeCount,main({stars:"search"}).total);
+assert.equal(overview.edgeCount,mainnetEdges.length);
+assert.ok(overview.nodeCount<entities.length/10);
+assert.ok(overview.edgeCount<relations.length/10);
+assert.ok(!overview.kinds.some(kind=>["版本","地点","机构"].includes(kind)));
+assert.ok(!overview.types.some(type=>["版本收录","数字化底本","底本出版","出版地","获奖","导读节点","主题对读"].includes(type)));
+assert.ok(mainnetNodes.every(n=>mainnetEdges.some(e=>e.from===n.id||e.to===n.id)));
+const sourcesById=new Map(sources.map(s=>[s.id,s]));
+assert.ok(mainnetEdges.every(e=>e.evidence&&sourcesById.get(e.source)?.url&&sourcesById.get(e.source)?.locator));
+assert.equal(main({stars:"search",q:"青空文库 2525"}).total,0);
+assert.equal(main({stars:"search",q:"新潮社"}).total,0);
+assert.throws(()=>local("edition:aozora:2525"));
+assert.throws(()=>closeness("work:poe-gold-bug","edition:aozora:2525"));
+const book=main({stars:"evidence",id:"translation:aozora:2525"});
+assert.ok(book.edges.some(e=>e.type==="版本收录"&&e.from==="edition:aozora:2525"));
+assert.ok(local("translation:aozora:2525").edges.every(e=>e.from!=="edition:aozora:2525"));
+assert.deepEqual(closeness("author:tagore","author:yeats").map(e=>e.type),["翻译","作序"]);
+assert.deepEqual(closeness("work:gim-manjung:nine-cloud-dream","translation:located:ltikorea:414250").map(e=>e.type),["译自"]);
+assert.equal(local("work:catalog:research_17").focus.workId,"research_17");
+assert.equal(local("work:catalog:research_8").focus.workId,"research_8");
+
+const debate="event:novel-plot-debate-1927";
+const plot="work:akutagawa:bungeiteki";
+assert.deepEqual(closeness(plot,"work:poe-usher").map(e=>e.type),["论争文本","参与","翻译","译自"]);
+assert.ok(local(debate).edges.some(e=>e.from==="author:akutagawa"&&e.citation.id==="plot-kodansha"));
+const poetNotes=local("work:verlaine:poetes-maudits").edges.filter(e=>e.type==="评论与推介");
+assert.deepEqual(poetNotes.map(e=>e.to).sort(),["author:corbiere","author:mallarme","author:rimbaud"]);
+assert.ok(poetNotes.every(e=>e.citation.id==="poetes-bnf"));
+assert.ok(mainnetEdges.every(e=>!["author:corbiere","author:mallarme","author:rimbaud"].includes(e.from)||
+ !["author:corbiere","author:mallarme","author:rimbaud"].includes(e.to)));
+assert.deepEqual(closeness("work:zola:jaccuse","author:anatole-france").map(e=>e.type),["发文介入","请求复审","签署请愿"]);
+assert.ok(local("event:dreyfus-affair").edges.some(e=>e.type==="作品再现"&&e.citation.id==="dreyfus-fiction"));
+for(const [id,guide] of Object.entries(readingGuides)){
+ for(const link of guide.filter(part=>typeof part!=="string")){
+  assert.ok(mainnetEdges.some(e=>e.from===id&&e.to===link.id||e.to===id&&e.from===link.id),id+" → "+link.id);
+  assert.equal(local(id).guideNames[link.id],local(link.id).focus.name);
+ }
+}
+assert.ok(entities.filter(e=>e.kind==="作品").length>=1671);
+assert.ok(uniqueRelations.size>=10383);
+console.log("Curated reading network:",overview.nodeCount,"nodes,",overview.edgeCount,"edges.");

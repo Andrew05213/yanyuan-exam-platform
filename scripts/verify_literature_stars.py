@@ -1,220 +1,131 @@
-"""Run against a local development server. Set CHROMIUM_PATH for a system browser."""
+"""Exercise the literature star-map entry in desktop and mobile Chromium."""
 import os
+from pathlib import Path
 from urllib.parse import urlparse
-from playwright.sync_api import sync_playwright, expect
+from playwright.sync_api import expect, sync_playwright
 
 base = os.environ.get("ATLAS_BASE", "http://127.0.0.1:5173")
 if urlparse(base).hostname not in ("localhost", "127.0.0.1", "::1"):
-    raise ValueError("Run with a loopback development server")
-with sync_playwright() as p:
-    browser = p.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"),
-                                args=["--disable-webgl", "--no-sandbox"])
-    desktop = browser.new_page(viewport={"width": 1280, "height": 900})
+    raise ValueError("Use a loopback development or production preview server")
+
+shots = os.getenv("ATLAS_SCREENSHOTS")
+
+
+def screenshot(region, name):
+    if shots:
+        region.screenshot(path=Path(shots) / name, animations="disabled")
+
+
+def atlas(page):
+    return page.get_by_role("region", name="文学知识星图")
+
+
+def heading(region, title):
+    return region.get_by_role("heading", name=title, exact=True)
+
+
+def choose(region, title):
+    region.get_by_role("navigation", name="继续阅读").get_by_role("link", name=title, exact=True).click()
+
+
+def evidence(region, text):
+    summary = region.locator(".star-evidence summary").filter(has_text=text).first
+    summary.click()
+    return region.locator(".star-evidence details[open]")
+
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"),
+                                         args=["--disable-webgl", "--no-sandbox"])
+    desktop = browser.new_page(viewport={"width": 1366, "height": 980})
     desktop.goto(base + "/literature#relations")
     desktop.get_by_role("link", name="探索文学知识星图").click()
-    atlas = desktop.get_by_role("region", name="文学知识星图")
-    expect(atlas.locator(".star-diagram line")).to_have_count(0)
-    galaxy = atlas.get_by_label("可探索的二维星图")
-    expect(galaxy.get_by_role("button", name="英语", exact=False).first).to_be_visible()
-    if os.getenv("ATLAS_SCREENSHOTS"):
-        galaxy.screenshot(path=os.path.join(os.environ["ATLAS_SCREENSHOTS"], "literature-galaxy-overview.png"))
-    galaxy.locator(".star-point").filter(has_text="孟加拉语").click()
-    route = galaxy.get_by_role("button", name="泰戈尔 · 作者自译 · 吉檀迦利（英语选译本）")
-    expect(route).to_be_visible()
-    expect(galaxy.locator("line")).to_have_count(1)
-    if os.getenv("ATLAS_SCREENSHOTS"):
-        galaxy.screenshot(path=os.path.join(os.environ["ATLAS_SCREENSHOTS"], "literature-galaxy-route.png"))
-    route.focus()
+    region = atlas(desktop)
+    galaxy = region.get_by_label("可探索的二维星图")
+    expect(galaxy).to_be_visible()
+    screenshot(region.locator(".atlas-heading,.star-entry-links,.star-diagram").last, "文学主网-桌面全景.png")
+    entry = region.get_by_role("link", name="1927 年小说情节之争 从两篇连载看小说的情节与写法")
+    entry.focus()
     desktop.keyboard.press("Enter")
-    expect(atlas.locator("details[open]").get_by_text("Title page / edition notice")).to_be_visible()
-    atlas.get_by_role("button", name="进入孟加拉语星区").click()
-    expect(atlas.get_by_role("heading", name="孟加拉语", exact=True)).to_be_visible()
-    atlas.get_by_role("button", name="全景", exact=True).click()
-    expect(atlas.locator(".star-diagram line")).to_have_count(0)
-    print("PASS initial zero routes, named sectors, route keyboard focus, evidence and sector navigation")
-    atlas.get_by_role("button", name="泰戈尔 · 英语选译本 · 叶芝").focus()
+    expect(heading(region, "1927 年小说情节之争")).to_be_focused()
+    guide = region.locator(".star-guide")
+    expect(guide.get_by_role("link", name="芥川龙之介")).to_be_visible()
+    expect(guide.get_by_role("link", name="饶舌录")).to_be_visible()
+    open_evidence = evidence(region, "饶舌录 — 论争文本")
+    expect(open_evidence.get_by_role("link", name="日本国立国会图书馆", exact=False)).to_have_attribute(
+        "href", "https://ndlsearch.ndl.go.jp/books/R100000002-I028474742"
+    )
+    screenshot(region, "文学主网-1927论争.png")
+
+    guide.get_by_role("link", name="文艺的，过于文艺的").click()
+    expect(heading(region, "文艺的，过于文艺的")).to_be_visible()
+    for title in ["1927 年小说情节之争", "谷崎润一郎", "アッシャア家の覆滅（谷崎润一郎 日译）", "厄舍府的倒塌"]:
+        choose(region, title)
+        expect(heading(region, title)).to_be_visible()
+    expect(region.get_by_role("navigation", name="继续阅读").get_by_role("link", name="爱伦·坡")).to_be_visible()
+    region.get_by_role("button", name="返回上一步").click()
+    expect(heading(region, "アッシャア家の覆滅（谷崎润一郎 日译）")).to_be_visible()
+    desktop.go_back()
+    expect(heading(region, "谷崎润一郎")).to_be_visible()
+    desktop.go_forward()
+    expect(heading(region, "アッシャア家の覆滅（谷崎润一郎 日译）")).to_be_visible()
+    desktop.reload()
+    expect(heading(region, "アッシャア家の覆滅（谷崎润一郎 日译）")).to_be_visible()
+    print("PASS entry, keyboard focus, primary source, four successive links, back/forward and direct reload")
+
+    region.get_by_role("button", name="全景", exact=True).click()
+    region.get_by_role("link", name="《被诅咒的诗人》 循魏尔兰的评论读三位诗人").click()
+    notes = region.locator(".star-evidence summary").filter(has_text="评论与推介")
+    expect(notes).to_have_count(3)
+    evidence(region, "评论与推介 → 阿蒂尔·兰波")
+    expect(region.locator(".star-evidence details[open]").get_by_role("link", name="法国国家图书馆", exact=False)).to_have_attribute(
+        "href", "https://catalogue.bnf.fr/ark:/12148/cb13188866g"
+    )
+    region.get_by_role("button", name="全景", exact=True).click()
+    region.get_by_role("link", name="泰戈尔 · 英语选译本 · 叶芝").click()
+    expect(region.locator(".star-itinerary")).to_have_text("泰戈尔 › 吉檀迦利（英语选译本） › 叶芝")
+    author_translation_edge = galaxy.get_by_role("button", name="泰戈尔 · 作者自译 · 吉檀迦利（英语选译本）")
+    author_translation_edge.focus()
     desktop.keyboard.press("Enter")
-    expect(atlas.locator(".star-path line")).to_have_count(2)
-    expect(atlas.locator(".star-itinerary")).to_have_text("泰戈尔 › 吉檀迦利（英语选译本） › 叶芝")
-    evidence = atlas.locator("summary").filter(has_text="作者自译")
-    evidence.focus()
-    desktop.keyboard.press("Enter")
-    expect(atlas.locator("details[open]").get_by_text("Title page / edition notice")).to_be_visible()
-    expect(atlas.locator("summary").filter(has_text="叶芝 — 作序")).to_be_visible()
-    atlas.get_by_role("button", name="从川端康成追读《长恨歌》").click()
-    expect(atlas.locator(".star-itinerary")).to_have_text("川端康成 › 源氏物语 › 长恨歌")
-    atlas.get_by_role("button", name="全景", exact=True).click()
-    atlas.get_by_label("语种群落").select_option("ja")
-    atlas.get_by_label("实体类型").select_option("作品")
-    atlas.get_by_label("搜索名称或多语别名").fill("源氏物語")
-    atlas.locator(".star-point").filter(has_text="源氏物语").click()
-    atlas.get_by_role("link", name="打开作品研习").click()
+    expect(region.locator(".star-evidence details[open]").get_by_text("Title page / edition notice")).to_be_visible()
+    region.get_by_role("button", name="全景", exact=True).click()
+    region.get_by_role("link", name="《九云梦》 · 双人俄译").click()
+    expect(region.locator(".star-itinerary")).to_contain_text("九云梦 › Облачный сон девяти（1961 双人俄译）")
+    region.locator(".star-itinerary").get_by_role("link", name="Облачный сон девяти（1961 双人俄译）").click()
+    region.get_by_text("版本与书目证据", exact=True).click()
+    expect(region.locator(".star-book-evidence summary").filter(has_text="版本收录")).to_be_visible()
+    expect(region.get_by_role("navigation", name="继续阅读").get_by_text("版本")).to_have_count(0)
+    search = region.get_by_label("搜索名称或多语别名")
+    search.fill("青空文库 2525")
+    expect(region.get_by_text("当前条件下没有记录。")).to_be_visible()
+    search.fill("源氏物語")
+    galaxy.get_by_role("button", name="源氏物语 作品").click()
+    region.get_by_role("link", name="打开作品研习").click()
     expect(desktop).to_have_url(base + "/literature?work=genji#reader")
     expect(desktop.get_by_role("tab", name="专业研习")).to_have_attribute("aria-selected", "true")
-    desktop.goto(base + "/literature#stars")
-    atlas.get_by_label("搜索名称或多语别名").fill("Kusamakura")
-    atlas.get_by_label("实体类型").select_option("译本")
-    atlas.locator(".star-point").click()
-    expect(atlas.get_by_text("译本 · 版本语种 en", exact=True)).to_be_visible()
-    atlas.locator("summary").filter(has_text="译自").click()
-    expect(atlas.get_by_role("link", name="CC0-1.0")).to_be_visible()
-    print("PASS catalog translation, language, direction, license")
-    atlas.get_by_role("button", name="鲁迅《故乡》 · 佐藤春夫日译").click()
-    expect(atlas.locator(".star-path line")).to_have_count(2)
-    expect(atlas.locator(".star-itinerary")).to_contain_text("佐藤春夫")
-    atlas.locator("summary").filter(has_text="译自").click()
-    expect(atlas.get_by_role("link", name="CC BY 4.0（书目卡元数据）")).to_be_visible()
-    print("PASS Aozora translation, attribution and license")
-    atlas.get_by_role("button", name="爱伦·坡《金甲虫》 · 佐佐木直次郎日译").click()
-    expect(atlas.locator(".star-itinerary")).to_contain_text("佐々木直次郎")
-    expect(atlas.locator(".star-path line")).to_have_count(2)
-    atlas.locator("summary").filter(has_text="译自").click()
-    expect(atlas.get_by_role("link", name="青空文库（青空文庫） · 黄金虫 · 図書カード 2525")).to_have_attribute(
-        "href", "https://www.aozora.gr.jp/cards/000094/card2525.html"
-    )
-    atlas.locator(".star-point").filter(has_text="青空文库 2525").click()
-    atlas.locator("summary").filter(has_text="数字化底本").click()
-    expect(atlas.locator("details[open]")).to_contain_text("93刷")
-    print("PASS English original to Japanese translation and edition")
-    for label, name, translator, card in [
-        ("莫泊桑《项链》 · 法语至日语", "项链", "辻潤", 43555),
-        ("托马斯·曼《死于威尼斯》 · 德语至日语", "死于威尼斯", "実吉捷郎", 55891),
-    ]:
-        atlas.get_by_role("button", name=label).click()
-        expect(atlas.locator(".star-itinerary")).to_contain_text(name)
-        expect(atlas.locator(".star-itinerary")).to_contain_text(translator)
-        expect(atlas.locator(".star-path line")).to_have_count(2)
-        atlas.locator("summary").filter(has_text="译自").click()
-        expect(atlas.locator("details[open]").get_by_role("link", name=f"図書カード {card}")).to_be_visible()
-    print("PASS French and German originals to Japanese translations")
-    atlas.get_by_role("button", name="《包法利夫人》 · 法语至德语").click()
-    expect(atlas.locator(".star-itinerary")).to_contain_text("德语")
-    atlas.locator("summary").filter(has_text="译本版本").click()
-    expect(atlas.get_by_role("link", name="查看原始书目记录")).to_have_attribute(
-        "href", "https://search.worldcat.org/oclc/75417085"
-    )
-    print("PASS French-to-German translation edition and OCLC evidence")
-    atlas.get_by_label("搜索名称或多语别名").fill("Malte Laurids Brigge")
-    atlas.get_by_label("实体类型").select_option("作品")
-    atlas.locator(".star-point").get_by_text("Die Aufzeichnungen des Malte Laurids Brigge", exact=True).click()
-    expect(atlas.get_by_text("作品 · 原作语种 de", exact=True)).to_be_visible()
-    atlas.locator("summary").filter(has_text="数字来源").click()
-    expect(atlas.get_by_role("link", name="查看原始书目记录")).to_have_attribute(
-        "href", "https://textgridrep.org/browse/tbvd.0"
-    )
-    print("PASS German source novel and TextGrid bibliographic locator")
-    atlas.get_by_label("语种群落").select_option("en")
-    atlas.get_by_label("搜索名称或多语别名").fill("Mistress and Maid")
-    atlas.get_by_label("实体类型").select_option("作品")
-    atlas.locator(".star-point").get_by_text("Mistress and Maid", exact=True).click()
-    expect(atlas.get_by_text("作品 · 原作语种 en", exact=True)).to_be_visible()
-    atlas.locator("summary").filter(has_text="Gutenberg text of Mistress and Maid").click()
-    expect(atlas.locator("details[open]").get_by_role("link", name="查看原始书目记录")).to_have_attribute(
-        "href", "https://www.gutenberg.org/files/13461/13461-h/13461-h.htm"
-    )
-    print("PASS English cluster, original work and source edition")
-    atlas.get_by_role("button", name="《呐喊》 ·《一件小事》日译").click()
-    expect(atlas.locator(".star-itinerary")).to_contain_text("井上紅梅")
-    expect(atlas.locator(".star-path line")).to_have_count(3)
-    atlas.get_by_role("button", name="何塞·马蒂《不幸的友谊》").click()
-    expect(atlas.locator(".star-itinerary")).to_contain_text("Amistad funesta")
-    atlas.get_by_role("button", name="基罗加《羽毛枕》 · Peden 英译").click()
-    expect(atlas.locator(".star-itinerary")).to_contain_text("The Feather Pillow")
-    atlas.locator("summary").filter(has_text="译自").click()
-    expect(atlas.locator("details[open]").get_by_role("link", name="The Decapitated Chicken and Other Stories")).to_have_attribute(
-        "href", "https://utpress.utexas.edu/9780292715417/"
-    )
-    print("PASS Chinese collection and Japanese translation, Latin American editions and English translation")
-    atlas.get_by_text("古典作品的译介", exact=True).click()
-    for label, terminal, evidence_url in [
-        ("巴利《法句经》 · Müller 英译", "Müller", "/2017"),
-        ("希腊《诗学》 · Butcher 英译", "Butcher", "/1974"),
-        ("阿拉伯《一千零一夜》 · Lane 英译", "Lane", "/34206"),
-        ("梵语《沙恭达罗》 · Ryder 英译", "Ryder", "/16659"),
-        ("《迷途指津》 · 犹太阿拉伯语至希伯来语", "希伯来语译本", "/2021667527/"),
-    ]:
-        atlas.get_by_role("button", name=label, exact=True).click()
-        expect(atlas.locator(".star-itinerary")).to_contain_text(terminal)
-        expect(atlas.locator(".star-path line")).to_have_count(2)
-        atlas.locator("summary").filter(has_text="译自").click()
-        expect(atlas.locator(f'details[open] a[href$="{evidence_url}"]').first).to_be_visible()
-    print("PASS five classical translation paths and cited records")
-    atlas.get_by_text("英语诗歌与法国文学流派", exact=True).click()
-    atlas.get_by_role("button", name="莎士比亚《维纳斯与阿多尼斯》 · Guizot 法译").click()
-    expect(atlas.locator(".star-itinerary")).to_contain_text("Guizot")
-    expect(atlas.locator(".star-path line")).to_have_count(3)
-    for label, work in [
-        ("法国浪漫主义", "欧那尼"), ("法国自然主义", "小酒店"),
-        ("法国颓废派", "逆流"), ("法国存在主义", "存在与虚无"),
-        ("法国文学现代主义", "醇酒集"),
-    ]:
-        atlas.get_by_role("button", name=label, exact=True).click()
-        evidence = atlas.locator("summary").filter(has_text=work)
-        evidence.click()
-        expect(atlas.locator("details[open]").get_by_text("具出处的文学史分类", exact=False)).to_be_visible()
-    atlas.get_by_role("button", name="拉美十四行诗", exact=True).click()
-    expect(atlas.locator(".star-point").first).to_be_visible()
-    atlas.locator(".star-point").first.click()
-    expect(atlas.get_by_text("十四行诗 · 拉丁美洲", exact=False).first).to_be_visible()
-    atlas.locator("summary").filter(has_text="版本收录").click()
-    expect(atlas.locator("details[open]").get_by_role("link", name="CC BY 4.0（改编书目字段）")).to_be_visible()
-    atlas.get_by_role("button", name="中文古典诗歌", exact=True).click()
-    expect(atlas.locator(".star-point").first).to_be_visible()
-    print("PASS French movements, Shakespeare translation, Chinese and Latin American poetry")
-    atlas.get_by_role("button", name="全景", exact=True).click()
-    atlas.get_by_label("搜索名称或多语别名").fill("Евгений Онегин")
-    atlas.locator(".star-point").get_by_text("叶甫盖尼·奥涅金", exact=True).click()
-    expect(atlas.get_by_role("link", name="打开作品研习")).to_have_attribute("href", "/literature?work=world_ru-onegin#reader")
-    atlas.get_by_role("button", name="设为路径起点").click()
-    atlas.get_by_label("搜索名称或多语别名").fill("Spalding 英译")
-    atlas.locator(".star-point").get_by_text("《叶甫盖尼·奥涅金》Spalding 英译", exact=True).click()
-    atlas.get_by_role("button", name="连接到此处").click()
-    expect(atlas.locator(".star-itinerary")).to_contain_text("Spalding")
-    expect(atlas.locator(".star-path line")).to_have_count(1)
-    atlas.locator("summary").filter(has_text="译自").click()
-    expect(atlas.locator('details[open] a[href$="/23997"]')).to_be_visible()
-    print("PASS desktop Russian original, Spalding translation, citation and legacy reader link")
-    atlas.get_by_role("button", name="全景", exact=True).click()
-    atlas.get_by_label("搜索名称或多语别名").fill("Пиковая дама")
-    atlas.locator(".star-point").get_by_text("黑桃皇后", exact=True).click()
-    atlas.locator("summary").filter(has_text="Twitchell").filter(has_text="译自").click()
-    expect(atlas.locator('details[open] a[href$="/23058"]')).to_be_visible()
-    print("PASS desktop Pushkin Queen of Spades, named English translation and citation")
-    print("PASS desktop, source direction, keyboard, alias, original reader link")
-    mobile = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True,
-                              has_touch=True, reduced_motion="reduce")
-    session = mobile.context.new_cdp_session(mobile)
-    session.send("Emulation.setCPUThrottlingRate", {"rate": 4})
-    mobile.goto(base + "/literature#stars")
-    atlas = mobile.get_by_role("region", name="文学知识星图")
-    expect(atlas.locator(".star-list li").first).to_be_visible(timeout=15000)
-    expect(atlas.locator(".star-diagram")).to_have_count(0)
-    atlas.get_by_role("button", name="泰戈尔 · 英语选译本 · 叶芝").click()
-    expect(atlas.locator(".star-list li")).to_have_count(3)
-    assert mobile.evaluate("document.querySelector('.star-atlas').scrollWidth <= innerWidth")
-    atlas.get_by_role("button", name="全景", exact=True).click()
-    atlas.get_by_label("搜索名称或多语别名").fill("진달래꽃")
-    atlas.locator(".star-list").get_by_role("button", name="金达莱花 作品").click()
-    atlas.locator("summary").filter(has_text="McCann 英译").filter(has_text="译自").click()
-    expect(atlas.locator('details[open] a[href$="/9780231139724/"]').first).to_be_visible()
-    print("PASS mobile Korean original, McCann translation and publisher evidence")
-    atlas.get_by_role("button", name="全景", exact=True).click()
-    atlas.get_by_label("搜索名称或多语别名").fill("구운몽")
-    atlas.locator(".star-list").get_by_role("button", name="九云梦 作品").click()
-    atlas.locator("summary").filter(has_text="双人俄译").filter(has_text="译自").click()
-    expect(atlas.locator("details[open]").get_by_role("link", name="Literature Translation Institute of Korea · Облачный сон девяти（1961 双人俄译）")).to_have_attribute(
-        "href", "https://library.ltikorea.or.kr/translatedbooks/414250"
-    )
-    expect(atlas.locator("details[open]")).to_contain_text("所译底稿语种为韩语")
-    print("PASS mobile Nine Cloud Dream, Russian translation and Korean source-language evidence")
-    atlas.get_by_role("button", name="全景", exact=True).click()
-    atlas.get_by_label("搜索名称或多语别名").fill("심청전")
-    atlas.locator(".star-list").get_by_role("button", name="沈清传 作品").click()
-    atlas.locator("summary").filter(has_text="洪鍾宇").filter(has_text="译自").click()
-    expect(atlas.locator("details[open]").get_by_role("link", name="Literature Translation Institute of Korea · Le Bois sec refleuri（洪鍾宇法语译述）")).to_have_attribute(
-        "href", "https://library.ltikorea.or.kr/themes/413121"
-    )
-    print("PASS mobile Sim Cheong, French rendition and authority record")
-    print("PASS mobile viewport, 4x CPU, reduced motion, WebGL disabled, list route")
-    browser.close()
+    print("PASS BnF poet studies, Tagore, Nine Cloud Dream, evidence-only editions and legacy Genji reader")
 
+    mobile = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=1,
+                              is_mobile=True, has_touch=True, reduced_motion="reduce")
+    mobile.goto(base + "/literature#stars")
+    region = atlas(mobile)
+    expect(region.get_by_role("button", name="切换到二维星图")).to_be_visible()
+    region.get_by_role("link", name="德雷福斯事件 读公开信、请愿与小说再现").tap()
+    expect(heading(region, "德雷福斯事件")).to_be_visible()
+    expect(region.locator(".star-guide").get_by_role("link", name="我控诉！")).to_be_visible()
+    expect(region.locator(".star-guide").get_by_role("link", name="盖尔芒特家那边")).to_be_visible()
+    if shots:
+        region.evaluate("el => el.scrollIntoView({block: 'start'})")
+        mobile.screenshot(path=Path(shots) / "文学主网-手机德雷福斯事件.png", animations="disabled")
+    region.locator(".star-guide").get_by_role("link", name="复审请愿").tap()
+    expect(heading(region, "1898 年德雷福斯案复审请愿")).to_be_visible()
+    expect(region.locator(".star-guide").get_by_role("link", name="阿纳托尔·法朗士")).to_be_visible()
+    evidence(region, "普鲁斯特 — 签署请愿")
+    expect(region.locator(".star-evidence details[open]").get_by_role("link", name="法国国家图书馆", exact=False)).to_have_attribute(
+        "href", "https://classes.bnf.fr/pdf/Zola3.pdf#page=5"
+    )
+    region.get_by_role("button", name="返回上一步").tap()
+    expect(heading(region, "德雷福斯事件")).to_be_visible()
+    assert region.evaluate("el => el.scrollWidth <= el.clientWidth")
+    print("PASS mobile touch and reduced-motion list, documented petition, branching and return")
+    browser.close()

@@ -1,4 +1,114 @@
-import {entities,relations,sources} from "./network.ts";
-import {createStarIndex} from "./star-index.ts";
-export const queryStars=createStarIndex(entities,relations,sources);
+import {entities,relations,sources,sourcesById,withEvidence} from "./network.ts";
+import {bridgePairs,createStarIndex} from "./star-index.ts";
+import {languageTrails} from "./language-trails.ts";
+import {readingEntities,readingGuides,readingRelations} from "./mainnet-reading.ts";
 
+// Seed the reading network from the authored language itineraries, documented
+// cross-language routes, literature-history sections, and individual reading picks.
+const priority = new Set([
+ ...languageTrails.flatMap(trail=>trail.stops.map(([id])=>id)),
+ ...readingEntities.map(n=>n.id),
+ ...readingRelations.flatMap(e=>[e.from,e.to]),
+ ...bridgePairs.slice(0,20).flatMap(([, ,from,to])=>[from,to]),
+ "author:soseki","work:kusamakura","work:soseki:我是猫",
+ "work:kawabata-lecture","work:tales-of-ise","work:kokinshu","work:dogen-seasons",
+ "work:catalog:akutagawa","work:catalog:research_4","work:catalog:research_17","work:aozora-179",
+ "work:catalog:research_8","translation:aozora:61341","work:poe-usher",
+ "work:poe-gold-bug","work:poe-rue-morgue","work:book-of-tea",
+ "work:pg:27166","work:lu-xun-home","translation:aozora:43019",
+ "work:aozora-43555","work:aozora-55891","work:quiroga:feather-pillow",
+ "work:gim-manjung:nine-cloud-dream","work:kim-sowol:azaleas","work:cts:greek:tlg0012.tlg001",
+ "work:keats:nightingale","work:pg:18166","work:pg:1045",
+]);
+
+// Relationship selection is semantic. A source's URL may be a catalogue
+// notice, while the resulting edge can still attest authorship or translation.
+const readingTypes = new Set([
+ "创作","传统署名","翻译","译自","主要参考译本","作序","编纂","结集收录",
+ "回应","论争文本","评论与推介","发文介入","请求复审","签署请愿","作品再现","所属套书",
+ "自述亲近","引入","文学影响","接受","文学接受","翻译接受","文学史归类",
+ "传承","先驱","流派关联","反拨","流派支系","承接与改造","推动","纲领文本",
+ "举例","形式借鉴","审美对照","同代并行","小说举例","理论阐述","诗歌革新","小说革新","形式关联",
+]);
+const genreStars = new Set(["thought:haiku","thought:pansori"]);
+const curatedEvents = new Set(readingEntities.filter(n=>n.kind==="事件").map(n=>n.id));
+const nodeById = new Map(entities.map(n=>[n.id,n]));
+const available = (id:string) => {
+ const kind = nodeById.get(id)?.kind;
+ return kind==="作品"||kind==="译本"||kind==="作家"||kind==="流派"&&id!=="school:caodong"||
+  genreStars.has(id)||curatedEvents.has(id);
+};
+const substantive = relations.filter(e=>{
+ const citation = sourcesById.get(e.source);
+ return available(e.from)&&available(e.to)&&
+  (readingTypes.has(e.type)||e.type==="参与"&&(curatedEvents.has(e.to)||e.source.startsWith("movement:")))&&
+  !e.status.includes("待复核")&&e.evidence.trim()&&citation?.url.startsWith("https://")&&(e.locator||citation.locator);
+});
+
+for(const e of substantive){
+ if(e.source.startsWith("french-current:")||e.source.startsWith("movement:")){
+  priority.add(e.from);
+  priority.add(e.to);
+ }
+ // Include the short work inside a selected collection when it connects to an explicitly chosen translation.
+ if(e.type==="译自"&&priority.has(e.from))priority.add(e.to);
+}
+// Follow reading-relevant translations of the selected originals, and bring in
+// their credited people. Do not expand from people into their full catalogue.
+for(const e of substantive){
+ if(e.type==="译自"&&priority.has(e.to))priority.add(e.from);
+}
+for(const e of substantive){
+ if(["创作","传统署名","翻译","编纂"].includes(e.type)&&priority.has(e.to))priority.add(e.from);
+}
+const related = new Map<string,typeof relations[number]>();
+for(const e of substantive){
+ if(!priority.has(e.from)||!priority.has(e.to))continue;
+ const key=JSON.stringify([e.from,e.to,e.type]);
+ const previous=related.get(key);
+ // Prefer the hand-written explanation over a repeated generic catalogue credit.
+ if(!previous||previous.review!=="source-checked"&&e.review==="source-checked")related.set(key,e);
+}
+export const mainnetEdges=[...related.values()];
+const connected=new Set(mainnetEdges.flatMap(e=>[e.from,e.to]));
+export const mainnetNodes=entities.filter(n=>connected.has(n.id));
+const mainnetBridges=bridgePairs.filter(([, ,from,to,type])=>related.has(JSON.stringify([from,to,type])));
+const languageMemberships = [
+ ...languageTrails.flatMap(trail=>trail.stops.map(([id])=>[id,trail.language] as const)),
+ ...mainnetEdges.flatMap(e=>{
+  const right = nodeById.get(e.to);
+  const language = right?.originalLanguage??right?.versionLanguage??right?.language;
+  return language&&language!=="und"&&nodeById.get(e.from)?.kind==="作家"?[[e.from,language] as const]:[];
+ }),
+];
+export const queryCatalogStars=createStarIndex(entities,relations,sources);
+const queryMainnet=createStarIndex(mainnetNodes,mainnetEdges,sources,mainnetBridges,languageMemberships);
+const hiddenEvidence=new Map<string,typeof relations>();
+const primaryRecords=new Set(mainnetEdges);
+const bookTypes=new Set(["版本收录","译本版本","数字化底本","版本依据","底本出版","出版","数字版发行","出版地","获奖"]);
+for(const edge of relations){
+ if(primaryRecords.has(edge)||!bookTypes.has(edge.type))continue;
+ for(const id of new Set([edge.from,edge.to])){
+  if(!connected.has(id))continue;
+  const records=hiddenEvidence.get(id)??[];
+  records.push(edge);
+  hiddenEvidence.set(id,records);
+ }
+}
+export function queryStars(q:URLSearchParams){
+ if(q.get("scope")==="catalog")return queryCatalogStars(q);
+ if(q.get("stars")==="evidence"){
+  const id=q.get("id")??"";
+  if(!connected.has(id))throw Error("主网实体不存在");
+  const page=Number(q.get("page")??0);
+  if(!Number.isSafeInteger(page)||page<0||page>100000)throw Error("页码无效");
+  const records=hiddenEvidence.get(id)??[];
+  return {total:records.length,edges:records.slice(page*12,page*12+12).map(withEvidence)};
+ }
+ const result=queryMainnet(q);
+ if(q.get("stars")!=="local")return result;
+ const guide=readingGuides[q.get("id")??""];
+ if(!guide)return result;
+ const guideNames=Object.fromEntries(guide.flatMap(part=>typeof part==="string"?[]:[[part.id,nodeById.get(part.id)!.name]]));
+ return {...result,guideNames};
+}

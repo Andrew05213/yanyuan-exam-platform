@@ -3,6 +3,7 @@ import {saritBatches} from "./sarit-batches.ts";
 import {bilaraBatches} from "./bilara-batches.ts";
 import {perseusBatches} from "./perseus-batches.ts";
 import {locatedTranslationBatches} from "./located-translations.ts";
+import {readingEntities,readingRelations,readingSources} from "./mainnet-reading.ts";
 import {frenchEntities,frenchRelations,frenchSources} from "./french-currents.ts";
 import {expandedLiteratureBatches} from "./expanded-literature-batches.ts";
 import {classicalBatches} from "./classical-batches.ts";
@@ -142,6 +143,9 @@ for(const [id,kind] of [["work:song-offerings","译本"],["work:nights-english-2
 }
 const shakuntala=byId.get("work:catalog:world_sa-shakuntala");
 if(shakuntala){shakuntala.language="sa";shakuntala.originalLanguage="sa";}
+for(const n of readingEntities)mergeCatalogEntity(n);
+relations.push(...readingRelations);
+sources.push(...readingSources);
 for(const n of entities)if(n.kind==="作品"&&n.language)n.originalLanguage??=n.language;
 
 export const domainEntity=(id:string)=>byId.get(id);

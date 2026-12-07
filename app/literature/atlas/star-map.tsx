@@ -1,5 +1,7 @@
 "use client";
-import {useEffect,useId,useState} from "react";
+import {useEffect,useId,useRef,useState} from "react";
+import type {MouseEvent} from "react";
+import {readingEntries,readingGuides} from "./mainnet-reading";
 import type {Entity,Relation,Source} from "./network";
 import {entityHref,readerHref} from "./identity";
 import "./star-map.css";
@@ -7,8 +9,8 @@ import "./star-map.css";
 type Edge=Relation & {left:Entity;right:Entity;citation:Source};
 type Cluster={id:string;name:string;count:number};
 type Bridge={left:string;right:string;edge:Edge};
-type Overview={clusters:Cluster[];kinds:string[];types:string[];bridges:Bridge[];galaxyBridges?:Bridge[]};
-type Slice={nodes?:Entity[];edges?:Edge[];focus?:Entity;total:number};
+type Overview={nodeCount:number;edgeCount:number;clusters:Cluster[];kinds:string[];types:string[];bridges:Bridge[];galaxyBridges?:Bridge[]};
+type Slice={guideNames?:Record<string,string>;nodes?:Entity[];edges?:Edge[];focus?:Entity;total:number};
 type Star={id:string;name:string;hint:string;size?:2|3};
 type Line={from:string;to:string;record:Edge};
 const anchors=new Map<string,2|3>([
@@ -91,103 +93,225 @@ function Diagram({stars,lines,mode,selected,select,showEvidence}:{
   })}
  </div>;
 }
-const classicalRoutes=[
- ["巴利《法句经》 · Müller 英译","work:pali-dhammapada","edition:classical:pg:2017"],
- ["希腊《诗学》 · Butcher 英译","work:classical:poetics","edition:classical:pg:1974"],
- ["阿拉伯《一千零一夜》 · Lane 英译","work:catalog:world_ar-nights","edition:classical:pg:34206"],
- ["梵语《沙恭达罗》 · Ryder 英译","work:catalog:world_sa-shakuntala","edition:classical:pg:16659"],
- ["《迷途指津》 · 犹太阿拉伯语至希伯来语","edition:loc:2021667527","translation:guide:ibn-tibbon"],
+type Position={mode:"overview"|"cluster"|"search"|"local"|"path";lang:string;term:string;kind:string;type:string;id:string;target:string;page:number};
+const home:Position={mode:"overview",lang:"",term:"",kind:"",type:"",id:"",target:"",page:0};
+const params=new Map<keyof Position,string>([
+ ["mode","starView"],["id","star"],["target","starTo"],["lang","starLang"],["term","starQuery"],
+ ["kind","starKind"],["type","starType"],["page","starPage"],
+]);
+function readPosition():Position{
+ const q=new URLSearchParams(location.search);
+ const id=q.get("star")??"",target=q.get("starTo")??"",view=q.get("starView");
+ const mode=id?target?"path":"local":view==="search"||view==="cluster"?view:"overview";
+ return {mode,id,target,lang:q.get("starLang")??"",term:q.get("starQuery")??"",kind:q.get("starKind")??"",
+  type:q.get("starType")??"",page:Math.max(0,parseInt(q.get("starPage")??"",10)||0)};
+}
+function href(position:Position){
+ const q=new URLSearchParams(typeof window==="undefined"?"":location.search);
+ for(const [key,param] of params){
+  const value=position[key];
+  if(value!==home[key]&&(key!=="mode"||value==="search"||value==="cluster"))q.set(param,String(value));
+  else q.delete(param);
+ }
+ const search=q.toString();
+ return "/literature"+(search?"?"+search:"")+"#stars";
+}
+const nodePosition=(id:string):Position=>({...home,mode:"local",id});
+const pathPosition=(id:string,target:string):Position=>({...home,mode:"path",id,target});
+const suggestedRoutes=[
+ ["泰戈尔 · 英语选译本 · 叶芝","author:tagore","author:yeats"],
+ ["从川端康成追读《长恨歌》","author:kawabata","work:everlasting-sorrow"],
+ ["《九云梦》 · 双人俄译","work:gim-manjung:nine-cloud-dream","translation:located:ltikorea:414250"],
+ ["鲁迅《故乡》 · 佐藤春夫日译","work:lu-xun-home","translation:aozora:59433"],
+ ["冈仓觉三《茶之书》 · 村冈博日译","work:book-of-tea","translation:aozora:1276"],
+ ["爱伦·坡《金甲虫》 · 佐佐木直次郎日译","work:poe-gold-bug","translation:aozora:2525"],
+ ["莫泊桑《项链》 · 法语至日语","work:aozora-43555","translation:aozora:43555"],
+ ["托马斯·曼《死于威尼斯》 · 德语至日语","work:aozora-55891","translation:aozora:55891"],
 ] as const;
-const frenchCurrents=[
- ["浪漫主义","romanticism"],["自然主义","naturalism"],["颓废派","decadence"],
- ["存在主义","existentialism"],["文学现代主义","modernism"],
-] as const;
+const opposite=(e:Edge,id:string)=>e.from===id?e.right:e.left;
 
+function EvidenceBody({edge}: {edge:Edge}){
+ return <div className="star-citation">
+  <p>{edge.evidence}</p>
+  <p>{edge.status}{edge.year?" · "+edge.year:""}</p>
+  <a href={edge.citation.url}>{edge.citation.publisher} · {edge.citation.title}</a>
+  <p>{edge.locator??edge.citation.locator}</p>
+  {edge.referenceUrl&&<p><a href={edge.referenceUrl}>查看原始记录</a></p>}
+  {edge.citation.licenseUrl&&<a href={edge.citation.licenseUrl}>{edge.citation.license}</a>}
+ </div>;
+}
 export function StarMap(){
- const [mode,view]=useState("overview"),[lang,group]=useState(""),[term,search]=useState(""),[kind,setKind]=useState(""),[type,setType]=useState("");
- const [id,focus]=useState(""),[target,end]=useState(""),[start,pin]=useState<Entity|null>(null),[page,paginate]=useState(0);
+ const [position,setPosition]=useState<Position>(home);
+ const [depth,setDepth]=useState(0);
  const [list,setList]=useState(true);
  const [sector,selectSector]=useState("");
  const [selectedEvidence,selectEvidence]=useState(-1);
+ const [start,pin]=useState<Entity|null>(null);
+ const [books,showBooks]=useState(false);
+ const [bookPage,setBookPage]=useState(0);
  const evidencePrefix=useId();
- useEffect(()=>{setList(matchMedia("(max-width: 700px), (prefers-reduced-motion: reduce)").matches);},[]);
+ const heading=useRef<HTMLHeadingElement>(null);
+ const focusAfterLoad=useRef(false);
+ const scrollAfterLoad=useRef<number|null>(null);
+ const {mode,lang,term,kind,type,id,target,page}=position;
+ useEffect(()=>{
+  setList(matchMedia("(max-width: 700px), (prefers-reduced-motion: reduce)").matches);
+  function restore(event?:PopStateEvent){
+   if(event)scrollAfterLoad.current=history.state?.literaryScroll??null;
+   setPosition(readPosition());setDepth(history.state?.literaryDepth??0);
+   selectSector(history.state?.literarySector??"");selectEvidence(-1);showBooks(false);setBookPage(0);
+  }
+  restore();
+  window.addEventListener("popstate",restore);
+  return ()=>window.removeEventListener("popstate",restore);
+ },[]);
+ function navigate(next:Position,replace=false,focusHeading=false){
+  const url=href(next);
+  const nextDepth=depth+Number(!replace);
+  if(url!==(location.pathname+location.search+location.hash)){
+   const state={...history.state,literaryDepth:nextDepth,literarySector:next.mode==="overview"?sector:""};
+   if(replace)history.replaceState(state,"",url);
+   else {
+    history.replaceState({...history.state,literaryScroll:window.scrollY},"");
+    history.pushState({...state,literaryScroll:null},"",url);
+   }
+   setDepth(nextDepth);
+   focusAfterLoad.current=focusHeading;
+  }
+  setPosition(next);
+  selectEvidence(-1);
+  if(next.id!==id||next.mode!==mode){showBooks(false);setBookPage(0);}
+ }
+ function follow(event:MouseEvent<HTMLAnchorElement>,next:Position){
+  if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();
+  navigate(next,false,true);
+ }
+ function link(nodeId:string,label:string){
+  const next=nodePosition(nodeId);
+  return <a href={href(next)} onClick={e=>follow(e,next)}>{label}</a>;
+ }
  const overview=useDomain<Overview>("stars=overview");
  const query=new URLSearchParams({stars:mode,lang,q:term,kind,type,id,target,page:String(page)});
  const slice=useDomain<Slice>(mode==="overview"?"":query.toString());
+ const bookSlice=useDomain<Slice>(books?new URLSearchParams({stars:"evidence",id,page:String(bookPage)}).toString():"");
  const data=slice.data,edges=data?.edges??[],all=overview.data;
- function browse(next:string){view(next);paginate(0);setType("");selectEvidence(-1);if(next!=="overview")selectSector("");}
- function openNode(value:string){focus(value);end("");browse("local");}
- function openGroup(value:string){group(value);search("");setKind("");browse("cluster");}
- function searchWorks(language:string,words:string){group(language);search(words);setKind("作品");browse("search");}
- function route(a:string,b:string){focus(a);end(b);pin(null);browse("path");}
- function reset(){group("");search("");setKind("");pin(null);selectSector("");browse("overview");}
+ const focus=data?.focus;
  const browsing=mode==="cluster"||mode==="search";
  const cluster=all?.clusters.find(c=>c.id===lang);
- const clusterName=cluster&&sectorName(cluster);
  const visibleBridges=(all?.galaxyBridges??all?.bridges??[]).filter(b=>b.left===sector||b.right===sector);
+ const selectedSector=mode==="overview"?all?.clusters.find(c=>c.id===sector):undefined;
+ const ready=mode==="overview"?!!all:!!data||!!slice.error;
+ useEffect(()=>{
+  if(!ready)return;
+  if(focusAfterLoad.current){
+   focusAfterLoad.current=false;
+   heading.current?.focus();
+  }
+  if(scrollAfterLoad.current!==null){
+   window.scrollTo(0,scrollAfterLoad.current);
+   scrollAfterLoad.current=null;
+  }
+ },[ready,id,mode]);
+ function setSector(value:string){
+  selectSector(value);selectEvidence(-1);
+  history.replaceState({...history.state,literarySector:value},"");
+ }
+ function openGroup(value:string){navigate({...home,mode:"cluster",lang:value},false,true);}
  function revealEvidence(index:number){
   selectEvidence(index);
   requestAnimationFrame(()=>document.getElementById(evidencePrefix+index)?.focus());
  }
  let stars:Star[]=[],lines:Line[]=[];
  if(mode==="overview"&&all){
-  stars=all.clusters.filter(c=>sectors.has(c.id)).map(c=>({id:c.id,name:sectorName(c),hint:c.count+" 个节点",size:sectors.get(c.id)![2]}));
+  stars=all.clusters.filter(c=>sectors.has(c.id)).map(c=>({id:c.id,name:sectorName(c),hint:c.count+" 颗星",size:sectors.get(c.id)![2]}));
   lines=visibleBridges.map(b=>({from:b.left,to:b.right,record:b.edge}));
  }else if(browsing){stars=(data?.nodes??[]).map(nodeStar);}
- else if(data?.focus){
-  const ordered=new Map([[data.focus.id,data.focus]]);
+ else if(focus){
+  const ordered=new Map([[focus.id,focus]]);
   for(const e of edges){ordered.set(e.from,e.left);ordered.set(e.to,e.right);}
   stars=[...ordered.values()].map(nodeStar);lines=edges.map(record=>({from:record.from,to:record.to,record}));
  }
- const choose=mode==="overview"?openGroup:openNode;
  const records=mode==="overview"? (list?(all?.bridges??[]):visibleBridges).map(b=>b.edge):edges;
- const selectedSector=mode==="overview"?all?.clusters.find(c=>c.id===sector):undefined;
+ const neighborhood=mode==="local"&&focus?[...new Map(edges.map(e=>{
+  const n=opposite(e,focus.id);
+  return [n.id,n] as const;
+ })).values()]:[];
+ const guide=focus&&mode==="local"?readingGuides[focus.id]:undefined;
+ function routeLinks(routes:typeof suggestedRoutes[number][]){
+  return routes.map(([name,a,b])=><a key={a} href={href(pathPosition(a,b))} onClick={e=>follow(e,pathPosition(a,b))}>{name}</a>);
+ }
  return <section className="literary-atlas star-atlas" aria-label="文学知识星图">
-  <header className="atlas-heading"><div><h2>文学银河图</h2><p>探索语种星区，沿有出处的航线阅读作品与作家。</p></div><button aria-pressed={list} onClick={()=>setList(!list)}>{list?"切换到二维星图":"切换到列表"}</button></header>
-  <div className="star-controls"><button onClick={reset}>全景</button><label>语种群落<select value={lang} onChange={e=>e.target.value?openGroup(e.target.value):reset()}><option value="">所有群落</option>{all?.clusters.map(c=><option value={c.id} key={c.id}>{sectorName(c)}（{c.count}）</option>)}</select></label>
-  <label>搜索名称或多语别名<input type="search" maxLength={160} value={term} onChange={e=>{search(e.target.value);browse("search");}}/></label>
-  <label>实体类型<select value={kind} onChange={e=>{setKind(e.target.value);browse("search");}}><option value="">全部类型</option>{all?.kinds.map(k=><option key={k}>{k}</option>)}</select></label>
-  {(mode==="path"||mode==="local")&&<label>关系类型<select value={type} onChange={e=>{setType(e.target.value);paginate(0);}}><option value="">全部关系</option>{all?.types.map(t=><option key={t}>{t}</option>)}</select></label>}</div>
+  <header className="atlas-heading"><div><h2>文学银河图</h2>{all&&<p>{all.nodeCount} 颗星 · {all.edgeCount} 条可查出处的关系</p>}</div>
+   <button aria-pressed={list} onClick={()=>setList(!list)}>{list?"切换到二维星图":"切换到列表"}</button></header>
+  <div className="star-controls">
+   <button onClick={()=>navigate(home,false,true)}>全景</button>
+   {depth>0&&<button onClick={()=>history.back()}>返回上一步</button>}
+   <label>搜索名称或多语别名<input type="search" maxLength={160} value={term} onChange={e=>navigate({...home,mode:"search",lang,kind,term:e.target.value},browsing)}/></label>
+   <label>语种群落<select value={lang} onChange={e=>navigate({...home,mode:"search",term,kind,lang:e.target.value},browsing)}><option value="">所有群落</option>{all?.clusters.map(c=><option value={c.id} key={c.id}>{sectorName(c)}（{c.count}）</option>)}</select></label>
+   <label>实体类型<select value={kind} onChange={e=>navigate({...home,mode:"search",lang,term,kind:e.target.value},browsing)}><option value="">全部类型</option>{all?.kinds.map(k=><option key={k}>{k}</option>)}</select></label>
+   {(mode==="path"||mode==="local")&&<label>关系类型<select value={type} onChange={e=>navigate({...position,type:e.target.value,page:0},true)}><option value="">全部关系</option>{all?.types.map(t=><option key={t}>{t}</option>)}</select></label>}
+  </div>
   {start&&<p role="status">路径起点：{start.name}。搜索并打开终点后连接。 <button onClick={()=>pin(null)}>清除起点</button></p>}
-  <h3>{mode==="overview"?"全景 · 跨语种桥":mode==="path"?"连续阅读路径":mode==="local"?data?.focus?.name:clusterName??"全部实体"}</h3>
-  {(overview.error||slice.error)&&<p role="alert">星图读取失败。<a href="/literature#relations">打开文学关系列表</a></p>}
-  {(!all||mode!=="overview"&&!data)&&!overview.error&&!slice.error&&<p role="status">正在读取星图…</p>}
-  {data?.focus&&<p>{data.focus.kind}{data.focus.genre&&" · "+data.focus.genre}{data.focus.region&&" · "+data.focus.region}{data.focus.originalLanguage&&" · 原作语种 "+data.focus.originalLanguage}{data.focus.versionLanguage&&" · 版本语种 "+data.focus.versionLanguage}</p>}
-  {data?.focus&&<div className="star-routes"><a href={entityHref(data.focus.id)}>查看原关系页</a>{data.focus.workId&&<a href={readerHref(data.focus.workId)}>打开作品研习</a>}
-   {mode==="local"&&<button onClick={()=>{pin(data.focus!);group("");setKind("");search("");browse("search");}}>设为路径起点</button>}
-   {mode==="local"&&start&&start.id!==id&&<button onClick={()=>route(start.id,id)}>连接到此处</button>}</div>}
-  {mode==="path"&&edges.length>0&&<p className="star-itinerary">{stars.map(s=>s.name).join(" › ")}</p>}
+  <h3 tabIndex={-1} ref={heading}>{mode==="overview"?"全景":mode==="path"?"连续阅读路径":mode==="local"?focus?.name??"词条":cluster?sectorName(cluster):"搜索结果"}</h3>
+  {(overview.error||slice.error)&&<p role="alert">星图未能读取此条目。<a href="/literature#relations">打开文学关系与书目</a></p>}
+  {!ready&&!overview.error&&<p role="status">正在读取星图…</p>}
+  {mode==="overview"&&<>
+   <nav className="star-entry-links" aria-label="从这里开始阅读">
+    {readingEntries.map(entry=>{
+     const next=nodePosition(entry.id);
+     return <a key={entry.id} href={href(next)} onClick={e=>follow(e,next)}><strong>{entry.title}</strong><span>{entry.description}</span></a>;
+    })}
+   </nav>
+   <nav className="star-routes" aria-label="跨语种阅读路线">{routeLinks(suggestedRoutes.slice(0,3))}</nav>
+  </>}
+  {focus&&mode==="local"&&<>
+   <p className="star-meta">{focus.kind}{focus.genre&&" · "+focus.genre}{focus.alias&&" · "+focus.alias}</p>
+   {guide&&<p className="star-guide">{guide.map((part,i)=>typeof part==="string"?part:
+    <span key={i}>{link(part.id,part.label??data.guideNames?.[part.id]??part.id)}</span>)}</p>}
+   {neighborhood.length>0&&<nav className="star-neighbors" aria-label="继续阅读"><strong>继续阅读</strong>
+    <ul>{neighborhood.map(n=><li key={n.id}>{link(n.id,n.name)} <small>{n.kind}</small></li>)}</ul>
+   </nav>}
+   <div className="star-routes">
+    <a href={entityHref(focus.id)}>查看完整关系与书目</a>
+    {focus.workId&&<a href={readerHref(focus.workId)}>打开作品研习</a>}
+    <button onClick={()=>{pin(focus);navigate({...home,mode:"search"});}}>设为路径起点</button>
+    {start&&start.id!==id&&<button onClick={()=>{navigate(pathPosition(start.id,id),false,true);pin(null);}}>连接到此处</button>}
+   </div>
+  </>}
+  {mode==="path"&&edges.length>0&&<p className="star-itinerary">{stars.map((s,i)=><span key={s.id}>{i>0&&" › "}{link(s.id,s.name)}</span>)}</p>}
   {!list&&stars.length>0&&<>
-   <div className="galaxy-legend"><span>实线 · 文献关系</span><span>虚线 · 编者对读</span><span>星体大小 · 导航层级</span></div>
    <Diagram mode={mode} stars={stars} lines={lines} selected={sector} showEvidence={revealEvidence}
-    select={mode==="overview"?value=>{selectSector(value);selectEvidence(-1);}:choose}/>
+    select={mode==="overview"?setSector:value=>navigate(nodePosition(value),false,true)}/>
    {selectedSector&&<div className="galaxy-selection">
     <button onClick={()=>openGroup(selectedSector.id)}>进入{sectorName(selectedSector)}星区</button>
-    <span>{visibleBridges.length?visibleBridges.length+" 条可查出处的航线":"可进入星区浏览作品与作家"}</span>
+    {visibleBridges.length>0&&<span>{visibleBridges.length} 条可查出处的航线</span>}
    </div>}
   </>}
-  {list&&<ul className="star-list">{stars.map(s=><li key={s.id}><button onClick={()=>choose(s.id)}>{s.name} <small>{s.hint}</small></button></li>)}</ul>}
-  {mode==="overview"&&!list&&!selectedSector&&<p>选择一颗主星以点亮航线。</p>}
+  {list&&mode==="overview"&&<ul className="star-list">{all?.clusters.map(c=><li key={c.id}><button onClick={()=>openGroup(c.id)}>{sectorName(c)} <small>{c.count} 颗星</small></button></li>)}</ul>}
+  {list&&browsing&&<ul className="star-list">{stars.map(s=><li key={s.id}>{link(s.id,s.name)} <small>{s.hint}</small></li>)}</ul>}
   {data&&data.total===0&&<p role="status">{mode==="path"?"六步内没有符合条件的文献路径。":"当前条件下没有记录。"}</p>}
-  {(browsing||mode==="local")&&data&&<nav aria-label="星图分页"><button disabled={!page} onClick={()=>paginate(page-1)}>上一页</button> {data.total? page+1:0} / {Math.ceil(data.total/12)} <button disabled={(page+1)*12>=data.total} onClick={()=>paginate(page+1)}>下一页</button></nav>}
-  <nav className="star-routes" aria-label="有出处的阅读路径"><button onClick={()=>route("author:tagore","author:yeats")}>泰戈尔 · 英语选译本 · 叶芝</button><button onClick={()=>route("author:kawabata","work:everlasting-sorrow")}>从川端康成追读《长恨歌》</button><button onClick={()=>route("work:lu-xun-home","edition:aozora:59433")}>鲁迅《故乡》 · 佐藤春夫日译</button><button onClick={()=>route("work:book-of-tea","edition:aozora:1276")}>冈仓觉三《茶之书》 · 村冈博日译</button><button onClick={()=>route("work:poe-gold-bug","edition:aozora:2525")}>爱伦·坡《金甲虫》 · 佐佐木直次郎日译</button><button onClick={()=>route("work:aozora-43555","edition:aozora:43555")}>莫泊桑《项链》 · 法语至日语</button><button onClick={()=>route("work:aozora-55891","edition:aozora:55891")}>托马斯·曼《死于威尼斯》 · 德语至日语</button><button onClick={()=>route("work:catalog:world_fr-madame","edition:oclc:75417085")}>《包法利夫人》 · 法语至德语</button><button onClick={()=>route("work:pg:27166","edition:aozora:43019")}>《呐喊》 ·《一件小事》日译</button><button onClick={()=>route("work:pg:18166","edition:conha19:nh0119")}>何塞·马蒂《不幸的友谊》</button><button onClick={()=>route("work:quiroga:feather-pillow","edition:isbn:9780292715417")}>基罗加《羽毛枕》 · Peden 英译</button></nav>
-  <details><summary>古典作品的译介</summary>
-   <nav className="star-routes" aria-label="古典作品译介">{classicalRoutes.map(([name,a,b])=><button key={a} onClick={()=>route(a,b)}>{name}</button>)}</nav>
-  </details>
-  <nav className="star-routes" aria-label="中文和拉美西语作品">
-   <button onClick={()=>searchWorks("zh","古典 诗")}>中文古典诗歌</button>
-   <button onClick={()=>searchWorks("zh","现代 小说")}>中文现代小说</button>
-   <button onClick={()=>searchWorks("es","拉丁美洲 十四行诗")}>拉美十四行诗</button>
-   <button onClick={()=>searchWorks("es","拉丁美洲 小说")}>拉美小说</button>
-  </nav>
-  <details><summary>英语诗歌与法国文学流派</summary>
-   <nav className="star-routes" aria-label="英语诗歌与法国文学流派">
-    <button onClick={()=>searchWorks("en","诗")}>英语诗集与叙事诗</button>
-    <button onClick={()=>route("author:shakespeare","edition:classical:pg:25694")}>莎士比亚《维纳斯与阿多尼斯》 · Guizot 法译</button>
-    {frenchCurrents.map(([name,slug])=><button key={slug} onClick={()=>openNode("school:french-"+slug)}>法国{name}</button>)}
-   </nav>
-  </details>
-  {records.length>0&&<section className="star-evidence"><h3>关系与出处</h3>{records.map((e,i)=><details key={[e.from,e.to,e.type,e.source].join("|")} open={i===selectedEvidence||undefined}><summary id={evidencePrefix+i}>{e.left.name} — {evidenceLabel(e)} → {e.right.name}</summary><p>{e.evidence}</p><p>{e.status} · {e.year??"年代未载"}</p><a href={e.citation.url}>{e.citation.publisher} · {e.citation.title}</a><p>{e.locator??e.citation.locator}</p>{e.referenceUrl&&<p><a href={e.referenceUrl}>查看原始书目记录</a></p>}{e.citation.licenseUrl&&<a href={e.citation.licenseUrl}>{e.citation.license}</a>}</details>)}</section>}
+  {data&&(browsing||mode==="local")&&(page>0||data.total>12)&&<nav aria-label="星图分页">
+   <button disabled={!page} onClick={()=>navigate({...position,page:page-1},true)}>上一页</button> {page+1} / {Math.ceil(data.total/12)} <button disabled={(page+1)*12>=data.total} onClick={()=>navigate({...position,page:page+1},true)}>下一页</button>
+  </nav>}
+  {records.length>0&&<section className="star-evidence"><h4>关系与出处</h4>{records.map((e,i)=><details key={[id,e.from,e.to,e.type,e.source].join("|")} open={i===selectedEvidence||undefined}>
+   <summary id={evidencePrefix+i}>{e.left.name} — {evidenceLabel(e)} → {e.right.name}</summary>
+   <EvidenceBody edge={e}/>
+   <p className="star-routes">{e.from!==id&&link(e.from,e.left.name)}{e.to!==id&&link(e.to,e.right.name)}</p>
+  </details>)}</section>}
+  {mode==="local"&&focus&&<details className="star-book-evidence" onToggle={e=>showBooks(e.currentTarget.open)} key={id}>
+   <summary>版本与书目证据</summary>
+   {bookSlice.error&&<p role="alert">书目未能读取。</p>}
+   {books&&!bookSlice.data&&!bookSlice.error&&<p role="status">正在读取书目…</p>}
+   {bookSlice.data?.total===0&&<p>此词条没有单列的版本记录。<a href={entityHref(focus.id)}>查看完整关系与书目</a></p>}
+   {bookSlice.data?.edges?.map(e=><details key={[e.from,e.to,e.type,e.source].join("|")} className="star-evidence"><summary>{e.left.name} — {e.type} → {e.right.name}</summary><EvidenceBody edge={e}/></details>)}
+   {bookSlice.data&&bookSlice.data.total>12&&<nav aria-label="书目分页">
+    <button disabled={!bookPage} onClick={()=>setBookPage(bookPage-1)}>上一页</button> {bookPage+1} / {Math.ceil(bookSlice.data.total/12)} <button disabled={(bookPage+1)*12>=bookSlice.data.total} onClick={()=>setBookPage(bookPage+1)}>下一页</button>
+   </nav>}
+  </details>}
+  {mode==="overview"&&<footer className="star-routes">
+   {routeLinks(suggestedRoutes.slice(3))}
+   <a href="/literature#relations">完整文学关系与书目</a>
+  </footer>}
  </section>;
 }
-
