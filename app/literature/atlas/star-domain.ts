@@ -1,3 +1,4 @@
+import {regionalEntities,regionalNames,regionalRelations} from "./reading-regions.ts";
 import {entryArticles,featureArticle,passageParts} from "./star-articles.ts";
 import {entities,relations,sources,sourcesById,withEvidence} from "./network.ts";
 import {bridgePairs,createStarIndex} from "./star-index.ts";
@@ -14,6 +15,8 @@ const priority = new Set([
  ...readingEntities.map(n=>n.id),
  ...expansionEntities.map(n=>n.id),
  ...expansionRelations.flatMap(e=>[e.from,e.to]),
+ ...regionalEntities.map(n=>n.id),
+ ...regionalRelations.flatMap(e=>[e.from,e.to]),
  ...Object.values(readingSelection).flat(),
  ...Object.keys(entryArticles),
  ...[...Object.values(entryArticles).flat(),...featureArticle.flatMap(section=>section.paragraphs)]
@@ -85,6 +88,7 @@ for(const e of substantive){
 export const mainnetEdges=[...related.values()];
 const connected=new Set(mainnetEdges.flatMap(e=>[e.from,e.to]));
 const displayNames=new Map([
+ ...regionalNames,
  ["author:aozora-332","奥斯卡·王尔德"],["work:aozora-2232","快乐王子"],["work:aozora-2233","自私的巨人"],["author:nobel:645","巴勃罗·聂鲁达"],["author:nobel:615","加夫列拉·米斯特拉尔"],
 ]);
 export const mainnetNodes=entities.filter(n=>connected.has(n.id)).map(n=>{

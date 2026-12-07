@@ -1,3 +1,4 @@
+import {regionalEntities,regionalRelations,regionalSources} from "./reading-regions.ts";
 import {expansionEntities,expansionRelations,expansionSources} from "./reading-expansion.ts";
 import {keatsPublication} from "./keats-publication.ts";
 import {saritBatches} from "./sarit-batches.ts";
@@ -150,9 +151,9 @@ for(const [id,kind] of [["work:song-offerings","译本"],["work:nights-english-2
 }
 const shakuntala=byId.get("work:catalog:world_sa-shakuntala");
 if(shakuntala){shakuntala.language="sa";shakuntala.originalLanguage="sa";}
-for(const n of [...readingEntities,...expansionEntities])mergeCatalogEntity(n);
-relations.push(...readingRelations,...expansionRelations);
-sources.push(...readingSources,...expansionSources);
+for(const n of [...readingEntities,...expansionEntities,...regionalEntities])mergeCatalogEntity(n);
+relations.push(...readingRelations,...expansionRelations,...regionalRelations);
+sources.push(...readingSources,...expansionSources,...regionalSources);
 for(const n of entities)if(n.kind==="作品"&&n.language)n.originalLanguage??=n.language;
 
 export const domainEntity=(id:string)=>byId.get(id);

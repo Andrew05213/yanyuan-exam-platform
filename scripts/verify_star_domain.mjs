@@ -122,7 +122,7 @@ assert.ok(query({stars:"search",q:"拉丁美洲 十四行诗",kind:"作品",lang
 assert.ok(uniqueRelations.size>=7500,"7,500 distinct sourced relations");
 
 assert.ok(uniqueRelations.size>10000,"more than 10,000 unique sourced facts");
-for(const [lang,expected] of [["zh",136],["es",408]]){
+for(const [lang,expected] of [["zh",136],["es",433]]){
  assert.equal(entities.filter(n=>n.kind==="作品"&&n.originalLanguage===lang).length,expected,"original-language total including the sourced reading entries");
 }
 for(const [work,translation,edition,language] of [
@@ -265,3 +265,32 @@ assert.equal(closeness("author:kawabata","work:mishima:tobacco")[0].type,"推介
 assert.equal(closeness("work:poe-marie-roget","work:poe-rue-morgue")[0].type,"系列续篇");
 assert.ok(selection.neighbors.get("work:neruda:macchu-picchu").has("work:neruda:canto-general"));
 console.log("Qualified selection:",JSON.stringify(mainnetSelection));
+
+
+// The expansion connects existing author identities through documentary credits.
+const focusCounts=new Map();
+for(const [id,minimum] of [
+ ["author:garcia-marquez",6],["author:cortazar",5],["author:carlos-fuentes",5],["author:nobel:854",8],
+ ["author:oe",6],["author:kawabata",8],["author:nobel:641",3],
+]){
+ const works=[...selection.owners].filter(([,credits])=>credits.has(id));
+ focusCounts.set(id,works.length);
+ assert.ok(works.length>=minimum,id+" original-work coverage");
+}
+for(const [author,translation,work] of [
+ ["author:lysander-kemp","translation:boom:aura","work:fuentes:aura"],
+ ["author:lysander-kemp","translation:boom:time-hero","work:llosa:city-dogs"],
+ ["author:gregory-rabassa","translation:boom:solitude","work:catalog:world_es-soledad"],
+ ["author:gregory-rabassa","translation:boom:hopscotch","work:cortazar:hopscotch"],
+ ["author:john-nathan","translation:japan:personal-matter","work:oe:personal-matter"],
+ ["author:john-nathan","translation:japan:sailor","work:mishima:sailor"],
+ ["author:john-nathan","translation:japan:light-dark","work:aozora-782"],
+]){
+ assert.ok(mainnetEdges.some(e=>e.from===author&&e.to===translation&&e.type==="翻译"));
+ assert.ok(mainnetEdges.some(e=>e.from===translation&&e.to===work&&e.type==="译自"));
+ assert.ok(!selection.creditedAuthors.has(author));
+ assert.ok(!selection.selectedWorks.has(translation));
+}
+assert.equal(closeness("work:llosa:temptation","work:catalog:world_fr-miserables")[0].type,"评论与推介");
+assert.ok(!selection.owners.has("work:boom:revolution-debate"));
+console.log("Regional original works per author:",JSON.stringify(Object.fromEntries(focusCounts)));

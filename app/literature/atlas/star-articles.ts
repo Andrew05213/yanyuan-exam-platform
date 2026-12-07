@@ -48,6 +48,14 @@ export const featureArticle=[
   p("读[[work:catalog:world_es-ficciones|《虚构集》]]可从目录找《巴别图书馆》和《死亡与罗盘》，也能回到[[author:catalog:world_es-ficciones|博尔赫斯]]自己的写作回忆。换到[[author:aozora-332|王尔德]]，单篇《快乐王子》和同名故事集各有入口，《莎乐美》则可以在法语原作与具名英译之间往返。","borges-toc","borges-autobiography","wilde-tales","located:pg:42704"),
   p("[[author:nobel:645|聂鲁达]]的三组诗作可以从情诗、旅居和大陆历史分头读起。也可回到他在特木科认识米斯特拉尔的经历，追一段真实的阅读启发。","neruda-poetry"),
  ]},
+ {id:"latin-american-boom",title:"拉丁美洲文学爆炸四巨头怎样互相读书",paragraphs:[
+  p("从[[author:garcia-marquez|加西亚·马尔克斯]]的《百年孤独》出发，可以跟着译者拉巴萨读到[[author:cortazar|胡利奥·科塔萨尔]]的《跳房子》，或转进[[author:nobel:854|巴尔加斯·略萨]]的《绿房子》和《酒吧长谈》。略萨还和加西亚·马尔克斯共同谈过拉丁美洲小说。","boom-rabassa","boom-llosa"),
+  p("由《城市与狗》的英译换一位译者，会遇到同样由肯普译出的[[work:fuentes:aura|《奥拉》]]。再沿作者读[[author:carlos-fuentes|卡洛斯·富恩特斯]]的《阿尔特米奥·克罗斯之死》与《最明净的地区》。另有一条独立的危地马拉入口，[[author:nobel:641|阿斯图里亚斯]]的书目可读《总统先生》《玉米人》《危地马拉传说》。","boom-llosa","boom-aura-kemp","boom-fuentes","boom-asturias"),
+ ]},
+ {id:"japan-nobel-translation",title:"从川端、大江的讲演读到战后小说",paragraphs:[
+  p("[[work:kawabata-lecture|川端的诺奖讲演]]把《源氏物语》带入他自己的阅读回忆。沿大江对讲演题名的回应，进入[[author:oe|大江健三郎]]的长短篇：《个人的体验》《万延元年的足球队》《饲育》和《新人啊，醒来吧》。","kawabata-heian","oe-lecture","japan-oe-bib","japan-oe-study","japan-nathan-memoir"),
+  p("从[[work:oe:personal-matter|《个人的体验》]]顺着英译署名找到[[author:john-nathan|约翰·纳坦]]，再沿他的译作读[[work:mishima:sailor|三岛的《午后曳航》]]，也可以从译者回到漱石的《明暗》。纳坦写过自己为何更换翻译计划，这给三部小说之间留下了可查的换乘。","japan-nathan","japan-nathan-memoir"),
+ ]},
 ];
 
 export const entryArticles:Record<string,Passage[]> = {
@@ -80,6 +88,7 @@ export const entryArticles:Record<string,Passage[]> = {
   p("[[author:bai-juyi|白居易]]把唐明皇和杨贵妃的故事写成长篇叙事诗。图录用诗与日本宫廷文学的对照说明它怎样成为[[work:genji|《源氏物语》]]的重要中国文学来源。回到《桐壶》时，可以留意两边如何书写宫廷宠爱的代价。","genji-met"),
  ],
  "author:kawabata":[
+  p("诺贝尔奖书目还可以把读者带到[[work:kawabata:mountain-sound|《山音》]]、[[work:kawabata:master-go|《名人》]]或[[work:kawabata:beauty-sadness|《美丽与哀愁》]]。从家常生活、对弈或旧日关系分别进入，可看到川端怎样选择叙述的中心。","japan-kawabata-more"),
   p("战后三岛到镰仓拜访川端。按三岛自己的回忆，川端推荐[[work:mishima:tobacco|《烟草》]]在《人间》发表。沿这次推荐可到[[author:mishima|三岛由纪夫]]的早期创作，回过头读川端则可选[[work:kawabata:雪国|《雪国》]]、[[work:catalog:research_20|《古都》]]和[[work:kawabata:thousand-cranes|《千只鹤》]]。","mishima-kawabata","kawabata-nobel-works"),
   p("川端说，少年时代读过的平安文学里，[[work:genji|《源氏物语》]]对他意义尤其深。[[work:kawabata-lecture|《美丽的日本与我》]]为这段阅读留下了他自己的叙述，也把他重看的古典放回了同一篇讲演。","kawabata-heian","kawabata-lecture"),
  ],
@@ -208,6 +217,7 @@ export const entryArticles:Record<string,Passage[]> = {
   p("诺贝尔奖的作家介绍从《[[work:faulkner:sound-and-fury|喧哗与骚动]]》的几个叙述视角谈康普生家族的衰落。接着可以读《[[work:faulkner:as-i-lay-dying|我弥留之际]]》，或沿[[author:mo-yan|莫言]]的自述逆读他怎样把福克纳的小说放进自己的写作经验。","faulkner-bib","faulkner-bio","mo-yan-autobiography"),
  ],
  "author:garcia-marquez":[
+  p("《百年孤独》之外，可以从[[work:marquez:patriarch|《族长的秋天》]]读权力怎样进入漫长的叙述，也可转进[[work:marquez:chronicle|《一桩事先张扬的凶杀案》]]和[[work:marquez:colonel|《没有人给他写信的上校》]]。若要听作家怎么谈小说，可以读他与略萨的[[work:boom:novel-dialogue|《拉丁美洲的小说》]]对谈。","boom-marquez","boom-llosa"),
   p("在联合国教科文组织的访谈里，马尔克斯谈起故乡的家庭记忆，也被问到《[[work:catalog:world_es-soledad|百年孤独]]》和《[[work:garcia-marquez:cholera|霍乱时期的爱情]]》如何取用这些经验。另一个阅读方向是[[author:mo-yan|莫言]]的自述，那里留下了译作怎样进入另一位作家写作的记录。","marquez-unesco","mo-yan-autobiography"),
  ],
  "author:kafka":[
@@ -215,6 +225,7 @@ export const entryArticles:Record<string,Passage[]> = {
  ],
 
  "author:mishima":[
+  p("如果想沿译本接到另一位日本作家，先读[[work:mishima:sailor|《午后曳航》]]。纳坦回忆三岛曾当面和他谈这次翻译，后来他的工作又转向了大江的《个人的体验》。","japan-nathan","japan-nathan-memoir"),
   p("三岛回忆，[[author:kawabata|川端康成]]曾推荐[[work:mishima:tobacco|《烟草》]]发表。要读三岛如何写自我，可以先选[[work:mishima:confessions|《假面的告白》]]；要读一个故事怎样跨过几代人，再沿[[work:catalog:research_22|《丰饶之海》]]往下走。[[work:catalog:research_6|《金阁寺》]]和[[work:mishima:madame-de-sade|《萨德侯爵夫人》]]则分别给了长篇和剧本的入口。","mishima-kawabata","shin-mishima","mishima-sea"),
  ],
  "work:mishima:tobacco":[
@@ -294,5 +305,72 @@ export const entryArticles:Record<string,Passage[]> = {
  ],
  "work:aozora-1746":[
   p("在[[author:soseki|夏目漱石]]的前期三部作里，《从此以后》排在[[work:aozora-794|《三四郎》]]之后，下一部是[[work:aozora-785|《门》]]。先按这个次序读，就可以把三部各自的主人公与他们面对的社会选择逐一对照。","soseki-trilogy","aozora:1746"),
+ ],
+
+ "author:cortazar":[
+  p("科塔萨尔的小说可以从[[work:cortazar:hopscotch|《跳房子》]]的阅读次序开始，再用[[work:cortazar:62|《62：组装模型》]]和[[work:cortazar:around-the-day|《八十个世界环游一天》]]对照他怎样安排片段。另一条路从[[work:cortazar:bestiary|《动物寓言集》]]走向他译读的[[author:poe|爱伦·坡]]。","boom-cortazar"),
+ ],
+ "author:carlos-fuentes":[
+  p("从[[work:fuentes:air-clear|《最明净的地区》]]观察城市，到[[work:fuentes:artemio-cruz|《阿尔特米奥·克罗斯之死》]]重读个人记忆与墨西哥历史。若想换一个更短的范围，[[work:fuentes:aura|《奥拉》]]的屋子和第二人称叙述都值得细读，也能通过肯普的英译进入另一条作品线。","boom-fuentes","boom-aura","boom-aura-kemp"),
+ ],
+ "author:nobel:854":[
+  p("略萨的早期作品可从[[work:llosa:city-dogs|《城市与狗》]]、[[work:llosa:green-house|《绿房子》]]和[[work:llosa:cathedral|《酒吧长谈》]]读起。小说之外，[[work:boom:novel-dialogue|《拉丁美洲的小说》]]保留了他与加西亚·马尔克斯的对话，[[work:llosa:temptation|《不可能的诱惑》]]则显示他怎样读雨果。","boom-llosa"),
+ ],
+ "author:nobel:641":[
+  p("这三部作品在阿斯图里亚斯作品集目录里各有独立题名。可先从[[work:asturias:legends|《危地马拉传说》]]进入，再换到[[work:asturias:president|《总统先生》]]或[[work:asturias:maize|《玉米人》]]，在不同作品中留意讲述者、口头传统和政治秩序的作用。","boom-asturias"),
+ ],
+ "work:catalog:world_es-soledad":[
+  p("从[[author:garcia-marquez|加西亚·马尔克斯]]的原作换到[[translation:boom:solitude|拉巴萨英译]]，能顺着译者追到他译过的《跳房子》和《族长的秋天》。作家自己在访谈里则把拉丁美洲乡村的讲故事经验放回更长的家庭记忆。","boom-marquez","boom-rabassa"),
+ ],
+ "work:boom:novel-dialogue":[
+  p("可以从[[author:garcia-marquez|加西亚·马尔克斯]]读到[[author:nobel:854|巴尔加斯·略萨]]，或倒着走。1968 年的书目把这部对谈共同署给两位作家，正文中这条路对应当时的一次公开讨论。","boom-llosa"),
+ ],
+ "work:fuentes:aura":[
+  p("[[author:carlos-fuentes|富恩特斯]]把情节集中在一间幽暗的屋子里，让读者从受雇整理文稿的人所见开始猜测。沿[[translation:boom:aura|肯普的英译]]还可以换到他译过的《城市与狗》，比较两部作品怎样让读者在开头重新认识一个空间。","boom-aura","boom-aura-kemp","boom-llosa"),
+ ],
+ "translation:boom:aura":[
+  p("馆藏双语文本明列[[author:lysander-kemp|肯普]]为英译者。可以回到[[work:fuentes:aura|《奥拉》]]对照原文，也可以沿译者前往略萨作品。","boom-aura-kemp","boom-llosa"),
+ ],
+ "author:lysander-kemp":[
+  p("肯普在两条可追溯的英译署名里出现：一条是富恩特斯的[[translation:boom:aura|《奥拉》英译]]，另一条是略萨的[[translation:boom:time-hero|《城市与狗》英译]]。可以经任一译本回到各自的原作。","boom-aura-kemp","boom-llosa"),
+ ],
+ "translation:boom:time-hero":[
+  p("[[author:lysander-kemp|肯普]]的名字与 The Time of the Hero 并列在诺贝尔奖书目里。回到[[work:llosa:city-dogs|《城市与狗》]]时，可以留意英语题名如何改写了入场时的期待。","boom-llosa"),
+ ],
+ "work:llosa:city-dogs":[
+  p("[[author:nobel:854|略萨]]把在军校里的经验写成这部小说。读到版本页时，可以打开[[translation:boom:time-hero|肯普的英译]]，从它的题名和署名继续寻找肯普的其他译作。","boom-llosa"),
+ ],
+ "author:gregory-rabassa":[
+  p("拉巴萨的几项署名可把三位作家实际连起来：科塔萨尔的[[translation:boom:hopscotch|《跳房子》英译]]、加西亚·马尔克斯的[[translation:boom:solitude|《百年孤独》英译]]和略萨的[[translation:boom:cathedral|《酒吧长谈》英译]]。各译本提供一条回到西班牙语原作的路。","boom-rabassa","boom-llosa"),
+ ],
+ "translation:boom:solitude":[
+  p("可以回到[[work:catalog:world_es-soledad|《百年孤独》]]，也可沿明示署名去读[[author:gregory-rabassa|拉巴萨]]译过的另外两位作家。美国翻译协会的纪念资料一一列出了书名。","boom-rabassa"),
+ ],
+ "translation:boom:hopscotch":[
+  p("由[[author:gregory-rabassa|拉巴萨]]的署名回到[[work:cortazar:hopscotch|《跳房子》]]，可以把英文书名 Hopscotch 和西语原题对照起来。沿译者反方向走，又能接到《百年孤独》的英译。","boom-rabassa"),
+ ],
+ "work:cortazar:hopscotch":[
+  p("[[author:cortazar|科塔萨尔]]把书本身的章节顺序交给读者的一部分选择。也可以先打开[[translation:boom:hopscotch|拉巴萨的英译]]，经译者换到另一部拉美小说。","boom-cortazar","boom-rabassa"),
+ ],
+ "work:llosa:temptation":[
+  p("[[author:nobel:854|略萨]]另写过一部专论[[work:catalog:world_fr-miserables|《悲惨世界》]]的书，副题并列雨果和小说。从这里可以由拉美作家的创作书目换到法国小说，再问他为何选择这部作品来谈小说能做到什么。","boom-llosa"),
+ ],
+ "author:oe":[
+  p("从[[work:oe-lecture|诺奖讲演]]换入小说，可以沿[[work:oe:personal-matter|《个人的体验》]]读家庭面对的选择，沿[[work:oe:prize-stock|《饲育》]]读村落经验，或进入[[work:oe:silent-cry|《万延元年的足球队》]]。原作随后各有自己的英语译介路径。","oe-lecture","japan-oe-bib","japan-oe-study","japan-nathan-memoir"),
+ ],
+ "work:oe:personal-matter":[
+  p("[[author:oe|大江健三郎]]写下这部小说后，[[translation:japan:personal-matter|纳坦的英译]]把作品带给英语读者。纳坦后来回看译介过程，把它和自己先前翻译的三岛作品放在同一段经历中。","japan-nathan","japan-nathan-memoir"),
+ ],
+ "translation:japan:personal-matter":[
+  p("英译书目列出[[author:john-nathan|约翰·纳坦]]的署名。可以返回[[work:oe:personal-matter|《个人的体验》]]，也可以跟随同一位译者去读《午后曳航》或《明暗》。","japan-nathan","japan-nathan-memoir"),
+ ],
+ "author:john-nathan":[
+  p("纳坦回忆自己的翻译计划怎样从三岛转向大江。可以在[[translation:japan:sailor|《午后曳航》英译]]和[[translation:japan:personal-matter|《个人的体验》英译]]之间往返，也可以进入他后来译的[[translation:japan:light-dark|《明暗》英译]]。","japan-nathan","japan-nathan-memoir"),
+ ],
+ "translation:japan:sailor":[
+  p("可从[[author:john-nathan|纳坦]]的署名回到[[work:mishima:sailor|《午后曳航》]]。译者记得他如何就试译一章接受邀约，也解释了后来为什么改变选书方向。","japan-nathan","japan-nathan-memoir"),
+ ],
+ "work:mishima:sailor":[
+  p("《午后曳航》在[[author:mishima|三岛]]的创作里可以单独读。若想走向另一位作家，先打开[[translation:japan:sailor|纳坦的英译]]，再沿译者谈论的另一部日语小说进入大江。","japan-nathan","japan-nathan-memoir"),
  ],
 };
