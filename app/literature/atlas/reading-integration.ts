@@ -11,9 +11,7 @@ export const integratedReadingSelection = {
     "work:aozora-2256",
     "work:aozora-2257",
     "work:aozora-308",
-    "work:aozora-305",
     "work:aozora-277",
-    "work:aozora-276",
     "work:aozora-1578",
     // 宫泽贤治
     "work:catalog:research_19",
@@ -23,7 +21,6 @@ export const integratedReadingSelection = {
     "work:aozora-1924",
     "work:aozora-43760",
     "work:aozora-470",
-    "work:aozora-45471",
     "work:aozora-51156",
     "work:aozora-460",
     "work:aozora-43753",
@@ -44,7 +41,6 @@ export const integratedReadingSelection = {
     // 国木田独步
     "work:aozora-1044",
     "work:aozora-336",
-    "work:aozora-1411",
     "work:aozora-42198",
     "work:aozora-42200",
     "work:aozora-328",
@@ -52,7 +48,6 @@ export const integratedReadingSelection = {
     // 新美南吉
     "work:aozora-627",
     "work:aozora-4253",
-    "work:aozora-4723",
     "work:aozora-638",
     // 梶井基次郎
     "work:aozora-424",
@@ -295,8 +290,6 @@ export const integratedReadingSelection = {
     "work:eltec:FRA04001",
     // ルナールジュール
     "work:aozora-50658",
-    // Audoux, Marguerite (1863-1937)
-    "work:eltec:FRA00201",
     // Daudet, Alphonse (1840-1897)
     "work:eltec:FRA00901",
     // Gaboriau, Émile (1832-1873)
@@ -355,16 +348,12 @@ export const integratedReadingSelection = {
     "work:aozora-57320",
     // オルコットルイーザ・メイ
     "work:aozora-42307",
-    // バーネットフランシス・ホジソン・エリザ
-    "work:aozora-4881",
     // サキ
     "work:aozora-56027",
     // Wells, Herbert George
     "work:eltec:ENG18952",
     // Nesbit, Edith
     "work:eltec:ENG19060",
-    // Thackeray, William Makepeace
-    "work:eltec:ENG18480",
     // Gaskell, Elizabeth Cleghorn
     "work:eltec:ENG18482",
     // Dickens, Charles
@@ -459,8 +448,6 @@ export const integratedReadingSelection = {
     "work:cts:greek:tlg0026.tlg003",
     // Andocides
     "work:cts:greek:tlg0027.tlg001",
-    // Antiphon
-    "work:cts:greek:tlg0028.tlg001",
     // Dinarchus
     "work:cts:greek:tlg0029.tlg004",
     "work:cts:greek:tlg0029.tlg006",

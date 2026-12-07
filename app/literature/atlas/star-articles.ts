@@ -56,6 +56,15 @@ export const featureArticle=[
   p("[[work:kawabata-lecture|川端的诺奖讲演]]把《源氏物语》带入他自己的阅读回忆。沿大江对讲演题名的回应，进入[[author:oe|大江健三郎]]的长短篇：《个人的体验》《万延元年的足球队》《饲育》和《新人啊，醒来吧》。","kawabata-heian","oe-lecture","japan-oe-bib","japan-oe-study","japan-nathan-memoir"),
   p("从[[work:oe:personal-matter|《个人的体验》]]顺着英译署名找到[[author:john-nathan|约翰·纳坦]]，再沿他的译作读[[work:mishima:sailor|三岛的《午后曳航》]]，也可以从译者回到漱石的《明暗》。纳坦写过自己为何更换翻译计划，这给三部小说之间留下了可查的换乘。","japan-nathan","japan-nathan-memoir"),
  ]},
+ {id:"japan-story-sources",title:"日本短篇怎样改写远道而来的故事",paragraphs:[
+  p("[[work:catalog:akutagawa|《鼻》]]得到夏目漱石认可。沿芥川的作品读到[[work:aozora-170|《杜子春》]]时，故事的来处变成了中国传奇；[[work:aozora-624|中岛敦《山月记》]]也可翻回《人虎传》，比较短篇把哪一部分留给了人物自己讲。","ndl-akutagawa","akutagawa-du-zichun","nakajima-tiger"),
+  p("[[work:aozora-1567|《奔跑吧，梅勒斯》]]还保存着一条能核对到译者的路线：太宰治采用的是小栗孝则译席勒《人质》。从宫泽贤治的[[work:miyazawa:restaurant-collection|《要求特别多的餐厅》童话集]]出发，又能沿具名英译进入宫泽的其他童话，甚至回到大江健三郎的《万延元年的足球队》。","dazai-schiller","miyazawa-ihatev","miyazawa-bester","japan-oe-study"),
+ ]},
+ {id:"latin-to-world",title:"从墨西哥小说、危地马拉英译走到欧洲经典",paragraphs:[
+  p("从[[work:rulfo:pedro-paramo|《佩德罗·巴拉莫》]]开始，可以按马尔克斯自己的回忆走到他对鲁尔福的阅读，也能留在墨西哥，接着读鲁尔福的短篇。另一个关于阅读的例子来自[[work:borges:pierre-menard|《〈堂吉诃德〉的作者皮埃尔·梅纳尔》]]，短篇让一位虚构作者重新写出塞万提斯的文字。","rulfo-marquez","bnf-menard"),
+  p("[[work:asturias:president|《总统先生》]]的翁格尔英译附有略萨写的前言。沿这位序作者可以读到他自己怎样评论雨果，或由[[work:llosa:perpetual-orgy|《永恒的狂欢》]]转进福楼拜。还可从同一部英译的导言作者马丁走到他的《玉米人》译本。","asturias-president-unger","asturias-maize-martin","boom-llosa"),
+ ]},
+
 ];
 
 export const entryArticles:Record<string,Passage[]> = {
@@ -76,6 +85,7 @@ export const entryArticles:Record<string,Passage[]> = {
  "author:akutagawa":[
   p("如果先读[[work:akutagawa:bungeiteki|《文艺的，过于文艺的》]]，可以看到芥川在[[event:novel-plot-debate-1927|1927 年论争]]中怎样讲小说。换到他的短篇，[[work:catalog:akutagawa|《鼻》]]把人物对外表的执拗做成讽刺，[[work:aozora-179|《竹林中》]]把证词一份份交给读者，让真相本身变得有待判断。","plot-aozora","aozora:42","aozora:179"),
   p("青空文库还可接着读[[work:catalog:research_17|《罗生门》]]和[[work:catalog:research_4|《地狱变》]]。把这些短篇放回芥川的阅读页，可以反过来检验他对情节的讨论。","aozora:127","aozora:60"),
+  p("读过《鼻》的漱石与芥川之间有一则可查的文坛记录。还可以接着读芥川的[[work:aozora-170|《杜子春》]]，看他把中国旧故事里等待成仙的人带到什么样的抉择面前。","ndl-akutagawa","akutagawa-du-zichun"),
  ],
  "translation:genji:tanizaki-chuko":[
   p("[[author:catalog:research_8|谷崎润一郎]]把古典[[work:genji|《源氏物语》]]译为现代日语。中公文库第一卷从《桐壶》开始，读到《花散里》；这里记录的是译者的译文，书目的分卷和印行信息可以点开出处查。","genji-tanizaki"),
@@ -219,6 +229,7 @@ export const entryArticles:Record<string,Passage[]> = {
  "author:garcia-marquez":[
   p("《百年孤独》之外，可以从[[work:marquez:patriarch|《族长的秋天》]]读权力怎样进入漫长的叙述，也可转进[[work:marquez:chronicle|《一桩事先张扬的凶杀案》]]和[[work:marquez:colonel|《没有人给他写信的上校》]]。若要听作家怎么谈小说，可以读他与略萨的[[work:boom:novel-dialogue|《拉丁美洲的小说》]]对谈。","boom-marquez","boom-llosa"),
   p("在联合国教科文组织的访谈里，马尔克斯谈起故乡的家庭记忆，也被问到《[[work:catalog:world_es-soledad|百年孤独]]》和《[[work:garcia-marquez:cholera|霍乱时期的爱情]]》如何取用这些经验。另一个阅读方向是[[author:mo-yan|莫言]]的自述，那里留下了译作怎样进入另一位作家写作的记录。","marquez-unesco","mo-yan-autobiography"),
+  p("马尔克斯回忆，抵达墨西哥后经穆蒂斯介绍读到[[work:rulfo:pedro-paramo|《佩德罗·巴拉莫》]]，接下来又读了[[work:rulfo:burning-plain|《燃烧的原野》]]。这段自述给他的小说书目增加了一条读者路线。","rulfo-marquez"),
  ],
  "author:kafka":[
   p("从[[author:mo-yan|莫言]]的译作阅读回忆逆向走，会回到卡夫卡。可以从[[work:catalog:world_de-metamorphosis|《变形记》]]换到[[work:kafka:城堡|《城堡》]]，或者读[[work:aozora-47213|《在法的门前》]]，比较不同篇幅下人物怎样面对难以接近的规则。","mo-yan-autobiography","aozora:49866","aozora:49862","aozora:47213"),
@@ -263,9 +274,11 @@ export const entryArticles:Record<string,Passage[]> = {
  ],
  "work:catalog:world_es-ficciones":[
   p("[[author:catalog:world_es-ficciones|博尔赫斯]]把《虚构集》编成两部。先读第一部的[[work:borges:forking-paths|《小径分岔的花园》]]或[[work:borges:babel|《巴别图书馆》]]，再读第二部的[[work:borges:death-compass|《死亡与罗盘》]]或[[work:borges:funes|《博闻强记的富内斯》]]，会遇到不同的问题：路径如何分岔、线索怎样显得可信，以及记住一切会是什么样。","borges-toc","borges-autobiography"),
+  p("第一部另有[[work:borges:pierre-menard|《〈堂吉诃德〉的作者皮埃尔·梅纳尔》]]。如果想读博尔赫斯怎样直接处理一部旧小说，可以从这一篇换乘。","bnf-menard","borges-toc"),
  ],
  "work:poe-rue-morgue":[
   p("[[author:poe|爱伦·坡]]在给编辑的信里说[[work:poe-marie-roget|《玛丽·罗热疑案》]]是续篇，侦探杜宾再次登场。[[author:catalog:world_es-ficciones|博尔赫斯]]在讲座中回读第一桩案件，关心初次遇见这种故事的读者怎样理解它。若想换一种语言来读，还能并看[[translation:aozora:2076|森鸥外的日译]]与[[translation:aozora:605|佐佐木直次郎的日译]]。","dupin-letter","borges-detective","aozora:2076","aozora:605"),
+  p("还有一份不同的读法来自[[translation:poe:rue-morgue-baudelaire|波德莱尔的法译]]。从具名译者可以找回他译过的另外两则杜宾短篇。","poe-baudelaire-bnf","poe-baudelaire-histoires"),
  ],
  "work:poe-marie-roget":[
   p("[[author:poe|坡]]把纽约的一桩当时引人注目的案件转成巴黎故事，让杜宾像在[[work:poe-rue-morgue|《莫尔格街凶杀案》]]中一样登场。沿着侦探系列到[[work:poe-purloined-letter|《失窃的信》]]，读者又会看到证据和查找方式发生变化。","dupin-letter","dupin-trilogy"),
@@ -302,6 +315,7 @@ export const entryArticles:Record<string,Passage[]> = {
  ],
  "author:soseki":[
   p("先从[[work:aozora-794|《三四郎》]]读一个青年怎样在东京入学、交友，然后到[[work:aozora-1746|《从此以后》]]和[[work:aozora-785|《门》]]，观察漱石如何把视线移向成年人的选择和责任。新潮社把三部小说列成一组，读者可以沿既有次序往下读。","soseki-trilogy","aozora:794","aozora:1746","aozora:785"),
+  p("漱石也认真读年轻作家的短篇。日本国立国会图书馆记载，他认可芥川的[[work:catalog:akutagawa|《鼻》]]，当时这篇作品刚发表。换一条路，可以沿漱石自己的[[work:aozora-782|《明暗》]]走到约翰·纳坦的英译。","ndl-akutagawa","japan-nathan-memoir"),
  ],
  "work:aozora-1746":[
   p("在[[author:soseki|夏目漱石]]的前期三部作里，《从此以后》排在[[work:aozora-794|《三四郎》]]之后，下一部是[[work:aozora-785|《门》]]。先按这个次序读，就可以把三部各自的主人公与他们面对的社会选择逐一对照。","soseki-trilogy","aozora:1746"),
@@ -312,9 +326,11 @@ export const entryArticles:Record<string,Passage[]> = {
  ],
  "author:carlos-fuentes":[
   p("从[[work:fuentes:air-clear|《最明净的地区》]]观察城市，到[[work:fuentes:artemio-cruz|《阿尔特米奥·克罗斯之死》]]重读个人记忆与墨西哥历史。若想换一个更短的范围，[[work:fuentes:aura|《奥拉》]]的屋子和第二人称叙述都值得细读，也能通过肯普的英译进入另一条作品线。","boom-fuentes","boom-aura","boom-aura-kemp"),
+  p("小说以外，英译出版社刊有富恩特斯对[[work:cortazar:62|《62：组装模型》]]的评论，他注意到的是那座位置不断游移的城市。回到富恩特斯自己的小说，《阿尔特米奥·克罗斯之死》也可以接着读两种具名英译。","cortazar-model-rabassa","fuentes-artemio-translations"),
  ],
  "author:nobel:854":[
   p("略萨的早期作品可从[[work:llosa:city-dogs|《城市与狗》]]、[[work:llosa:green-house|《绿房子》]]和[[work:llosa:cathedral|《酒吧长谈》]]读起。小说之外，[[work:boom:novel-dialogue|《拉丁美洲的小说》]]保留了他与加西亚·马尔克斯的对话，[[work:llosa:temptation|《不可能的诱惑》]]则显示他怎样读雨果。","boom-llosa"),
+  p("沿[[translation:asturias:president-unger|《总统先生》的翁格尔英译]]可读到略萨为阿斯图里亚斯所写的序。若想专读他分析另一位小说家的方式，[[work:llosa:perpetual-orgy|《永恒的狂欢》]]从福楼拜的《包法利夫人》展开。","asturias-president-unger","boom-llosa"),
  ],
  "author:nobel:641":[
   p("这三部作品在阿斯图里亚斯作品集目录里各有独立题名。可先从[[work:asturias:legends|《危地马拉传说》]]进入，再换到[[work:asturias:president|《总统先生》]]或[[work:asturias:maize|《玉米人》]]，在不同作品中留意讲述者、口头传统和政治秩序的作用。","boom-asturias"),
@@ -342,6 +358,7 @@ export const entryArticles:Record<string,Passage[]> = {
  ],
  "author:gregory-rabassa":[
   p("拉巴萨的几项署名可把三位作家实际连起来：科塔萨尔的[[translation:boom:hopscotch|《跳房子》英译]]、加西亚·马尔克斯的[[translation:boom:solitude|《百年孤独》英译]]和略萨的[[translation:boom:cathedral|《酒吧长谈》英译]]。各译本提供一条回到西班牙语原作的路。","boom-rabassa","boom-llosa"),
+  p("同一位译者还把[[translation:cortazar:model-rabassa|《62：组装模型》译成了英语]]。顺着这份署名回到科塔萨尔，可以把他不同的叙事编排放在一起读。","cortazar-model-rabassa"),
  ],
  "translation:boom:solitude":[
   p("可以回到[[work:catalog:world_es-soledad|《百年孤独》]]，也可沿明示署名去读[[author:gregory-rabassa|拉巴萨]]译过的另外两位作家。美国翻译协会的纪念资料一一列出了书名。","boom-rabassa"),
@@ -373,4 +390,111 @@ export const entryArticles:Record<string,Passage[]> = {
  "work:mishima:sailor":[
   p("《午后曳航》在[[author:mishima|三岛]]的创作里可以单独读。若想走向另一位作家，先打开[[translation:japan:sailor|纳坦的英译]]，再沿译者谈论的另一部日语小说进入大江。","japan-nathan","japan-nathan-memoir"),
  ],
+ "work:catalog:akutagawa":[
+  p("[[author:akutagawa|芥川龙之介]]写僧人千方百计缩短长鼻子，却发现旁人的笑声变了。这篇早期短篇也有一位具名读者：[[author:soseki|夏目漱石]]在作品发表后给予认可。由他转入漱石的小说，可以再读人物多么在意旁人看见的自己。","aozora:42","ndl-akutagawa"),
+ ],
+ "work:aozora-170":[
+  p("反复面对富贵与贫寒后，[[author:akutagawa|芥川]]笔下的杜子春转而向仙人求教。与[[work:tang:du-zichun|中国《杜子春传》]]对读，可把注意力放在最后一道试炼：人物为何开口，故事又怎样评价这次开口。","aozora:170","akutagawa-du-zichun"),
+ ],
+ "work:aozora-624":[
+  p("[[author:aozora-119|中岛敦]]让已经变成虎的李征在夜里向故人讲述自己的往事。翻回研究所指的[[work:tang:ren-hu|《人虎传》]]，可从谁讲述变形、人物怎样解释自己的命运两处比较。","aozora:624","nakajima-tiger"),
+ ],
+ "author:aozora-119":[
+  p("中岛敦把中国古籍放进几部各有重心的小说。[[work:aozora-624|《山月记》]]让李征回看自己的才华与羞惭，[[work:aozora-1737|《李陵》]]借被俘的将领牵出司马迁等人物，[[work:aozora-1738|《弟子》]]则可以从孔子身边的子路读起。先挑一个人物，再沿词条去看他的旧故事。","aozora:624","aozora:1737","aozora:1738","nakajima-shiji"),
+ ],
+ "work:aozora-1737":[
+  p("[[author:aozora-119|中岛敦]]把李陵、苏武和司马迁放进同一部小说，三人面对受辱与求生的抉择各不相同。研究者把司马迁的段落与[[work:catalog:world_zh-shiji|《史记》]]比较，读者可以由此换到史书，再回来观察小说怎样改写人物内心。","aozora:1737","nakajima-shiji"),
+ ],
+ "work:catalog:world_zh-shiji":[
+  p("[[author:catalog:world_zh-shiji|司马迁]]分别用本纪、世家、列传等体例安排人物与时代。[[work:aozora-1737|中岛敦的《李陵》]]则把史料放进一条集中于几个人的叙线。可以从同一历史处境如何被安排在两种书写里开始对照。","ctext-shiji","nakajima-shiji"),
+ ],
+ "work:aozora-1567":[
+  p("朋友留在城里作人质，梅勒斯要在期限前赶回来。[[author:catalog:research_5|太宰治]]将途中动摇、体力和时限写进同一场奔跑。日本国立国会图书馆的查询记录指出，故事的直接底稿是[[translation:schiller:oguri|小栗孝则译《人质》]]，可以从这一译本读回席勒。","aozora:1567","dazai-schiller"),
+ ],
+ "translation:schiller:oguri":[
+  p("参考咨询档案把小栗孝则译的[[work:schiller:burgschaft|席勒《人质》]]定位到《新编席勒诗抄》。顺着这份具名翻译可以换到德语原诗，也可以去读[[work:aozora-1567|《奔跑吧，梅勒斯》]]怎样把诗里的约定铺成短篇的叙事。","dazai-schiller"),
+ ],
+ "work:schiller:burgschaft":[
+  p("[[author:friedrich-schiller|席勒]]把一个人须在期限前返回、救走替他担保的朋友写成叙事诗。[[translation:schiller:oguri|小栗孝则的日译]]使这首诗能够从德语作品组换乘到太宰的短篇。","dazai-schiller"),
+ ],
+ "work:miyazawa:restaurant-collection":[
+  p("[[author:catalog:research_19|宫泽贤治]]把数篇写山林经验的童话编在同一本书里。读[[work:aozora-1927|同名单篇]]，可以跟着两位猎人看餐厅的告示；换到[[work:aozora-43760|《鹿舞的由来》]]或[[work:aozora-43753|《狼森、笊森和盗森》]]，又能看到讲述如何交给动物或森林。","miyazawa-ihatev","miyazawa-contents"),
+ ],
+ "work:aozora-1927":[
+  p("走进山中餐馆，两位猎人依照一扇扇门上的指示准备进食，渐渐发现指示的对象另有其意。读完可翻回[[work:miyazawa:restaurant-collection|同名童话集]]，或看[[translation:miyazawa:restaurant-bester|贝斯特的英译]]怎样把告示写成英语。","aozora:1927","miyazawa-ihatev","miyazawa-bester"),
+ ],
+ "translation:miyazawa:restaurant-bester":[
+  p("[[author:john-bester|约翰·贝斯特]]把这篇短故事译作 The Restaurant of Many Orders。可由具名译者走到他所译的其他作家，或者回到[[work:aozora-1927|《要求特别多的餐厅》日语单篇]]。","miyazawa-bester"),
+ ],
+ "author:john-bester":[
+  p("贝斯特译过宫泽贤治的[[translation:miyazawa:restaurant-bester|《要求特别多的餐厅》]]和[[translation:miyazawa:railway-bester|《银河铁道之夜》]]。沿另一份署名去读大江健三郎的[[translation:japan:silent-cry|《万延元年的足球队》英译]]，可以从儿童文学进入不同的日语叙事。","miyazawa-bester","japan-oe-study"),
+ ],
+ "work:rulfo:pedro-paramo":[
+  p("[[author:juan-rulfo|鲁尔福]]让胡安·普雷西亚多去科马拉找父亲。村里的声音逐渐重叠，谁在讲、讲于何时，成了阅读的一部分。[[author:garcia-marquez|加西亚·马尔克斯]]回忆自己经穆蒂斯介绍读到这部小说，提供了一条从墨西哥转进文学爆炸的实际路径。","rulfo-cervantes","rulfo-marquez"),
+ ],
+ "work:rulfo:burning-plain":[
+  p("可先把这个短篇集放回[[author:juan-rulfo|鲁尔福]]的创作页，和他的长篇按篇幅、叙事声音分别读。[[author:garcia-marquez|马尔克斯]]也记得自己在《佩德罗·巴拉莫》之后接着读过这本书。","rulfo-cervantes","rulfo-marquez"),
+ ],
+ "author:juan-rulfo":[
+  p("鲁尔福的两部书可分别从[[work:rulfo:pedro-paramo|《佩德罗·巴拉莫》]]与[[work:rulfo:burning-plain|《燃烧的原野》]]开始。长篇允许许多声音挤进一次寻访；短篇集把读者带到一个又一个有不同讲述者的处境。两部都能沿马尔克斯记下的阅读经历继续走。","rulfo-cervantes","rulfo-marquez"),
+ ],
+ "work:borges:pierre-menard":[
+  p("短篇设想，一位二十世纪作者重新写出与[[work:cervantes:堂吉诃德|塞万提斯《堂吉诃德》]]字面相同的段落，评论者却给了它们不同解释。可翻回那部旧小说，或从[[work:catalog:world_es-ficciones|《虚构集》]]继续读博尔赫斯怎样把读者的判断写成故事。","bnf-menard","cervantes-quixote"),
+ ],
+ "work:cervantes:堂吉诃德":[
+  p("[[author:cervantes|塞万提斯]]让一位熟读骑士故事的人走出书房，拿书中的规则解释身边的世界。数百年后，[[work:borges:pierre-menard|博尔赫斯笔下的梅纳尔]]也回到这部书，追问同样的话在相隔数百年的读者耳中会有什么变化。","cervantes-quixote","bnf-menard"),
+ ],
+ "work:asturias:president":[
+  p("[[author:nobel:641|阿斯图里亚斯]]把独裁体制写进告密、审问和人际猜疑。打开[[translation:asturias:president-unger|翁格尔的英译]]，还能读到另两位具名读者在书前留下的文字，一位是略萨，一位是后来也译过《玉米人》的马丁。","boom-asturias","asturias-president-unger","asturias-maize-martin"),
+ ],
+ "translation:asturias:president-unger":[
+  p("企鹅这版[[work:asturias:president|《总统先生》]]署戴维·翁格尔为译者。两篇导读各有作者：[[author:nobel:854|略萨]]写前言，[[author:gerald-martin|杰拉尔德·马丁]]写导言。循前者可以读法国小说评论，循后者则能继续读阿斯图里亚斯另一部小说。","asturias-president-unger","asturias-maize-martin","boom-llosa"),
+ ],
+ "author:gerald-martin":[
+  p("马丁为[[translation:asturias:president-unger|翁格尔英译《总统先生》]]写导言，又自行翻译[[translation:asturias:maize-martin|《玉米人》]]，并为自己的译本写导言和注释。两次署名指向不同工作，顺着任一处都能读回原作。","asturias-president-unger","asturias-maize-martin"),
+ ],
+ "translation:asturias:maize-martin":[
+  p("[[author:gerald-martin|杰拉尔德·马丁]]的英译另附他的导言和注释。可以先翻回[[work:asturias:maize|《玉米人》]]，顺着土地、玉米和人物的生计读，再比较译本怎样处理文化背景。","asturias-maize-martin"),
+ ],
+ "work:asturias:maize":[
+  p("[[author:nobel:641|阿斯图里亚斯]]从玉米在土地、劳动与信仰中的地位写起，用多组人物和讲述方式展开冲突。[[translation:asturias:maize-martin|马丁的英译]]在译文之外提供了导言与注释，读完一章后可以和原作对照。","boom-asturias","asturias-maize-martin"),
+ ],
+ "work:llosa:perpetual-orgy":[
+  p("[[author:nobel:854|略萨]]在这部文学评论的副题中明写福楼拜与[[work:catalog:world_fr-madame|《包法利夫人》]]。由他的小说书目走到这里，可换一种读法：先读小说叙述者如何贴近爱玛，再看另一位小说家如何分析这种距离。","boom-llosa"),
+ ],
+ "work:catalog:world_fr-madame":[
+  p("从[[author:catalog:world_fr-madame|福楼拜]]写爱玛如何从书中学会想象其他生活开始，可以继续读[[work:llosa:perpetual-orgy|略萨为这本小说写的《永恒的狂欢》]]。评论同时是另一位小说家读法留下的记录。","boom-llosa"),
+ ],
+ "work:cortazar:62":[
+  p("[[author:cortazar|科塔萨尔]]把若干城市叠成一座随着人物而变化的城市。[[author:carlos-fuentes|富恩特斯]]在评论里注意到这种不稳定的位置；进入[[translation:cortazar:model-rabassa|拉巴萨的英译]]，还能顺着译者重新回到《跳房子》。","boom-cortazar","cortazar-model-rabassa"),
+ ],
+ "translation:cortazar:model-rabassa":[
+  p("[[author:gregory-rabassa|拉巴萨]]把[[work:cortazar:62|《62：组装模型》]]译为英文。从这种片段式小说出发，可以沿具名署名比较他怎样译同一位作家的《跳房子》，也可以去看他译过的其他拉美作家。","cortazar-model-rabassa","boom-rabassa"),
+ ],
+ "work:fuentes:artemio-cruz":[
+  p("[[author:carlos-fuentes|富恩特斯]]让病榻上的阿尔特米奥重新面对一生的记忆。英语读者先可读[[translation:fuentes:artemio-hileman|希尔曼译本]]，也可读后来的[[translation:fuentes:artemio-mac-adam|麦克亚当译本]]，从两种译文比较记忆转换时的人称和声音。","boom-fuentes","fuentes-artemio-translations"),
+ ],
+ "translation:poe:rue-morgue-baudelaire":[
+  p("[[author:baudelaire|波德莱尔]]把杜宾的第一桩案件带到法语读者面前。可以回读[[work:poe-rue-morgue|坡的英语原作]]，也可以沿译者进入他法译的另外两篇杜宾故事。","poe-baudelaire-bnf","poe-baudelaire-histoires"),
+ ],
+ "author:baudelaire":[
+  p("读波德莱尔的译作可从[[translation:poe:rue-morgue-baudelaire|《莫尔格街凶杀案》]]走向[[translation:poe:marie-roget-baudelaire|《玛丽·罗热疑案》]]和[[translation:poe:purloined-baudelaire|《失窃的信》]]。他还译了[[translation:poe:usher-baudelaire|《厄舍府的倒塌》]]，同一个译者由此能把不同类型的坡氏短篇连在一起。","poe-baudelaire-bnf","poe-baudelaire-histoires"),
+ ],
+ "work:doyle:adventures":[
+  p("[[author:aozora-9|柯南·道尔]]最初一组福尔摩斯短篇里，[[work:aozora-226|《波希米亚丑闻》]]让侦探遇上能看破其伪装的人。换读[[work:aozora-8|《红发会》]]，可以留意华生如何把一桩听来像玩笑的委托重新讲成有迹可循的案件。","doyle-adventures-toc"),
+ ],
+ "work:doyle:memoirs":[
+  p("[[author:aozora-9|柯南·道尔]]的第二组福尔摩斯短篇中，[[work:aozora-42929|《银色马》]]从赛马失踪写起，[[work:aozora-61394|《最后一案》]]则让华生回望与侦探的交往。两篇在同一集的位置也可以从原文目录查到。","doyle-memoirs-toc"),
+ ],
+ "author:aozora-9":[
+  p("柯南·道尔的福尔摩斯短篇可分别从[[work:doyle:adventures|《冒险史》]]和[[work:doyle:memoirs|《回忆录》]]开始。打开原作集的目录能回到具体案件，部分单篇保留了具名日译，读者可以从案件继续走向翻译。","doyle-adventures-toc","doyle-memoirs-toc"),
+ ],
+
+ "translation:japan:silent-cry":[
+  p("诺贝尔奖官网的评论以[[author:john-bester|贝斯特]]所译 The Silent Cry 为英语书名，并对照[[work:oe:silent-cry|《万延元年的足球队》]]。沿译者可以找他译过的宫泽童话；回到日语小说，则可以追两兄弟返乡之后回想的不同历史。","japan-oe-study","miyazawa-bester"),
+ ],
+ "work:oe:silent-cry":[
+  p("在[[author:oe|大江健三郎]]的这部小说里，兄弟俩回到故乡后，从眼前的村落生活追问祖辈的往事。可进入[[translation:japan:silent-cry|贝斯特的英译]]，比较英文书名怎样把重点从历史时点与运动移到另一种语言意象。","japan-oe-study"),
+ ],
+
 };

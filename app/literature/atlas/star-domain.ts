@@ -1,3 +1,4 @@
+import {connectionRelations} from "./reading-connections.ts";
 import {regionalEntities,regionalNames,regionalRelations} from "./reading-regions.ts";
 import {entryArticles,featureArticle,passageParts} from "./star-articles.ts";
 import {entities,relations,sources,sourcesById,withEvidence} from "./network.ts";
@@ -17,6 +18,7 @@ const priority = new Set([
  ...expansionRelations.flatMap(e=>[e.from,e.to]),
  ...regionalEntities.map(n=>n.id),
  ...regionalRelations.flatMap(e=>[e.from,e.to]),
+ ...connectionRelations.flatMap(e=>[e.from,e.to]),
  ...Object.values(readingSelection).flat(),
  ...Object.keys(entryArticles),
  ...[...Object.values(entryArticles).flat(),...featureArticle.flatMap(section=>section.paragraphs)]
@@ -41,7 +43,7 @@ const priority = new Set([
 // notice, while the resulting edge can still attest authorship or translation.
 const readingTypes = new Set([
  "创作","传统署名","翻译","译自","主要参考译本","作序","编纂","结集收录",
- "回应","赠阅","系列续篇","系列次序","阅读引介","推介发表","文学交往","指导阅读","论争文本","评论与推介","发文介入","请求复审","签署请愿","作品再现","所属套书",
+ "改编","引用","回应","赠阅","系列续篇","系列次序","阅读引介","推介发表","文学交往","指导阅读","论争文本","评论与推介","发文介入","请求复审","签署请愿","作品再现","所属套书",
  "自述亲近","引入","文学影响","接受","文学接受","翻译接受","文学史归类",
  "传承","先驱","流派关联","反拨","流派支系","承接与改造","推动","纲领文本",
  "举例","形式借鉴","审美对照","同代并行","小说举例","理论阐述","诗歌革新","小说革新","形式关联",
@@ -89,6 +91,10 @@ export const mainnetEdges=[...related.values()];
 const connected=new Set(mainnetEdges.flatMap(e=>[e.from,e.to]));
 const displayNames=new Map([
  ...regionalNames,
+ ["author:aozora-119","中岛敦"],["author:aozora-64","樋口一叶"],["author:aozora-9","阿瑟·柯南·道尔"],
+ ["author:bibacme:A370","赫特鲁迪斯·戈麦斯·德·阿韦亚内达"],["work:bibacme:W936","萨布"],
+ ["work:aozora-43760","鹿舞的由来"],["work:aozora-43753","狼森、笊森和盗森"],
+ ["work:aozora-466","奥茨贝尔与象"],["work:aozora-462","风之又三郎"],["work:aozora-470","大提琴手高修"],
  ["author:aozora-332","奥斯卡·王尔德"],["work:aozora-2232","快乐王子"],["work:aozora-2233","自私的巨人"],["author:nobel:645","巴勃罗·聂鲁达"],["author:nobel:615","加夫列拉·米斯特拉尔"],
 ]);
 export const mainnetNodes=entities.filter(n=>connected.has(n.id)).map(n=>{

@@ -51,7 +51,7 @@ with sync_playwright() as playwright:
     desktop.get_by_role("link", name="探索文学知识星图").click()
     region = atlas(desktop)
     reading = feature(region)
-    expect(reading.get_by_role("heading", level=4)).to_have_count(11)
+    expect(reading.get_by_role("heading", level=4)).to_have_count(13)
     expect(region.get_by_role("complementary", name="语种全景星图")).to_be_visible()
     screenshot(desktop, "文学联动导读-桌面入口.png", region)
     start = text_link(reading, "芥川的《文艺的，过于文艺的》")
@@ -233,4 +233,48 @@ with sync_playwright() as playwright:
         back.tap() if touch else back.click()
         centered(region, itinerary[-1][0])
     print("PASS Latin America and Japan five-hop routes, evidence-based translator transfer, sync and return")
+    for page, touch in [(desktop, False), (mobile, True)]:
+        for start_label, first_title, branch, itinerary in [
+            ("《要求特别多的餐厅》童话集", "要求特别多的餐厅（童话集）", "《鹿舞的由来》", [
+                ("要求特别多的餐厅（童话集）", "同名单篇", "要求特别多的餐厅"),
+                ("要求特别多的餐厅", "贝斯特的英译", "《要求特别多的餐厅》贝斯特英译"),
+                ("《要求特别多的餐厅》贝斯特英译", "约翰·贝斯特", "约翰·贝斯特"),
+                ("约翰·贝斯特", "《万延元年的足球队》英译", "《万延元年的足球队》贝斯特英译"),
+                ("《万延元年的足球队》贝斯特英译", "《万延元年的足球队》", "万延元年的足球队"),
+            ]),
+            ("《总统先生》", "总统先生", "杰拉尔德·马丁", [
+                ("总统先生", "翁格尔的英译", "《总统先生》翁格尔英译"),
+                ("《总统先生》翁格尔英译", "略萨", "马里奥·巴尔加斯·略萨"),
+                ("马里奥·巴尔加斯·略萨", "《永恒的狂欢》", "永恒的狂欢"),
+                ("永恒的狂欢", "《包法利夫人》", "包法利夫人"),
+                ("包法利夫人", "福楼拜", "福楼拜"),
+            ]),
+        ]:
+            page.goto(base + "/literature#stars")
+            region = atlas(page)
+            first = text_link(feature(region), start_label)
+            first.tap() if touch else first.click()
+            if touch:
+                region.get_by_role("button", name="显示星图").tap()
+            centered(region, first_title)
+            for current, label, next_title in itinerary:
+                article = entry(region, current)
+                if current in ("要求特别多的餐厅（童话集）", "《总统先生》翁格尔英译"):
+                    expect(text_link(article, branch)).to_be_visible()
+                    screenshot(page, ("手机" if touch else "桌面")+"-集成分岔-"+current+".png", heading(region, current))
+                step = text_link(article, label)
+                step.tap() if touch else step.click()
+                expect(heading(region, next_title)).to_be_visible()
+                centered(region, next_title)
+            saved_url = page.url
+            page.reload()
+            expect(page).to_have_url(saved_url)
+            expect(heading(region, itinerary[-1][2])).to_be_visible()
+            for previous, _, _ in reversed(itinerary):
+                back = region.get_by_role("button", name="返回上一步")
+                back.tap() if touch else back.click()
+                expect(heading(region, previous)).to_be_visible()
+                centered(region, previous)
+        print("PASS integrated Japan and Latin America: two five-hop routes, branches, deep-link reload and return on",
+              "mobile" if touch else "desktop")
     browser.close()

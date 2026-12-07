@@ -36,7 +36,7 @@ assert.deepEqual(home.map(e=>e.type),["译自","版本收录"]);
 assert.equal(home[0].left.id,"translation:aozora:59433");
 assert.equal(home[0].citation.license,"CC BY 4.0（书目卡元数据）");
 assert.equal(query({stars:"local",id:"work:lu-xun-home"}).edges.filter(e=>e.type==="译自").length,2);
-assert.equal(query({stars:"local",id:"work:poe-rue-morgue"}).edges.filter(e=>e.type==="译自").length,2);
+assert.equal(query({stars:"local",id:"work:poe-rue-morgue"}).edges.filter(e=>e.type==="译自"&&e.left.versionLanguage==="ja").length,2);
 assert.equal(query({stars:"local",id:"author:catalog:research_13"}).edges.filter(e=>e.to==="translation:aozora:2076").length,1);
 assert.equal(query({stars:"search",q:"岡倉天心"}).nodes[0].id,"author:okakura-kakuzo");
 assert.equal(query({stars:"local",id:"work:catalog:research_17"}).focus.workId,"research_17");
@@ -122,7 +122,7 @@ assert.ok(query({stars:"search",q:"拉丁美洲 十四行诗",kind:"作品",lang
 assert.ok(uniqueRelations.size>=7500,"7,500 distinct sourced relations");
 
 assert.ok(uniqueRelations.size>10000,"more than 10,000 unique sourced facts");
-for(const [lang,expected] of [["zh",136],["es",433]]){
+for(const [lang,expected] of [["zh",138],["es",436]]){
  assert.equal(entities.filter(n=>n.kind==="作品"&&n.originalLanguage===lang).length,expected,"original-language total including the sourced reading entries");
 }
 for(const [work,translation,edition,language] of [
@@ -181,8 +181,14 @@ const closeness=(from,to)=>main({stars:"path",id:from,target:to}).edges;
 const overview=main({stars:"overview"});
 assert.equal(overview.nodeCount,main({stars:"search"}).total);
 assert.equal(overview.edgeCount,mainnetEdges.length);
-assert.ok(overview.nodeCount<entities.length/10);
-assert.ok(overview.edgeCount<relations.length/10);
+// Admit the exactly enumerated works and credit edges. Keep the catalogue's
+// original ten-percent limits for auxiliary nodes and non-credit edges.
+const auxiliaryNodes=mainnetNodes.filter(node=>node.kind!=="作品");
+const auxiliaryEdges=mainnetEdges.filter(edge=>!["创作","传统署名"].includes(edge.type));
+assert.ok(auxiliaryNodes.length<entities.length/10);
+assert.ok(auxiliaryEdges.length<relations.length/10);
+assert.ok(overview.nodeCount<=1280);
+assert.ok(overview.edgeCount<=1380);
 assert.ok(!overview.kinds.some(kind=>["版本","地点","机构"].includes(kind)));
 assert.ok(!overview.types.some(type=>["版本收录","数字化底本","底本出版","出版地","获奖","导读节点","主题对读"].includes(type)));
 assert.ok(mainnetNodes.every(n=>mainnetEdges.some(e=>e.from===n.id||e.to===n.id)));
@@ -248,8 +254,22 @@ const {mainnetSelection}=await import("../app/literature/atlas/star-domain.ts");
 const {measureSelectedWorks}=await import("../app/literature/atlas/selection-metrics.ts");
 const selection=measureSelectedWorks(mainnetNodes,mainnetEdges);
 assert.deepEqual(overview.selection,mainnetSelection);
-assert.ok(selection.summary.authors>=80&&selection.summary.creditedWorks>=200);
-assert.ok(selection.summary.withLiteraryConnection>=140&&selection.summary.withBranches>=25);
+assert.equal(selection.summary.authors,200);
+assert.equal(selection.summary.creditedWorks,600);
+const canonicalNames=new Map(mainnetNodes.map(node=>[node.id,node]));
+const normalizeTitle=name=>name.toLowerCase().normalize("NFKD").replace(/\p{M}|[^\p{L}\p{N}]/gu,"");
+const creditedWorkKeys=[...selection.owners].map(([id,owners])=>{
+ const node=canonicalNames.get(id);
+ return JSON.stringify([node.originalLanguage,normalizeTitle(node.name),[...owners].sort()]);
+});
+assert.equal(new Set(creditedWorkKeys).size,600);
+const creditedAuthorNames=[...selection.creditedAuthors].map(id=>normalizeTitle(canonicalNames.get(id).name));
+assert.equal(new Set(creditedAuthorNames).size,200);
+assert.ok(!selection.owners.has("work:tang:du-zichun"));
+assert.ok(!selection.owners.has("work:tang:ren-hu"));
+assert.ok(!selection.owners.has("translation:miyazawa:restaurant-bester"));
+assert.ok(selection.owners.has("work:aozora-1927")&&selection.owners.has("work:miyazawa:restaurant-collection"));
+assert.ok(selection.summary.withLiteraryConnection>=280&&selection.summary.withBranches>=49);
 assert.ok(selection.creditedAuthors.has("author:mishima"));
 assert.ok(selection.creditedAuthors.has("author:nobel:615"));
 assert.ok(!selection.creditedAuthors.has("author:constance-garnett"));
