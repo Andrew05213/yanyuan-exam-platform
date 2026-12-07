@@ -1,0 +1,200 @@
+export type Passage = {text:string;sources:string[]};
+const p=(text:string,...sources:string[]):Passage=>({text,sources});
+export function passageParts({text}:Passage){
+ return text.split(/(\[\[[^\]]+\]\])/).filter(Boolean).map(part=>{
+  if(!part.startsWith("[["))return part;
+  const [id,label]=part.slice(2,-2).split("|");
+  return {id,label};
+ });
+}
+
+export const featureTitle="一篇作品怎样走进另一篇";
+export const featureArticle=[
+ {id:"start",title:"",paragraphs:[
+  p("一九二七年，谷崎润一郎和芥川龙之介先后在同一份杂志上谈小说的情节。三十一年前，法国读者也在争论诗歌该有多难懂。把这两场争论放在一起读，可以留意一个问题：写作者怎样设想自己的读者？沿正文的名字还可以从论争走到翻译、诗选和小说里。"),
+ ]},
+ {id:"plot",title:"小说非得有曲折的故事吗",paragraphs:[
+  p("从[[work:tanizaki:jozetsuroku|谷崎的《饶舌录》]]开始，再读[[work:akutagawa:bungeiteki|芥川的《文艺的，过于文艺的》]]。《改造》的刊期保留了往返的节奏：谷崎从二月号写起，芥川四月号的篇题明言答复谷崎。读芥川谈没有鲜明情节的小说时，可以先留意他把争辩转向了怎样阅读一篇小说。", "plot-ndl","plot-aozora"),
+  p("同一个谷崎还有另一种工作：替读者换一种语言进入作品。跟着他的[[translation:genji:tanizaki-chuko|《源氏物语》现代日语译本]]，可以从二十世纪的小说论争走进平安物语。沿[[translation:aozora:61341|《厄舍府的倒塌》日译]]则会走到爱伦·坡的英语短篇。两条路都有具名译者，读起来却通向不同传统。", "genji-tanizaki","aozora:61341"),
+ ]},
+ {id:"genji",title:"在翻译和讲演里重读《源氏物语》",paragraphs:[
+  p("谷崎的译文让现代日语读者从《桐壶》起读。回到[[work:genji|紫式部的《源氏物语》]]，同一卷的宫廷故事还可以沿大都会艺术博物馆的图录追读[[work:everlasting-sorrow|白居易《长恨歌》]]。一个方向关乎现代重述，一个方向关乎写作时已有的文学来源。","genji-tanizaki","genji-met","genji-exhibition"),
+  p("另一个读者是[[author:kawabata|川端康成]]。他在诺贝尔讲演《美丽的日本与我》里回想自己怎样读平安文学。[[work:oe-lecture|大江健三郎的讲演]]既回应了川端的题名，也谈到自己与叶芝的精神亲近。由叶芝为[[work:song-offerings|《吉檀迦利》英语选译本]]所作的序，可以继续走向泰戈尔。","kawabata-heian","oe-lecture","song-offerings"),
+ ]},
+ {id:"poets",title:"诗人怎样把另一位诗人介绍给读者",paragraphs:[
+  p("[[work:verlaine:poetes-maudits|《被诅咒的诗人》]]把评论、诗人画像和节录放在一起。初版读者可以从科比埃尔走到兰波或马拉美，每一篇都是魏尔兰自己的阅读和选择。另有一份可以互证的书目：[[work:rimbaud:saison-en-enfer|兰波《地狱一季》]]曾有题签本送给魏尔兰。", "poetes-bnf","rimbaud-season"),
+  p("从谷崎的爱伦·坡译本转入[[school:symbolism|法国象征主义]]，再读到[[author:mallarme|马拉美]]，会在这里遇到另一场同刊往复。普鲁斯特在《白色评论》发表[[work:proust:contre-obscurite|《反对晦涩》]]，马拉美以《文学中的神秘》回应。此处有明确的文章和回应，适合和芥川、谷崎的争辩并读。", "movement:poe-symbolism","mallarme-debate","mallarme-bnf"),
+ ]},
+ {id:"dreyfus",title:"一桩案件怎样进入公开信、请愿和小说",paragraphs:[
+  p("在[[event:dreyfus-affair|德雷福斯事件]]中，[[author:zola|左拉]]把公开信交给报纸，1898 年 1 月 13 日刊出《我控诉！》。之后的[[event:dreyfus-petition-1898|复审请愿]]把同一个问题变成联名要求。普鲁斯特与阿纳托尔·法朗士的署名，还可以和两人在《欢乐与时日》书名页上的作者、作序者关系对照着读。", "dreyfus-zola","dreyfus-aurore","dreyfus-bnf","proust-pleasures"),
+  p("案件也进入了[[work:proust:guermantes|《盖尔芒特家那边》]]。第一部写圣卢在栋西埃尔的军官圈支持德雷福斯，话题一度被其他人回避，后来又成了他们议论圣卢的理由。沿着这段情节，可以回到真实的请愿，也可以留在[[work:french:recherche|《追忆似水年华》]]里观察政治立场怎样改变社交。", "guermantes-text","dreyfus-fiction","dreyfus-bnf"),
+ ]},
+ {id:"forms",title:"短诗的形式走得比诗句更远",paragraphs:[
+  p("从[[author:catalog:research_2|松尾芭蕉]]出发，可以向前追到他阅读的李白，也可以顺着[[thought:haiku|俳句与发句传统]]向后读《在地铁车站》。庞德将人群里骤然撞见的面孔与一个自然物意象并置，这种短诗写法又能带读者进入[[school:imagism|意象主义]]。", "movement:basho","movement:haiku","movement:imagism"),
+ ]},
+ {id:"other-readers",title:"三种语言怎样重读同一部书",paragraphs:[
+  p("[[work:gim-manjung:nine-cloud-dream|《九云梦》]]可从金万重读起，也可比较俄语、日语和英语的具名译文。1961 年双人俄译记录还明确写了翻译采用的底稿语种，让译本与它所依据的文本可以分别查考。","located:ltikorea:414250","located:ndl:000001271818","located:ltikorea:27390"),
+  p("篇幅更短的实例是[[work:lu-xun-home|鲁迅《故乡》]]。同一篇文章既可以放回《呐喊》读，也可以比较佐藤春夫和井上红梅的译文。再把视线转向当代，[[author:mo-yan|莫言]]谈过英语、西语和德语作家如何经翻译进入他的阅读经验。这里可以继续分别追读作家与具体译本。", "pg:27166","aozora:59433","aozora:42939","mo-yan-autobiography"),
+ ]},
+];
+
+export const entryArticles:Record<string,Passage[]> = {
+ "event:novel-plot-debate-1927":[
+  p("1927 年的《改造》刊载了[[author:catalog:research_8|谷崎润一郎]]的[[work:tanizaki:jozetsuroku|《饶舌录》]]和[[author:akutagawa|芥川龙之介]]的[[work:akutagawa:bungeiteki|《文艺的，过于文艺的》]]。按月次读，能看到一场公开讨论怎样在各自还有别的写作题目的情况下，几次回到同一个问题。", "plot-ndl","plot-kodansha"),
+  p("谷崎讨论情节的趣味，芥川则从一类情节并不鲜明的小说说起。芥川的第二十九节又回到对谷崎的直接答复，可以先读这一节，再回头对照开篇。", "plot-aozora"),
+ ],
+ "work:tanizaki:jozetsuroku":[
+  p("[[author:catalog:research_8|谷崎润一郎]]的这组文章从二月号起陆续刊出，题名下容纳了不同题目。[[event:novel-plot-debate-1927|情节论争]]是其中一个线索。读[[work:akutagawa:bungeiteki|芥川的回应]]时，可把两人对小说趣味的讨论和各自对写作的偏好对应起来。","plot-ndl","plot-aozora"),
+ ],
+ "work:akutagawa:bungeiteki":[
+  p("[[author:akutagawa|芥川]]从读过的小说说起，讨论情节不鲜明的作品怎样仍然成立。文章开篇提出问题，第二十九节再答[[work:tanizaki:jozetsuroku|《饶舌录》]]。在[[event:novel-plot-debate-1927|1927 年论争]]的刊期里，这两个位置一前一后，相隔了几期。","plot-aozora","plot-ndl"),
+ ],
+ "author:catalog:research_8":[
+  p("谷崎在[[work:tanizaki:jozetsuroku|《饶舌录》]]中与芥川进入[[event:novel-plot-debate-1927|小说情节之争]]；他在[[work:catalog:research_8|《阴翳礼赞》]]另换了一种观察方式，从日常环境里的光与暗写审美。","plot-ndl","tanizaki-ndl"),
+  p("读他的译笔还有两条路。[[translation:genji:tanizaki-chuko|《源氏物语》现代日语译本]]把平安物语带给现代读者；[[translation:aozora:61341|《厄舍府的倒塌》日译]]则把谷崎连到爱伦·坡的英语短篇。","genji-tanizaki","aozora:61341"),
+ ],
+ "author:akutagawa":[
+  p("如果先读[[work:akutagawa:bungeiteki|《文艺的，过于文艺的》]]，可以看到芥川在[[event:novel-plot-debate-1927|1927 年论争]]中怎样讲小说。换到他的短篇，[[work:catalog:akutagawa|《鼻》]]把人物对外表的执拗做成讽刺，[[work:aozora-179|《竹林中》]]把证词一份份交给读者，让真相本身变得有待判断。","plot-aozora","aozora:42","aozora:179"),
+  p("青空文库还可接着读[[work:catalog:research_17|《罗生门》]]和[[work:catalog:research_4|《地狱变》]]。把这些短篇放回芥川的阅读页，可以反过来检验他对情节的讨论。","aozora:127","aozora:60"),
+ ],
+ "translation:genji:tanizaki-chuko":[
+  p("[[author:catalog:research_8|谷崎润一郎]]把古典[[work:genji|《源氏物语》]]译为现代日语。中公文库第一卷从《桐壶》开始，读到《花散里》；这里记录的是译者的译文，书目的分卷和印行信息可以点开出处查。","genji-tanizaki"),
+ ],
+ "work:genji":[
+  p("从[[author:murasaki|紫式部]]写光源氏的宫廷世界开始，可以回读[[work:everlasting-sorrow|《长恨歌》]]。大都会艺术博物馆图录在《源氏物语》开篇的文学来源中谈到白居易的诗。","genji-exhibition","genji-met"),
+  p("从读者这头走，[[translation:genji:tanizaki-chuko|谷崎的现代日语译文]]给了后来读者另一种入口；[[work:kawabata-lecture|川端的诺贝尔讲演]]则记下了他少年时阅读这部作品的经验。","genji-tanizaki","kawabata-heian"),
+ ],
+ "work:everlasting-sorrow":[
+  p("[[author:bai-juyi|白居易]]把唐明皇和杨贵妃的故事写成长篇叙事诗。图录用诗与日本宫廷文学的对照说明它怎样成为[[work:genji|《源氏物语》]]的重要中国文学来源。回到《桐壶》时，可以留意两边如何书写宫廷宠爱的代价。","genji-met"),
+ ],
+ "author:kawabata":[
+  p("川端说，少年时代读过的平安文学里，[[work:genji|《源氏物语》]]对他意义尤其深。[[work:kawabata-lecture|《美丽的日本与我》]]为这段阅读留下了他自己的叙述，也把他重看的古典放回了同一篇讲演。","kawabata-heian","kawabata-lecture"),
+ ],
+ "work:kawabata-lecture":[
+  p("[[author:kawabata|川端康成]]从道元咏四季的和歌讲起，随后谈及[[work:genji|《源氏物语》]]和[[work:pillow-book|《枕草子》]]所代表的平安文学。讲演同时保存了一个现代作家回看古典的顺序。","kawabata-lecture","kawabata-heian"),
+  p("二十多年后，[[work:oe-lecture|《暧昧的日本与我》]]重新用这个句式，把题名中的一个词换掉。沿着这处明示的回应可以继续读大江怎样解释这个选择。","oe-lecture"),
+ ],
+ "work:oe-lecture":[
+  p("[[author:oe|大江健三郎]]在题名里回应[[work:kawabata-lecture|《美丽的日本与我》]]。他同时谈到自己与[[author:yeats|叶芝]]的精神亲近。这两处都是讲演者主动指出的关系，读起来分别通向辩论和跨语阅读。","oe-lecture"),
+ ],
+ "author:yeats":[
+  p("叶芝为[[work:song-offerings|《吉檀迦利》英语选译本]]撰写的序言，向英语读者介绍了这组诗。数十年后，叶芝又作为一个被阅读的人进入大江的[[work:oe-lecture|诺贝尔讲演]]。","song-offerings","oe-lecture"),
+ ],
+ "work:song-offerings":[
+  p("[[author:tagore|泰戈尔]]亲自把诗选译为英语，[[author:yeats|叶芝]]作序。两人的署名在同一部书的题名页上各有角色：可以从译诗追到原作者，也可以顺着序言阅读另一位诗人的介绍。","song-offerings"),
+ ],
+ "translation:aozora:61341":[
+  p("[[author:catalog:research_8|谷崎]]用《アッシャア家の覆滅》作为日译题名。青空文库卡片把英文原题和译者一起登记，能据此回到[[work:poe-usher|《厄舍府的倒塌》]]，再找佐佐木直次郎题名不同的日译。","aozora:61341","aozora:882"),
+ ],
+ "work:poe-usher":[
+  p("[[author:poe|爱伦·坡]]让叙述者走进同朋友一家命运相连的古宅。日本读者可以读[[translation:aozora:61341|谷崎译本]]，也可以找[[translation:aozora:882|佐佐木直次郎译本]]。两张青空文库书目卡共同指出英文原题，保留了两个译者不同的日语题名。","aozora:61341","aozora:882"),
+ ],
+ "author:poe":[
+  p("从[[work:poe-usher|《厄舍府的倒塌》]]走到[[work:poe-rue-morgue|《莫尔格街凶杀案》]]，可以比较两篇故事怎样安排读者逐步知道发生了什么。[[work:poe-gold-bug|《金甲虫》]]则把解读符号明确写进了故事。","aozora:882","aozora:605","aozora:2525"),
+  p("坡的小说也走进了其他语言。追索法语译介，可以从诗歌基金会对[[school:symbolism|法国象征主义]]的介绍找到它指出的接受关系。","movement:poe-symbolism"),
+ ],
+ "school:symbolism":[
+  p("沿[[author:poe|爱伦·坡]]到法国象征派的译介关系，可以找见读过他的法国文学传统。另一边，可读被列为象征派代表的[[author:rimbaud|兰波]]和[[author:mallarme|马拉美]]。流派条目把他们放在同一个历史范围内，各作家的具体交往或回应还要沿相应文献核对。","movement:poe-symbolism"),
+  p("若想追问这种写法被谁重新读过，可从[[school:surrealism|超现实主义]]的前史看后来的诗人如何辨认自己的文学先驱。","movement:symbolism"),
+ ],
+ "work:verlaine:poetes-maudits":[
+  p("[[author:verlaine|魏尔兰]]编进 1884 年初版的，是[[author:corbiere|科比埃尔]]、[[author:rimbaud|兰波]]和[[author:mallarme|马拉美]]三人的专论。诗人画像旁边配了诗句，使读者可以把诗评里的判断和所选诗篇对照起来。","poetes-bnf"),
+  p("三个方向可以各读一段。若想追一场有明确往复文本的争辩，可从马拉美接着读他和普鲁斯特在《白色评论》上的文章。","mallarme-debate"),
+ ],
+ "author:verlaine":[
+  p("翻开魏尔兰的[[work:verlaine:poetes-maudits|《被诅咒的诗人》]]，会看到他如何为当代诗人挑选作品并写评论。换一个方向，[[work:rimbaud:saison-en-enfer|《地狱一季》]]的书目提到兰波送给他的题签本，留下了实际赠阅的记录。","poetes-bnf","rimbaud-season"),
+ ],
+ "author:corbiere":[
+  p("魏尔兰把科比埃尔列进[[work:verlaine:poetes-maudits|《被诅咒的诗人》]]初版。在评论之外，还可以独立读他署名的 1873 年诗集[[work:corbiere:amours-jaunes|《黄色的爱情》]]。","poetes-bnf","corbiere-amours"),
+ ],
+ "author:rimbaud":[
+  p("从兰波的[[work:rimbaud:saison-en-enfer|《地狱一季》]]可以读他自己付印的散文诗。[[work:verlaine:poetes-maudits|《被诅咒的诗人》]]又提供了魏尔兰为他写的评论。两扇门分别通往作家自己选择的作品和另一位诗人的阅读。","rimbaud-season","poetes-bnf"),
+ ],
+ "work:rimbaud:saison-en-enfer":[
+  p("[[author:rimbaud|兰波]]在 1873 年安排这组散文诗付印。[[author:verlaine|魏尔兰]]收到其中一册带题签的作者本；从赠阅记录可以接着看魏尔兰如何为别的读者介绍兰波。","rimbaud-season","poetes-bnf"),
+ ],
+ "author:mallarme":[
+  p("魏尔兰在[[work:verlaine:poetes-maudits|《被诅咒的诗人》]]里用专论介绍马拉美。若想听到马拉美自己的说法，去读[[work:mallarme:mystere-dans-les-lettres|《文学中的神秘》]]。它写于[[event:poetic-obscurity-1896|1896 年诗歌晦涩之争]]，能沿着同刊披露的回应继续到普鲁斯特。","poetes-bnf","mallarme-debate","mallarme-bnf"),
+ ],
+ "event:poetic-obscurity-1896":[
+  p("1896 年 7 月，[[author:proust|普鲁斯特]]在《白色评论》发表[[work:proust:contre-obscurite|《反对晦涩》]]。[[author:mallarme|马拉美]]随后也在这份刊物上发表[[work:mallarme:mystere-dans-les-lettres|《文学中的神秘》]]。顺着两篇文章读，可以观察一方要求怎样的可读性，另一方又期待读者如何参与理解。","mallarme-bnf","mallarme-debate"),
+ ],
+ "work:proust:contre-obscurite":[
+  p("[[author:proust|普鲁斯特]]把批评写入《白色评论》，题目直指他所反对的诗歌晦涩。翻到同一刊物的[[work:mallarme:mystere-dans-les-lettres|《文学中的神秘》]]，就能读到公开回应。也可以沿[[event:poetic-obscurity-1896|论争记录]]回看发表顺序。","mallarme-debate","mallarme-bnf"),
+ ],
+ "work:mallarme:mystere-dans-les-lettres":[
+  p("面对[[work:proust:contre-obscurite|《反对晦涩》]]，[[author:mallarme|马拉美]]选择在同一刊物上回信式地发表文章。由这篇回应逆读，[[event:poetic-obscurity-1896|诗歌晦涩之争]]就有了可以逐段核对的文本。","mallarme-debate","mallarme-bnf"),
+ ],
+ "event:dreyfus-affair":[
+  p("沿[[author:zola|左拉]]的[[work:zola:jaccuse|《我控诉！》]]，可以看报纸如何把案件交给公众讨论。沿[[event:dreyfus-petition-1898|复审请愿]]，会读到首批署名的人和联名者提出的要求。","dreyfus-zola","dreyfus-aurore","dreyfus-bnf"),
+  p("另一个入口在普鲁斯特的[[work:proust:guermantes|《盖尔芒特家那边》]]。第一部里，身在军官圈的圣卢公开支持德雷福斯，谈话因此出现了停顿和转向。","guermantes-text","dreyfus-fiction"),
+ ],
+ "event:dreyfus-petition-1898":[
+  p("联名请愿要求复审[[event:dreyfus-affair|德雷福斯案]]，并解除对左拉的制裁。法国国家图书馆的材料将[[author:proust|普鲁斯特]]与[[author:anatole-france|阿纳托尔·法朗士]]都列为早期签署者。两人的联系还可从一部书的作者与序言署名重新读起。","dreyfus-bnf","proust-pleasures"),
+ ],
+ "author:proust":[
+  p("普鲁斯特签署了[[event:dreyfus-petition-1898|复审请愿]]。读他的小说，可以接着翻到[[work:proust:guermantes|《盖尔芒特家那边》]]的军官谈话，或把这卷放回[[work:french:recherche|《追忆似水年华》]]的叙事中。","dreyfus-bnf","guermantes-text","dreyfus-fiction","french-current:modern-novel"),
+  p("更早的普鲁斯特是[[work:proust:plaisirs-et-jours|《欢乐与时日》]]的作者，也是[[work:proust:contre-obscurite|《反对晦涩》]]的作者。沿着后者的同刊回应，可以从德雷福斯案专题转入马拉美与法国诗歌。","proust-pleasures","mallarme-debate"),
+ ],
+ "author:anatole-france":[
+  p("法朗士和普鲁斯特同为[[event:dreyfus-petition-1898|复审请愿]]的早期签署者。再翻到普鲁斯特的[[work:proust:plaisirs-et-jours|《欢乐与时日》]]书名页，会看到法朗士还有另一种身份：为这部作品写序的人。","dreyfus-bnf","proust-pleasures"),
+ ],
+ "work:proust:plaisirs-et-jours":[
+  p("Gallica 的原版把[[author:proust|普鲁斯特]]署为作者，把[[author:anatole-france|阿纳托尔·法朗士]]列在序言位置。书名页同时列出插图和钢琴曲的参与者，可以用它辨清这部合集如何来到读者面前。","proust-pleasures"),
+ ],
+ "work:proust:guermantes":[
+  p("在《盖尔芒特家那边》第一部的栋西埃尔段落中，圣卢为德雷福斯辩护，同行军官一度避谈[[event:dreyfus-affair|这起案件]]。接着出现的议论，使同一套社会习惯在人物身上有了不同反应。","guermantes-text"),
+  p("这卷属于[[work:french:recherche|《追忆似水年华》]]。回到[[author:proust|普鲁斯特]]的条目，可以沿着他的公开签名，再把小说的情境和作者参与的历史事件分开细读。","dreyfus-fiction","dreyfus-bnf"),
+ ],
+ "work:french:recherche":[
+  p("法国文化部用[[author:proust|普鲁斯特]]的叙述视角和结构说明[[school:french-modernism|法国文学现代主义]]的小说革新。可以把这个大题目缩小到第三卷[[work:proust:guermantes|《盖尔芒特家那边》]]，看军官谈话怎样把历史争议变成具体的人际情境。","french-current:modern-novel","dreyfus-fiction","guermantes-text"),
+ ],
+ "work:zola:jaccuse":[
+  p("[[author:zola|左拉]]把信写给法国总统。《曙光报》把质疑[[event:dreyfus-affair|案件]]的信刊在 1898 年 1 月 13 日的头版。可以顺着手稿和报纸的出处看同一篇文字怎样从写作进入公共空间。","dreyfus-zola","dreyfus-aurore"),
+ ],
+ "author:zola":[
+  p("从[[work:zola:jaccuse|《我控诉！》]]看左拉怎样参与[[event:dreyfus-affair|德雷福斯事件]]，会读到一名小说家面向公众的写作。换到[[work:french:assommoir|《小酒店》]]或[[work:french:bonheur|《妇女乐园》]]，可以观察法国文化部举出的自然主义创作实例。","dreyfus-zola","french-current:naturalism"),
+ ],
+ "work:french:assommoir":[
+  p("法国文化部在介绍[[school:french-naturalism|法国自然主义]]时列出[[author:zola|左拉]]的《小酒店》。沿作者可转读他的公开信，沿文学史条目则可以继续看这种小说实践还有哪些例子。","french-current:naturalism"),
+ ],
+ "author:catalog:research_2":[
+  p("美国诗歌基金会写到芭蕉少年时代阅读中国诗歌，并把[[author:li-bai|李白]]列进他所接受的诗歌传统。从这个阅读关系出发，再进入芭蕉实践的[[thought:haiku|发句和俳句]]，可以追到后来的英语诗人如何借鉴这种形式。","movement:basho","movement:haiku"),
+ ],
+ "thought:haiku":[
+  p("[[author:catalog:research_2|芭蕉]]以发句为写作基础。顺着英语诗歌中的形式借鉴，可以读庞德的[[work:metro|《在地铁车站》]]，再看[[school:imagism|意象主义]]怎样以简短、精确的形象组织诗歌。","movement:basho","movement:haiku","movement:imagism"),
+ ],
+ "work:metro":[
+  p("[[author:pound|庞德]]把地铁人群中的一眼与自然物的意象并置。读这个短篇幅的实验，可以沿[[thought:haiku|俳句与发句传统]]回看凝缩的形式，也可转入[[school:imagism|意象主义]]，看这首诗在同一文学实践中的位置。","movement:haiku","movement:imagism"),
+ ],
+ "school:imagism":[
+  p("读[[work:metro|《在地铁车站》]]，可以先从一首具体的作品体会意象主义。顺着[[thought:haiku|俳句与发句传统]]可回看日本短诗的形式借鉴。至于流派如何组织起来，可看[[author:pound|庞德]]的选编工作，再接到[[school:modernism|英语文学现代主义]]的较宽脉络。","movement:imagism","movement:haiku"),
+ ],
+ "work:gim-manjung:nine-cloud-dream":[
+  p("《九云梦》书目把小说署给[[author:gim-manjung|金万重]]。目前可沿三条具名译介路线读：[[translation:located:ltikorea:414250|1961 年双人俄译]]、[[translation:located:ndl:000001271818|洪相圭日译]]和[[translation:located:ltikorea:27390|Fenkl 英译]]。书目对原作语种保留待考，俄译所据底稿的语种则有明载。","located:ltikorea:414250","located:ndl:000001271818","located:ltikorea:27390"),
+ ],
+ "translation:located:ltikorea:414250":[
+  p("[[author:anna-artemeva|阿尔捷米耶娃]]与[[author:gennady-rachkov|拉奇科夫]]共同署名为俄译者。沿这条关系可以返回[[work:gim-manjung:nine-cloud-dream|《九云梦》]]，再从原作转去日译或英译；俄译书目的底稿说明另有具体定位。","located:ltikorea:414250"),
+ ],
+ "author:lu-xun":[
+  p("从[[work:lu-xun-home|《故乡》]]开始，可以把鲁迅的短篇放回[[work:pg:27166|《呐喊》]]或沿具名日译比较读法。选择[[work:lu-xun:狂人日记|《狂人日记》]]与[[work:lu-xun-kong|《孔乙己》]]，则可比较他怎样把人物的话语交给不同的叙述者。","pg:27166","aozora:42939","aozora:42936","aozora:42938"),
+ ],
+ "work:lu-xun-home":[
+  p("沿[[author:lu-xun|鲁迅]]回到[[work:pg:27166|《呐喊》]]，可把《故乡》放在原作集里读。青空文库另外登记了[[translation:aozora:42939|井上红梅日译]]和[[translation:aozora:59433|佐藤春夫日译]]；两个译本题名相近，译者和来源各自有署名。","pg:27166","aozora:42939","aozora:59433"),
+ ],
+ "work:pg:27166":[
+  p("[[author:lu-xun|鲁迅]]在这部短篇集中收进[[work:lu-xun-home|《故乡》]]和[[work:lu-xun-small-incident|《一件小事》]]。可以先按集中的邻近篇目阅读，也可以从单篇转入有具名译者的别语文本。","pg:27166","aozora:43019"),
+ ],
+ "author:mo-yan":[
+  p("莫言回忆八十年代读译作，谈到[[author:faulkner|福克纳]]和[[author:garcia-marquez|马尔克斯]]给他写故乡时带来的启发。自传同一段还记下对[[author:kafka|卡夫卡]]的阅读。可以沿三个名字去读他们各自的作品，也可在莫言自己的叙述中辨认他为每次阅读给出的不同分量。","mo-yan-autobiography"),
+ ],
+ "author:faulkner":[
+  p("诺贝尔奖的作家介绍从《[[work:faulkner:sound-and-fury|喧哗与骚动]]》的几个叙述视角谈康普生家族的衰落。接着可以读《[[work:faulkner:as-i-lay-dying|我弥留之际]]》，或沿[[author:mo-yan|莫言]]的自述逆读他怎样把福克纳的小说放进自己的写作经验。","faulkner-bib","faulkner-bio","mo-yan-autobiography"),
+ ],
+ "author:garcia-marquez":[
+  p("在联合国教科文组织的访谈里，马尔克斯谈起故乡的家庭记忆，也被问到《[[work:catalog:world_es-soledad|百年孤独]]》和《[[work:garcia-marquez:cholera|霍乱时期的爱情]]》如何取用这些经验。另一个阅读方向是[[author:mo-yan|莫言]]的自述，那里留下了译作怎样进入另一位作家写作的记录。","marquez-unesco","mo-yan-autobiography"),
+ ],
+ "author:kafka":[
+  p("从[[author:mo-yan|莫言]]的译作阅读回忆逆向走，会回到卡夫卡。可以从[[work:catalog:world_de-metamorphosis|《变形记》]]换到[[work:kafka:城堡|《城堡》]]，或者读[[work:aozora-47213|《在法的门前》]]，比较不同篇幅下人物怎样面对难以接近的规则。","mo-yan-autobiography","aozora:49866","aozora:49862","aozora:47213"),
+ ],
+};

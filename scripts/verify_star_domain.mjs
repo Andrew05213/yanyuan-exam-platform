@@ -122,8 +122,8 @@ assert.ok(query({stars:"search",q:"拉丁美洲 十四行诗",kind:"作品",lang
 assert.ok(uniqueRelations.size>=7500,"7,500 distinct sourced relations");
 
 assert.ok(uniqueRelations.size>10000,"more than 10,000 unique sourced facts");
-for(const [lang,expected] of [["zh",136],["es",394]]){
- assert.equal(entities.filter(n=>n.kind==="作品"&&n.originalLanguage===lang).length,expected,"paused original-language batch");
+for(const [lang,expected] of [["zh",136],["es",395]]){
+ assert.equal(entities.filter(n=>n.kind==="作品"&&n.originalLanguage===lang).length,expected,"original-language total including the sourced reading entries");
 }
 for(const [work,translation,edition,language] of [
  ["work:catalog:world_ru-onegin","translation:located:pg:23997","edition:located:pg:23997","ru"],
@@ -174,7 +174,7 @@ assert.equal(path("work:pushkin:prophet","edition:located:pg:54991-monument").le
 
 // The default star API is an evidence-backed projection of the complete catalogue.
 const {queryStars,mainnetNodes,mainnetEdges}=await import("../app/literature/atlas/star-domain.ts");
-const {readingGuides}=await import("../app/literature/atlas/mainnet-reading.ts");
+const {entryArticles,featureArticle,passageParts}=await import("../app/literature/atlas/star-articles.ts");
 const main=params=>queryStars(new URLSearchParams(params));
 const local=id=>main({stars:"local",id});
 const closeness=(from,to)=>main({stars:"path",id:from,target:to}).edges;
@@ -210,13 +210,33 @@ assert.ok(poetNotes.every(e=>e.citation.id==="poetes-bnf"));
 assert.ok(mainnetEdges.every(e=>!["author:corbiere","author:mallarme","author:rimbaud"].includes(e.from)||
  !["author:corbiere","author:mallarme","author:rimbaud"].includes(e.to)));
 assert.deepEqual(closeness("work:zola:jaccuse","author:anatole-france").map(e=>e.type),["发文介入","请求复审","签署请愿"]);
-assert.ok(local("event:dreyfus-affair").edges.some(e=>e.type==="作品再现"&&e.citation.id==="dreyfus-fiction"));
-for(const [id,guide] of Object.entries(readingGuides)){
- for(const link of guide.filter(part=>typeof part!=="string")){
-  assert.ok(mainnetEdges.some(e=>e.from===id&&e.to===link.id||e.to===id&&e.from===link.id),id+" → "+link.id);
-  assert.equal(local(id).guideNames[link.id],local(link.id).focus.name);
+assert.ok(local("event:dreyfus-affair").edges.some(e=>e.type==="作品再现"&&e.citation.id==="guermantes-text"));
+const articleTargets=paragraphs=>new Set(paragraphs.flatMap(p=>passageParts(p).flatMap(part=>typeof part==="string"?[]:[part.id])));
+const entries=Object.entries(entryArticles);
+assert.ok(entries.length>=40 && featureArticle.length>=7);
+const direct=new Set(mainnetEdges.flatMap(e=>[e.from+"|"+e.to,e.to+"|"+e.from]));
+for(const [id,paragraphs] of entries){
+ const targets=articleTargets(paragraphs);
+ assert.ok(targets.size>=2,id+" has at least two documented reading directions");
+ for(const target of targets)assert.ok(direct.has(id+"|"+target),id+" → "+target);
+ for(const paragraph of paragraphs){
+  assert.ok(paragraph.sources.length>0);
+  for(const source of paragraph.sources)assert.ok(local(id).articleSources[source]?.url,id+" → "+source);
  }
 }
+for(const section of featureArticle){
+ for(const target of articleTargets(section.paragraphs))assert.ok(local(target).focus.id===target);
+ for(const paragraph of section.paragraphs)for(const source of paragraph.sources)assert.ok(overview.articleSources[source]?.url);
+}
+const crossTopicConnections=[
+ ["author:catalog:research_8","translation:genji:tanizaki-chuko","翻译","genji-tanizaki"],
+ ["translation:genji:tanizaki-chuko","work:genji","译自","genji-tanizaki"],
+ ["work:mallarme:mystere-dans-les-lettres","work:proust:contre-obscurite","回应","mallarme-debate"],
+];
+for(const [from,to,type,source] of crossTopicConnections){
+ assert.ok(mainnetEdges.some(e=>e.from===from&&e.to===to&&e.type===type&&e.source===source));
+}
+console.log("Linked articles:",entries.length,"entries,",entries.reduce((sum,[,ps])=>sum+articleTargets(ps).size,0),"distinct paragraph continuations.");
 assert.ok(entities.filter(e=>e.kind==="作品").length>=1671);
 assert.ok(uniqueRelations.size>=10383);
 console.log("Curated reading network:",overview.nodeCount,"nodes,",overview.edgeCount,"edges.");

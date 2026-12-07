@@ -14,12 +14,13 @@ const guermantes = "work:proust:guermantes";
 const zola = "author:zola";
 const proust = "author:proust";
 const france = "author:anatole-france";
-
-export const readingEntries = [
- {id:controversy, title:"1927 年小说情节之争", description:"从两篇连载看小说的情节与写法"},
- {id:poets, title:"《被诅咒的诗人》", description:"循魏尔兰的评论读三位诗人"},
- {id:dreyfus, title:"德雷福斯事件", description:"读公开信、请愿与小说再现"},
-] as const;
+const genjiTranslation = "translation:genji:tanizaki-chuko";
+const clarityDebate = "event:poetic-obscurity-1896";
+const obscurity = "work:proust:contre-obscurite";
+const mystery = "work:mallarme:mystere-dans-les-lettres";
+const pleasures = "work:proust:plaisirs-et-jours";
+const season = "work:rimbaud:saison-en-enfer";
+const amours = "work:corbiere:amours-jaunes";
 
 export const readingEntities:Entity[] = ([
  [controversy,"1927 年小说情节之争","事件","小説の筋論争 · 芥川谷崎論争","ja"],
@@ -33,7 +34,17 @@ export const readingEntities:Entity[] = ([
  [petition,"1898 年德雷福斯案复审请愿","事件","Pétition pour la révision du procès Dreyfus","fr"],
  [france,"阿纳托尔·法朗士","作家","Anatole France","fr"],
  [guermantes,"盖尔芒特家那边","作品","Le Côté de Guermantes · 盖尔芒特那边","fr"],
-] as const).map(([id,name,kind,alias,language])=>({id,name,kind,alias,language,country:language==="ja"?"日本":"法国"}));
+ [genjiTranslation,"源氏物语（谷崎现代日语译本）","译本","潤一郎訳 源氏物語 · 谷崎润一郎 现代日语","ja"],
+ [clarityDebate,"1896 年诗歌晦涩之争","事件","Polémique sur l’obscurité en poésie · La Revue blanche","fr"],
+ [obscurity,"反对晦涩","作品","Contre l’obscurité","fr"],
+ [mystery,"文学中的神秘","作品","Le Mystère dans les lettres","fr"],
+ [pleasures,"欢乐与时日","作品","Les Plaisirs et les Jours · 欢乐与岁月","fr"],
+ [season,"地狱一季","作品","Une saison en enfer","fr"],
+ [amours,"黄色的爱情","作品","Les Amours jaunes","fr"],
+ ["work:faulkner:sound-and-fury","喧哗与骚动","作品","The Sound and the Fury","en"],
+ ["work:faulkner:as-i-lay-dying","我弥留之际","作品","As I Lay Dying","en"],
+ ["work:garcia-marquez:cholera","霍乱时期的爱情","作品","El amor en los tiempos del cólera · Love in the Time of Cholera","es"],
+] as const).map(([id,name,kind,alias,language])=>({id,name,kind,alias,language,country:({ja:"日本",fr:"法国",en:"美国",es:"哥伦比亚"}[language]),...(kind==="译本"?{versionLanguage:language}:{})}));
 
 export const readingSources:Source[] = ([
  ["plot-ndl","文芸的な、余りに文芸的な／饒舌録ほか","日本国立国会图书馆","2017","ja","https://ndlsearch.ndl.go.jp/books/R100000002-I028474742","内容细目及目次：昭和二年《改造》各期连载"],
@@ -44,6 +55,16 @@ export const readingSources:Source[] = ([
  ["dreyfus-aurore","L’Aurore","Gallica · 法国国家图书馆","1898","fr","https://gallica.bnf.fr/conseils/content/laurore","1898 年 1 月 13 日《曙光报》头版"],
  ["dreyfus-bnf","Zola dans l’Affaire Dreyfus","法国国家图书馆","未载","fr","https://classes.bnf.fr/pdf/Zola3.pdf#page=5","第 5 页：La victoire des dreyfusards，复审请愿及首批签署人"],
  ["dreyfus-zola","Zola dans l’Affaire Dreyfus","法国国家图书馆","未载","fr","https://classes.bnf.fr/pdf/Zola3.pdf#page=4","第 4 页：《我控诉！》的写作与 1898 年 1 月 13 日刊行"],
+ ["genji-tanizaki","潤一郎訳 源氏物語 巻一","中央公论新社","1991","ja","https://www.chuko.co.jp/bunko/1991/07/201825.html","署名「谷崎潤一郎 訳」；说明「現代語訳」及第一卷从《桐壶》至《花散里》"],
+ ["mallarme-debate","Les années 1890 : la consécration","马拉美博物馆","未载","fr","https://www.musee-mallarme.fr/fr/les-annees-1890-la-consecration","1896 小节：《白色评论》上的回应与普鲁斯特文章"],
+ ["mallarme-bnf","Mallarmé en 30 dates","法国国家图书馆","未载","fr","https://essentiels.bnf.fr/fr/article/c0fa3e57-a078-4ca1-9701-8065b5d7f32c-mallarme-en-30-dates","1896 年条：与普鲁斯特关于诗歌晦涩的论争"],
+ ["proust-pleasures","Les plaisirs et les jours","Gallica · 法国国家图书馆","1896","fr","https://gallica.bnf.fr/ark:/12148/bpt6k72002k.image","书名页及书目：普鲁斯特著，阿纳托尔·法朗士序"],
+ ["corbiere-amours","Corbière, Tristan (1845-1875)","法国国家图书馆","未载","fr","https://catalogue.bnf.fr/ark:/12148/cb118976404","作者权威记录 Source(s)：1873 年《黄色的爱情》署名"],
+ ["rimbaud-season","Une saison en enfer","法国国家图书馆","2022","fr","https://catalogue.bnf.fr/ark:/12148/cb47066513v","作者与书名；出版社摘要：1873 年初版、魏尔兰获赠题签本"],
+ ["faulkner-bib","William Faulkner – Bibliography","诺贝尔奖官网","未载","en","https://www.nobelprize.org/prizes/literature/1949/faulkner/bibliography/","书目：《喧哗与骚动》《我弥留之际》"],
+ ["faulkner-bio","William Faulkner – Biographical","诺贝尔奖官网","未载","en","https://www.nobelprize.org/prizes/literature/1949/faulkner/biographical/","作者生平条目：康普生家族与多人物视角"],
+ ["marquez-unesco","Interview with Gabriel García Márquez","联合国教科文组织","2018","en","https://www.unesco.org/en/articles/interview-gabriel-garcia-marquez-0","导言与访谈：作品《百年孤独》《霍乱时期的爱情》及乡愁"],
+ ["guermantes-text","Le Côté de Guermantes, première partie","Project Gutenberg","2004","fr","https://www.gutenberg.org/cache/epub/8946/pg8946-images.html","第一部：栋西埃尔，圣卢与军官们的谈话；检索「les professions de foi dreyfusardes de Saint-Loup」"],
  ["dreyfus-fiction","Le Côté de Guermantes","法国国家图书馆","2021","fr","https://catalogue.bnf.fr/ark:/12148/cb467324550","作者、所属套书与出版社摘要中案件对小说人物的影响"],
 ] as const).map(([id,title,publisher,year,language,url,locator])=>({id,title,publisher,year,language,url,locator,editor:publisher,note:locator}));
 
@@ -68,19 +89,26 @@ export const readingRelations:Relation[] = ([
  [france,petition,"签署请愿","dreyfus-bnf","法国国家图书馆列阿纳托尔·法朗士为复审请愿的首批签署人之一。",1898],
  [proust,guermantes,"创作","dreyfus-fiction","法国国家图书馆书目署名普鲁斯特，并把此卷列入《追忆似水年华》。",undefined],
  [guermantes,"work:french:recherche","所属套书","dreyfus-fiction","法国国家图书馆登记《盖尔芒特家那边》为《追忆似水年华》第三卷。",undefined],
- [guermantes,dreyfus,"作品再现","dreyfus-fiction","小说借德雷福斯事件写出社交圈中人物的不同立场与分裂。",undefined],
+ [guermantes,dreyfus,"作品再现","guermantes-text","第一部写栋西埃尔军官们的谈话。圣卢公开支持德雷福斯，其他军官一度避谈这个话题，后来又议论他的立场。",undefined],
+ [tanizaki,genjiTranslation,"翻译","genji-tanizaki","中央公论新社的中公文库第一卷署谷崎润一郎为现代日语译者。",undefined],
+ [genjiTranslation,"work:genji","译自","genji-tanizaki","书目说明这是古典《源氏物语》的现代日语译文，第一卷译及《桐壶》至《花散里》。",undefined],
+ [proust,clarityDebate,"参与","mallarme-bnf","法国国家图书馆年表登记普鲁斯特与马拉美就诗歌晦涩发生论争。",1896],
+ ["author:mallarme",clarityDebate,"参与","mallarme-bnf","法国国家图书馆年表记载马拉美以文章介入有关诗歌晦涩的讨论。",1896],
+ [proust,obscurity,"创作","mallarme-debate","马拉美博物馆年表注明普鲁斯特在 7 月 15 日的《白色评论》发表《反对晦涩》。",1896],
+ ["author:mallarme",mystery,"创作","mallarme-debate","马拉美博物馆把《文学中的神秘》列在作家 1896 年的发表记录中。",1896],
+ [mystery,obscurity,"回应","mallarme-debate","博物馆明确标注，马拉美在同一刊物发表《文学中的神秘》，回应普鲁斯特的《反对晦涩》。",1896],
+ [obscurity,clarityDebate,"论争文本","mallarme-debate","普鲁斯特 1896 年 7 月的文章是这轮公开讨论中的一篇。",1896],
+ [mystery,clarityDebate,"论争文本","mallarme-debate","马拉美在《白色评论》发表的回应延续了有关文学晦涩的争辩。",1896],
+ [proust,pleasures,"创作","proust-pleasures","Gallica 所藏出版物书名页将作者署为马塞尔·普鲁斯特。",1896],
+ [france,pleasures,"作序","proust-pleasures","Gallica 馆藏著录阿纳托尔·法朗士为《欢乐与时日》撰序。",1896],
+ ["author:rimbaud",season,"创作","rimbaud-season","法国国家图书馆书目署名兰波，并记载原作于 1873 年付印。",1873],
+ [season,verlaine,"赠阅","rimbaud-season","法国国家图书馆书目所载摘要指出，兰波把有题签的作者本赠给魏尔兰。",1873],
+ ["author:corbiere",amours,"创作","corbiere-amours","法国国家图书馆的作者权威记录列出科比埃尔署名的 1873 年《黄色的爱情》。",1873],
+ ["author:faulkner","work:faulkner:sound-and-fury","创作","faulkner-bib","诺贝尔奖官网书目将《喧哗与骚动》列作福克纳 1929 年的小说。",1929],
+ ["author:faulkner","work:faulkner:as-i-lay-dying","创作","faulkner-bib","诺贝尔奖官网书目将《我弥留之际》列作福克纳 1930 年的小说。",1930],
+ ["author:garcia-marquez","work:catalog:world_es-soledad","创作","marquez-unesco","联合国教科文组织的访谈导言介绍马尔克斯 1967 年发表《百年孤独》。",1967],
+ ["author:garcia-marquez","work:garcia-marquez:cholera","创作","marquez-unesco","联合国教科文组织的访谈把《霍乱时期的爱情》列为马尔克斯作品。",undefined],
 ] as const).map(([from,to,type,source,evidence,year])=>({
  from,to,type,source,evidence,year,status:"出处已核对",review:"source-checked",
  ...(type==="发文介入"?{referenceUrl:readingSources.find(s=>s.id==="dreyfus-aurore")!.url}:{}),
 }));
-
-// Linked passages use the same entity IDs as the documented edges.
-export const readingGuides:Record<string,readonly (string | {id:string; label?:string})[]> = {
- [controversy]:["从",{id:tanizaki},"的《",{id:chat},"》和",{id:akutagawa},"的《",{id:literary},"》读这场争论。两人把对小说情节的不同看法写进了 1927 年的《改造》。"],
- [literary]:["芥川在文中两次答复谷崎。读完可以接着看他所回应的《",{id:chat},"》，或回到",{id:controversy,label:"1927 年论争"},"，对照各期发表顺序。"],
- [tanizaki]:["谷崎用《",{id:chat},"》参与",{id:controversy,label:"小说情节之争"},"。也可读他的《",{id:"work:catalog:research_8"},"》，或从他翻译的《",{id:"translation:aozora:61341",label:"厄舍府的倒塌"},"》还可以继续追到爱伦·坡的原作。"],
- [poets]:[{id:verlaine},"在 1884 年初版中介绍了",{id:"author:corbiere",label:"科比埃尔"},"、",{id:"author:rimbaud",label:"兰波"},"和",{id:"author:mallarme",label:"马拉美"},"。可从评论集分三路阅读，看看他挑选了哪些诗来介绍这些作者。"],
- [dreyfus]:["可以先读",{id:zola},"在《曙光报》发表的《",{id:accuse},"》，也可以沿",{id:petition,label:"复审请愿"},"查看签署者，或读《",{id:guermantes},"》里的社交圈怎样因案件分裂。"],
- [petition]:[{id:proust},"与",{id:france},"都是首批签署人。请愿要求复审",{id:dreyfus,label:"德雷福斯案"},"并解除对左拉的制裁。"],
- [guermantes]:["读",{id:proust},"怎样让",{id:dreyfus},"进入小说人物的对话与立场分歧。此卷属于《",{id:"work:french:recherche"},"》。"],
-};

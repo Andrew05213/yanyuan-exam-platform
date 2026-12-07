@@ -1,7 +1,8 @@
 "use client";
 import {useEffect,useId,useRef,useState} from "react";
-import type {MouseEvent} from "react";
-import {readingEntries,readingGuides} from "./mainnet-reading";
+import type {MouseEvent,ReactNode} from "react";
+import {entryArticles,featureArticle,featureTitle,passageParts} from "./star-articles";
+import type {Passage} from "./star-articles";
 import type {Entity,Relation,Source} from "./network";
 import {entityHref,readerHref} from "./identity";
 import "./star-map.css";
@@ -9,8 +10,9 @@ import "./star-map.css";
 type Edge=Relation & {left:Entity;right:Entity;citation:Source};
 type Cluster={id:string;name:string;count:number};
 type Bridge={left:string;right:string;edge:Edge};
-type Overview={nodeCount:number;edgeCount:number;clusters:Cluster[];kinds:string[];types:string[];bridges:Bridge[];galaxyBridges?:Bridge[]};
-type Slice={guideNames?:Record<string,string>;nodes?:Entity[];edges?:Edge[];focus?:Entity;total:number};
+type ArticleSources=Record<string,Source>;
+type Overview={articleSources?:ArticleSources;nodeCount:number;edgeCount:number;clusters:Cluster[];kinds:string[];types:string[];bridges:Bridge[];galaxyBridges?:Bridge[]};
+type Slice={articleSources?:ArticleSources;nodes?:Entity[];edges?:Edge[];focus?:Entity;total:number};
 type Star={id:string;name:string;hint:string;size?:2|3};
 type Line={from:string;to:string;record:Edge};
 const anchors=new Map<string,2|3>([
@@ -87,7 +89,7 @@ function Diagram({stars,lines,mode,selected,select,showEvidence}:{
   {stars.map(s=>{
    const p=points.get(s.id)!;
    return <button className="star-point" key={s.id} style={{left:p.x+"%",top:p.y}} onClick={()=>select(s.id)}
-    data-size={s.size??1} aria-pressed={overview?s.id===selected:undefined} title={s.name}>
+    data-size={s.size??1} aria-pressed={overview?s.id===selected:undefined} aria-current={local&&s.id===selected?"true":undefined} title={s.name}>
     <i aria-hidden="true"/><strong>{s.name}</strong><span>{s.hint}</span>
    </button>;
   })}
@@ -130,6 +132,20 @@ const suggestedRoutes=[
 ] as const;
 const opposite=(e:Edge,id:string)=>e.from===id?e.right:e.left;
 
+function ArticleText({passages,sources,link}:{
+ passages:Passage[];sources?:ArticleSources;link:(id:string,label:string)=>ReactNode;
+}){
+ return <>{passages.map((passage,index)=><div className="star-passage" key={index}>
+  <p>{passageParts(passage).map((part,i)=>typeof part==="string"?part:<span key={i}>{link(part.id,part.label)}</span>)}</p>
+  {sources&&passage.sources.length>0&&<ul className="star-passage-sources" aria-label="本段出处">
+   {passage.sources.map(id=>{
+    const source=sources[id];
+    return source&&<li key={id}><a href={source.url} title={source.locator}>{source.publisher} · {source.title}</a></li>;
+   })}
+  </ul>}
+ </div>)}</>;
+}
+
 function EvidenceBody({edge}: {edge:Edge}){
  return <div className="star-citation">
   <p>{edge.evidence}</p>
@@ -151,19 +167,26 @@ export function StarMap(){
  const [bookPage,setBookPage]=useState(0);
  const evidencePrefix=useId();
  const heading=useRef<HTMLHeadingElement>(null);
+ const galacticMap=useRef<HTMLDivElement>(null);
  const focusAfterLoad=useRef(false);
  const scrollAfterLoad=useRef<number|null>(null);
  const {mode,lang,term,kind,type,id,target,page}=position;
  useEffect(()=>{
   setList(matchMedia("(max-width: 700px), (prefers-reduced-motion: reduce)").matches);
-  function restore(event?:PopStateEvent){
-   if(event)scrollAfterLoad.current=history.state?.literaryScroll??null;
+  const previousRestoration=history.scrollRestoration;
+  history.scrollRestoration="manual";
+  function restore(){
+   focusAfterLoad.current=false;
+   scrollAfterLoad.current=history.state?.literaryScroll??null;
    setPosition(readPosition());setDepth(history.state?.literaryDepth??0);
    selectSector(history.state?.literarySector??"");selectEvidence(-1);showBooks(false);setBookPage(0);
   }
   restore();
   window.addEventListener("popstate",restore);
-  return ()=>window.removeEventListener("popstate",restore);
+  return ()=>{
+   history.scrollRestoration=previousRestoration;
+   window.removeEventListener("popstate",restore);
+  };
  },[]);
  function navigate(next:Position,replace=false,focusHeading=false){
   const url=href(next);
@@ -208,10 +231,15 @@ export function StarMap(){
    focusAfterLoad.current=false;
    heading.current?.focus();
   }
-  if(scrollAfterLoad.current!==null){
-   window.scrollTo(0,scrollAfterLoad.current);
-   scrollAfterLoad.current=null;
-  }
+  if(scrollAfterLoad.current===null)return;
+  // The browser may finish anchor navigation after the article has rendered.
+  let frame=requestAnimationFrame(()=>{
+   frame=requestAnimationFrame(()=>{
+    if(scrollAfterLoad.current!==null)window.scrollTo({top:scrollAfterLoad.current,behavior:"instant"});
+    scrollAfterLoad.current=null;
+   });
+  });
+  return ()=>cancelAnimationFrame(frame);
  },[ready,id,mode]);
  function setSector(value:string){
   selectSector(value);selectEvidence(-1);
@@ -237,57 +265,76 @@ export function StarMap(){
   const n=opposite(e,focus.id);
   return [n.id,n] as const;
  })).values()]:[];
- const guide=focus&&mode==="local"?readingGuides[focus.id]:undefined;
+ const article=focus&&mode==="local"?entryArticles[focus.id]:undefined;
  function routeLinks(routes:typeof suggestedRoutes[number][]){
   return routes.map(([name,a,b])=><a key={a} href={href(pathPosition(a,b))} onClick={e=>follow(e,pathPosition(a,b))}>{name}</a>);
  }
+ function toggleDiagram(){
+  const reveal=list;
+  setList(!list);
+  if(reveal&&matchMedia("(max-width: 700px)").matches){
+   requestAnimationFrame(()=>galacticMap.current?.scrollIntoView({block:"start"}));
+  }
+ }
+ const diagram=!list&&stars.length>0&&<div ref={galacticMap} className="star-chart" role="complementary" aria-label={focus?focus.name+"星图":"语种全景星图"}>
+  <Diagram mode={mode} stars={stars} lines={lines} selected={mode==="overview"?sector:id} showEvidence={revealEvidence}
+   select={mode==="overview"?setSector:value=>navigate(nodePosition(value),false,true)}/>
+  {selectedSector&&<div className="galaxy-selection">
+   <button onClick={()=>openGroup(selectedSector.id)}>进入{sectorName(selectedSector)}星区</button>
+   {visibleBridges.length>0&&<span>{visibleBridges.length} 条可查出处的航线</span>}
+  </div>}
+ </div>;
  return <section className="literary-atlas star-atlas" aria-label="文学知识星图">
   <header className="atlas-heading"><div><h2>文学银河图</h2>{all&&<p>{all.nodeCount} 颗星 · {all.edgeCount} 条可查出处的关系</p>}</div>
-   <button aria-pressed={list} onClick={()=>setList(!list)}>{list?"切换到二维星图":"切换到列表"}</button></header>
-  <div className="star-controls">
-   <button onClick={()=>navigate(home,false,true)}>全景</button>
-   {depth>0&&<button onClick={()=>history.back()}>返回上一步</button>}
-   <label>搜索名称或多语别名<input type="search" maxLength={160} value={term} onChange={e=>navigate({...home,mode:"search",lang,kind,term:e.target.value},browsing)}/></label>
-   <label>语种群落<select value={lang} onChange={e=>navigate({...home,mode:"search",term,kind,lang:e.target.value},browsing)}><option value="">所有群落</option>{all?.clusters.map(c=><option value={c.id} key={c.id}>{sectorName(c)}（{c.count}）</option>)}</select></label>
-   <label>实体类型<select value={kind} onChange={e=>navigate({...home,mode:"search",lang,term,kind:e.target.value},browsing)}><option value="">全部类型</option>{all?.kinds.map(k=><option key={k}>{k}</option>)}</select></label>
-   {(mode==="path"||mode==="local")&&<label>关系类型<select value={type} onChange={e=>navigate({...position,type:e.target.value,page:0},true)}><option value="">全部关系</option>{all?.types.map(t=><option key={t}>{t}</option>)}</select></label>}
+   <button aria-pressed={!list} onClick={toggleDiagram}>{list?"显示星图":"收起星图"}</button></header>
+  <div className="star-toolbar">
+   <div className="star-actions">
+    <button onClick={()=>navigate(home,false,true)}>全景</button>
+    {depth>0&&<button onClick={()=>history.back()}>返回上一步</button>}
+   </div>
+   <label className="star-search">搜索名称或多语别名<input type="search" maxLength={160} value={term} onChange={e=>navigate({...home,mode:"search",lang,kind,term:e.target.value},browsing)}/></label>
+   <details className="star-filter"><summary>筛选</summary><div className="star-controls">
+    <label>语种群落<select value={lang} onChange={e=>navigate({...home,mode:"search",term,kind,lang:e.target.value},browsing)}><option value="">所有群落</option>{all?.clusters.map(c=><option value={c.id} key={c.id}>{sectorName(c)}（{c.count}）</option>)}</select></label>
+    <label>实体类型<select value={kind} onChange={e=>navigate({...home,mode:"search",lang,term,kind:e.target.value},browsing)}><option value="">全部类型</option>{all?.kinds.map(k=><option key={k}>{k}</option>)}</select></label>
+    {(mode==="path"||mode==="local")&&<label>关系类型<select value={type} onChange={e=>navigate({...position,type:e.target.value,page:0},true)}><option value="">全部关系</option>{all?.types.map(t=><option key={t}>{t}</option>)}</select></label>}
+   </div></details>
   </div>
   {start&&<p role="status">路径起点：{start.name}。搜索并打开终点后连接。 <button onClick={()=>pin(null)}>清除起点</button></p>}
-  <h3 tabIndex={-1} ref={heading}>{mode==="overview"?"全景":mode==="path"?"连续阅读路径":mode==="local"?focus?.name??"词条":cluster?sectorName(cluster):"搜索结果"}</h3>
+  <h3 tabIndex={-1} id="star-feature-title" ref={heading}>{mode==="overview"?featureTitle:mode==="path"?"连续阅读路径":mode==="local"?focus?.name??"词条":cluster?sectorName(cluster):"搜索结果"}</h3>
   {(overview.error||slice.error)&&<p role="alert">星图未能读取此条目。<a href="/literature#relations">打开文学关系与书目</a></p>}
   {!ready&&!overview.error&&<p role="status">正在读取星图…</p>}
-  {mode==="overview"&&<>
-   <nav className="star-entry-links" aria-label="从这里开始阅读">
-    {readingEntries.map(entry=>{
-     const next=nodePosition(entry.id);
-     return <a key={entry.id} href={href(next)} onClick={e=>follow(e,next)}><strong>{entry.title}</strong><span>{entry.description}</span></a>;
-    })}
-   </nav>
-   <nav className="star-routes" aria-label="跨语种阅读路线">{routeLinks(suggestedRoutes.slice(0,3))}</nav>
-  </>}
-  {focus&&mode==="local"&&<>
-   <p className="star-meta">{focus.kind}{focus.genre&&" · "+focus.genre}{focus.alias&&" · "+focus.alias}</p>
-   {guide&&<p className="star-guide">{guide.map((part,i)=>typeof part==="string"?part:
-    <span key={i}>{link(part.id,part.label??data.guideNames?.[part.id]??part.id)}</span>)}</p>}
-   {neighborhood.length>0&&<nav className="star-neighbors" aria-label="继续阅读"><strong>继续阅读</strong>
-    <ul>{neighborhood.map(n=><li key={n.id}>{link(n.id,n.name)} <small>{n.kind}</small></li>)}</ul>
-   </nav>}
-   <div className="star-routes">
-    <a href={entityHref(focus.id)}>查看完整关系与书目</a>
-    {focus.workId&&<a href={readerHref(focus.workId)}>打开作品研习</a>}
-    <button onClick={()=>{pin(focus);navigate({...home,mode:"search"});}}>设为路径起点</button>
-    {start&&start.id!==id&&<button onClick={()=>{navigate(pathPosition(start.id,id),false,true);pin(null);}}>连接到此处</button>}
-   </div>
-  </>}
+  {mode==="overview"&&<div className="star-reading-layout">
+   <article aria-labelledby="star-feature-title" className="star-article">
+    <nav className="star-section-links" aria-label="文章目录">
+     {featureArticle.filter(section=>section.title).map(section=><button key={section.id}
+      onClick={()=>document.getElementById("star-article-"+section.id)?.focus()}>{section.title}</button>)}
+    </nav>
+    {featureArticle.map(section=><section key={section.id} id={"star-article-"+section.id} tabIndex={-1}>
+     {section.title&&<h4>{section.title}</h4>}
+     <ArticleText passages={section.paragraphs} sources={all?.articleSources} link={link}/>
+    </section>)}
+   </article>
+   {diagram}
+  </div>}
+  {focus&&mode==="local"&&<div className="star-reading-layout">
+   <article aria-label={focus.name+"正文"} className="star-article">
+    <p className="star-meta">{focus.kind}{focus.genre&&" · "+focus.genre}{focus.alias&&" · "+focus.alias}</p>
+    {article&&<ArticleText passages={article} sources={data?.articleSources} link={link}/>}
+    {neighborhood.length>0&&<details open={article?undefined:true} className="star-neighbors">
+     <summary>相关词条</summary>
+     <ul>{neighborhood.map(n=><li key={n.id}>{link(n.id,n.name)} <small>{n.kind}</small></li>)}</ul>
+    </details>}
+    <div className="star-routes">
+     <a href={entityHref(focus.id)}>查看完整关系与书目</a>
+     {focus.workId&&<a href={readerHref(focus.workId)}>打开作品研习</a>}
+     <button onClick={()=>{pin(focus);navigate({...home,mode:"search"});}}>设为路径起点</button>
+     {start&&start.id!==id&&<button onClick={()=>{navigate(pathPosition(start.id,id),false,true);pin(null);}}>连接到此处</button>}
+    </div>
+   </article>
+   {diagram}
+  </div>}
   {mode==="path"&&edges.length>0&&<p className="star-itinerary">{stars.map((s,i)=><span key={s.id}>{i>0&&" › "}{link(s.id,s.name)}</span>)}</p>}
-  {!list&&stars.length>0&&<>
-   <Diagram mode={mode} stars={stars} lines={lines} selected={sector} showEvidence={revealEvidence}
-    select={mode==="overview"?setSector:value=>navigate(nodePosition(value),false,true)}/>
-   {selectedSector&&<div className="galaxy-selection">
-    <button onClick={()=>openGroup(selectedSector.id)}>进入{sectorName(selectedSector)}星区</button>
-    {visibleBridges.length>0&&<span>{visibleBridges.length} 条可查出处的航线</span>}
-   </div>}
-  </>}
+  {(mode==="path"||browsing)&&diagram}
   {list&&mode==="overview"&&<ul className="star-list">{all?.clusters.map(c=><li key={c.id}><button onClick={()=>openGroup(c.id)}>{sectorName(c)} <small>{c.count} 颗星</small></button></li>)}</ul>}
   {list&&browsing&&<ul className="star-list">{stars.map(s=><li key={s.id}>{link(s.id,s.name)} <small>{s.hint}</small></li>)}</ul>}
   {data&&data.total===0&&<p role="status">{mode==="path"?"六步内没有符合条件的文献路径。":"当前条件下没有记录。"}</p>}
@@ -310,7 +357,7 @@ export function StarMap(){
    </nav>}
   </details>}
   {mode==="overview"&&<footer className="star-routes">
-   {routeLinks(suggestedRoutes.slice(3))}
+   {routeLinks(suggestedRoutes.slice())}
    <a href="/literature#relations">完整文学关系与书目</a>
   </footer>}
  </section>;

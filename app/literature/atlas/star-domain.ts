@@ -1,13 +1,17 @@
+import {entryArticles,featureArticle,passageParts} from "./star-articles.ts";
 import {entities,relations,sources,sourcesById,withEvidence} from "./network.ts";
 import {bridgePairs,createStarIndex} from "./star-index.ts";
 import {languageTrails} from "./language-trails.ts";
-import {readingEntities,readingGuides,readingRelations} from "./mainnet-reading.ts";
+import {readingEntities,readingRelations} from "./mainnet-reading.ts";
 
 // Seed the reading network from the authored language itineraries, documented
 // cross-language routes, literature-history sections, and individual reading picks.
 const priority = new Set([
  ...languageTrails.flatMap(trail=>trail.stops.map(([id])=>id)),
  ...readingEntities.map(n=>n.id),
+ ...Object.keys(entryArticles),
+ ...[...Object.values(entryArticles).flat(),...featureArticle.flatMap(section=>section.paragraphs)]
+  .flatMap(paragraph=>passageParts(paragraph).flatMap(part=>typeof part==="string"?[]:[part.id])),
  ...readingRelations.flatMap(e=>[e.from,e.to]),
  ...bridgePairs.slice(0,20).flatMap(([, ,from,to])=>[from,to]),
  "author:soseki","work:kusamakura","work:soseki:我是猫",
@@ -19,13 +23,16 @@ const priority = new Set([
  "work:aozora-43555","work:aozora-55891","work:quiroga:feather-pillow",
  "work:gim-manjung:nine-cloud-dream","work:kim-sowol:azaleas","work:cts:greek:tlg0012.tlg001",
  "work:keats:nightingale","work:pg:18166","work:pg:1045",
+ "work:lu-xun-aq","work:lu-xun-medicine","work:lu-xun-opera","work:pg:24042","work:pg:25242",
+ "work:aozora-46343","work:aozora-49864","work:aozora-49865","work:aozora-782","work:aozora-794",
+ "work:aozora-785","work:pg:24060",
 ]);
 
 // Relationship selection is semantic. A source's URL may be a catalogue
 // notice, while the resulting edge can still attest authorship or translation.
 const readingTypes = new Set([
  "创作","传统署名","翻译","译自","主要参考译本","作序","编纂","结集收录",
- "回应","论争文本","评论与推介","发文介入","请求复审","签署请愿","作品再现","所属套书",
+ "回应","赠阅","论争文本","评论与推介","发文介入","请求复审","签署请愿","作品再现","所属套书",
  "自述亲近","引入","文学影响","接受","文学接受","翻译接受","文学史归类",
  "传承","先驱","流派关联","反拨","流派支系","承接与改造","推动","纲领文本",
  "举例","形式借鉴","审美对照","同代并行","小说举例","理论阐述","诗歌革新","小说革新","形式关联",
@@ -106,9 +113,11 @@ export function queryStars(q:URLSearchParams){
   return {total:records.length,edges:records.slice(page*12,page*12+12).map(withEvidence)};
  }
  const result=queryMainnet(q);
- if(q.get("stars")!=="local")return result;
- const guide=readingGuides[q.get("id")??""];
- if(!guide)return result;
- const guideNames=Object.fromEntries(guide.flatMap(part=>typeof part==="string"?[]:[[part.id,nodeById.get(part.id)!.name]]));
- return {...result,guideNames};
+ const mode=q.get("stars");
+ const paragraphs=mode==="overview"?featureArticle.flatMap(section=>section.paragraphs):
+  mode==="local"?entryArticles[q.get("id")??""]:undefined;
+ if(!paragraphs)return result;
+ const ids=new Set(paragraphs.flatMap(paragraph=>paragraph.sources));
+ const articleSources=Object.fromEntries([...ids].map(id=>[id,sourcesById.get(id)!]));
+ return {...result,articleSources};
 }
