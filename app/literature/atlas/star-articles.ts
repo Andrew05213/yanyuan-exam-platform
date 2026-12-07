@@ -36,6 +36,18 @@ export const featureArticle=[
   p("[[work:gim-manjung:nine-cloud-dream|《九云梦》]]可从金万重读起，也可比较俄语、日语和英语的具名译文。1961 年双人俄译记录还明确写了翻译采用的底稿语种，让译本与它所依据的文本可以分别查考。","located:ltikorea:414250","located:ndl:000001271818","located:ltikorea:27390"),
   p("篇幅更短的实例是[[work:lu-xun-home|鲁迅《故乡》]]。同一篇文章既可以放回《呐喊》读，也可以比较佐藤春夫和井上红梅的译文。再把视线转向当代，[[author:mo-yan|莫言]]谈过英语、西语和德语作家如何经翻译进入他的阅读经验。这里可以继续分别追读作家与具体译本。", "pg:27166","aozora:59433","aozora:42939","mo-yan-autobiography"),
  ]},
+
+ {id:"mishima",title:"从川端的一次推荐，读进三岛的四部作",paragraphs:[
+  p("[[work:mishima:tobacco|《烟草》]]留下了三岛初入战后文坛的一次关键推荐。沿他的回忆可走到[[author:kawabata|川端康成]]，再回到[[author:mishima|三岛由纪夫]]的作品。读[[work:catalog:research_22|《丰饶之海》]]时，从《春雪》到《奔马》可以追同一个见证人本多，另外还能从他的早期长篇进入《假面的告白》或《金阁寺》。","mishima-kawabata","mishima-sea","runaway-horses","shin-mishima"),
+ ]},
+ {id:"detective",title:"杜宾的案件怎样传到布宜诺斯艾利斯和彼得堡",paragraphs:[
+  p("爱伦·坡在信里把[[work:poe-marie-roget|《玛丽·罗热疑案》]]称为[[work:poe-rue-morgue|《莫尔格街凶杀案》]]的续篇。百余年后，[[author:catalog:world_es-ficciones|博尔赫斯]]用第一桩案件想象侦探小说最早的读者。另一条路线从[[work:poe-black-cat|《黑猫》]]进入[[work:dostoevsky:three-tales-poe|陀思妥耶夫斯基的导言]]，读俄语刊物如何介绍坡凭细节写出可信的离奇场面。","dupin-letter","borges-detective","poe-intro-study","poe-in-russian"),
+  p("从这里还可转入[[author:constance-garnett|康斯坦斯·加内特]]的译作。她为《罪与罚》《地下室手记》和契诃夫的《带小狗的女人》留下具名英译，可以循着译者从一位俄语作家换到另一位。","located:pg:2554","located:pg:600","located:pg:13415"),
+ ]},
+ {id:"collections",title:"从一篇翻回它所在的书",paragraphs:[
+  p("读[[work:catalog:world_es-ficciones|《虚构集》]]可从目录找《巴别图书馆》和《死亡与罗盘》，也能回到[[author:catalog:world_es-ficciones|博尔赫斯]]自己的写作回忆。换到[[author:aozora-332|王尔德]]，单篇《快乐王子》和同名故事集各有入口，《莎乐美》则可以在法语原作与具名英译之间往返。","borges-toc","borges-autobiography","wilde-tales","located:pg:42704"),
+  p("[[author:nobel:645|聂鲁达]]的三组诗作可以从情诗、旅居和大陆历史分头读起。也可回到他在特木科认识米斯特拉尔的经历，追一段真实的阅读启发。","neruda-poetry"),
+ ]},
 ];
 
 export const entryArticles:Record<string,Passage[]> = {
@@ -68,6 +80,7 @@ export const entryArticles:Record<string,Passage[]> = {
   p("[[author:bai-juyi|白居易]]把唐明皇和杨贵妃的故事写成长篇叙事诗。图录用诗与日本宫廷文学的对照说明它怎样成为[[work:genji|《源氏物语》]]的重要中国文学来源。回到《桐壶》时，可以留意两边如何书写宫廷宠爱的代价。","genji-met"),
  ],
  "author:kawabata":[
+  p("战后三岛到镰仓拜访川端。按三岛自己的回忆，川端推荐[[work:mishima:tobacco|《烟草》]]在《人间》发表。沿这次推荐可到[[author:mishima|三岛由纪夫]]的早期创作，回过头读川端则可选[[work:kawabata:雪国|《雪国》]]、[[work:catalog:research_20|《古都》]]和[[work:kawabata:thousand-cranes|《千只鹤》]]。","mishima-kawabata","kawabata-nobel-works"),
   p("川端说，少年时代读过的平安文学里，[[work:genji|《源氏物语》]]对他意义尤其深。[[work:kawabata-lecture|《美丽的日本与我》]]为这段阅读留下了他自己的叙述，也把他重看的古典放回了同一篇讲演。","kawabata-heian","kawabata-lecture"),
  ],
  "work:kawabata-lecture":[
@@ -90,6 +103,7 @@ export const entryArticles:Record<string,Passage[]> = {
   p("[[author:poe|爱伦·坡]]让叙述者走进同朋友一家命运相连的古宅。日本读者可以读[[translation:aozora:61341|谷崎译本]]，也可以找[[translation:aozora:882|佐佐木直次郎译本]]。两张青空文库书目卡共同指出英文原题，保留了两个译者不同的日语题名。","aozora:61341","aozora:882"),
  ],
  "author:poe":[
+  p("[[author:catalog:world_es-ficciones|博尔赫斯]]从坡的杜宾故事谈侦探小说怎样教读者找线索。更早的俄语读者可以在[[work:dostoevsky:three-tales-poe|《爱伦·坡的三个故事》导言]]里读到陀思妥耶夫斯基对坡擅写细节的观察。","borges-detective","poe-in-russian"),
   p("从[[work:poe-usher|《厄舍府的倒塌》]]走到[[work:poe-rue-morgue|《莫尔格街凶杀案》]]，可以比较两篇故事怎样安排读者逐步知道发生了什么。[[work:poe-gold-bug|《金甲虫》]]则把解读符号明确写进了故事。","aozora:882","aozora:605","aozora:2525"),
   p("坡的小说也走进了其他语言。追索法语译介，可以从诗歌基金会对[[school:symbolism|法国象征主义]]的介绍找到它指出的接受关系。","movement:poe-symbolism"),
  ],
@@ -102,12 +116,14 @@ export const entryArticles:Record<string,Passage[]> = {
   p("三个方向可以各读一段。若想追一场有明确往复文本的争辩，可从马拉美接着读他和普鲁斯特在《白色评论》上的文章。","mallarme-debate"),
  ],
  "author:verlaine":[
+  p("先读魏尔兰自己的诗，可以从[[work:verlaine:saturniens|《土星诗篇》]]、[[work:verlaine:fetes-galantes|《华宴》]]或[[work:verlaine:romances|《无词浪漫曲》]]进入。读他怎样写别人，则可以接着翻[[work:rimbaud:illuminations|《彩图集》]]扉页著录的介绍。","verlaine-collected","rimbaud-illuminations"),
   p("翻开魏尔兰的[[work:verlaine:poetes-maudits|《被诅咒的诗人》]]，会看到他如何为当代诗人挑选作品并写评论。换一个方向，[[work:rimbaud:saison-en-enfer|《地狱一季》]]的书目提到兰波送给他的题签本，留下了实际赠阅的记录。","poetes-bnf","rimbaud-season"),
  ],
  "author:corbiere":[
   p("魏尔兰把科比埃尔列进[[work:verlaine:poetes-maudits|《被诅咒的诗人》]]初版。在评论之外，还可以独立读他署名的 1873 年诗集[[work:corbiere:amours-jaunes|《黄色的爱情》]]。","poetes-bnf","corbiere-amours"),
  ],
  "author:rimbaud":[
+  p("《地狱一季》之外，还可以读[[work:rimbaud:illuminations|《彩图集》]]。1886 年 La Vogue 版请魏尔兰写介绍，由这个署名又能继续读他自己的诗与批评。","rimbaud-illuminations","rimbaud-season"),
   p("从兰波的[[work:rimbaud:saison-en-enfer|《地狱一季》]]可以读他自己付印的散文诗。[[work:verlaine:poetes-maudits|《被诅咒的诗人》]]又提供了魏尔兰为他写的评论。两扇门分别通往作家自己选择的作品和另一位诗人的阅读。","rimbaud-season","poetes-bnf"),
  ],
  "work:rimbaud:saison-en-enfer":[
@@ -196,5 +212,87 @@ export const entryArticles:Record<string,Passage[]> = {
  ],
  "author:kafka":[
   p("从[[author:mo-yan|莫言]]的译作阅读回忆逆向走，会回到卡夫卡。可以从[[work:catalog:world_de-metamorphosis|《变形记》]]换到[[work:kafka:城堡|《城堡》]]，或者读[[work:aozora-47213|《在法的门前》]]，比较不同篇幅下人物怎样面对难以接近的规则。","mo-yan-autobiography","aozora:49866","aozora:49862","aozora:47213"),
+ ],
+
+ "author:mishima":[
+  p("三岛回忆，[[author:kawabata|川端康成]]曾推荐[[work:mishima:tobacco|《烟草》]]发表。要读三岛如何写自我，可以先选[[work:mishima:confessions|《假面的告白》]]；要读一个故事怎样跨过几代人，再沿[[work:catalog:research_22|《丰饶之海》]]往下走。[[work:catalog:research_6|《金阁寺》]]和[[work:mishima:madame-de-sade|《萨德侯爵夫人》]]则分别给了长篇和剧本的入口。","mishima-kawabata","shin-mishima","mishima-sea"),
+ ],
+ "work:mishima:tobacco":[
+  p("[[author:mishima|三岛由纪夫]]在回忆里把这篇小说的刊登与[[author:kawabata|川端康成]]的推荐联系起来。他得到好消息后去镰仓致谢。这条线可以从短篇通往投稿、编辑与战后文学交往。","mishima-kawabata"),
+ ],
+ "work:catalog:research_22":[
+  p("[[author:mishima|三岛]]把《丰饶之海》写成四部。[[work:mishima:spring-snow|《春雪》]]从清显和聪子的爱情开始，[[work:mishima:runaway-horses|《奔马》]]换到本多遇见的青年饭沼勋；随后是[[work:mishima:temple-of-dawn|《晓寺》]]与[[work:mishima:decay-angel|《天人五衰》]]。分部的入口保留了叙事顺序，可以顺读，也可以回到全书对照。","mishima-sea","snow-spring","runaway-horses","dawn-temple","decay-angel"),
+ ],
+ "work:mishima:spring-snow":[
+  p("清显与聪子的关系在《春雪》中逐渐走向无可挽回。把它放回[[work:catalog:research_22|《丰饶之海》]]，可以留意本多如何从朋友变成往后几部的见证人。沿着本多继续走，下一部是[[work:mishima:runaway-horses|《奔马》]]。","snow-spring","runaway-horses"),
+ ],
+ "work:mishima:runaway-horses":[
+  p("本多在[[work:mishima:spring-snow|《春雪》]]中见过清显走到生命尽头。《奔马》写他遇上饭沼勋，又一次开始辨认相似之处。可以接着读[[work:mishima:temple-of-dawn|《晓寺》]]，也可以回到[[work:catalog:research_22|四部作]]看这两段如何连起来。","runaway-horses","mishima-sea"),
+ ],
+ "work:mishima:temple-of-dawn":[
+  p("从[[work:mishima:runaway-horses|《奔马》]]转入《晓寺》，本多对转生的辨认成为越来越不容易回答的问题。想知道这个追索如何结束，可以接着读[[work:mishima:decay-angel|《天人五衰》]]，或把第三部放回[[work:catalog:research_22|四部作]]里看。","dawn-temple","mishima-sea","decay-angel"),
+ ],
+ "work:mishima:decay-angel":[
+  p("《天人五衰》是[[work:catalog:research_22|《丰饶之海》]]的第四部。可以从上一部[[work:mishima:temple-of-dawn|《晓寺》]]读来，观察本多关心的问题怎样在晚年转变；也可以返回整套书，比较读到开篇和结尾时对本多的不同理解。","decay-angel","mishima-sea"),
+ ],
+ "author:aozora-332":[
+  p("从王尔德写社交语言的[[work:wilde:earnest|《不可儿戏》]]出发，可以换到一部法语独幕悲剧[[work:wilde:salome|《莎乐美》]]，再循署名进入道格拉斯英译。另一个方向是[[work:wilde:dorian-gray|《道林·格雷的画像》]]；[[work:wilde:happy-prince-tales|《快乐王子及其他故事》]]则从童话重开一条路。","wilde-comedy","located:pg:42704","wilde-fiction","wilde-tales"),
+ ],
+ "work:wilde:salome":[
+  p("[[author:aozora-332|王尔德]]用法语写这部独幕剧。[[translation:located:pg:42704|道格拉斯英译]]一侧可查到译者署名和罗斯所写的导言，翻回原作读时可以比较希律宫廷里的反复、命令和对白怎样换成英语。","located:pg:42704"),
+ ],
+ "work:wilde:happy-prince-tales":[
+  p("[[author:aozora-332|王尔德]]的这部童话集以[[work:aozora-2232|《快乐王子》]]开篇。可以进入单篇看雕像怎样借燕子的眼睛重新认识城市，也可以回到童话集目录，比较同一本书中几个不同的讲述起点。","wilde-tales"),
+ ],
+ "work:rimbaud:illuminations":[
+  p("1886 年 La Vogue 版把[[author:rimbaud|兰波]]的作品与[[author:verlaine|魏尔兰]]写的介绍一起刊行。可从诗篇读进兰波自己的写作，也可转到魏尔兰，看同一位读者怎样用序文与其他诗评影响作品的传播。","rimbaud-illuminations"),
+ ],
+ "author:catalog:world_es-ficciones":[
+  p("博尔赫斯在[[work:catalog:world_es-ficciones|《虚构集》]]里把多篇短篇编为两部，还可以沿作者转入另一部短篇集[[work:borges:aleph|《阿莱夫》]]。另一个方向来自他的侦探故事讲座：他从[[author:poe|爱伦·坡]]和[[work:poe-rue-morgue|《莫尔格街凶杀案》]]谈起，想象尚未学会寻找线索的第一代读者。","borges-toc","borges-autobiography","borges-detective"),
+ ],
+ "work:catalog:world_es-ficciones":[
+  p("[[author:catalog:world_es-ficciones|博尔赫斯]]把《虚构集》编成两部。先读第一部的[[work:borges:forking-paths|《小径分岔的花园》]]或[[work:borges:babel|《巴别图书馆》]]，再读第二部的[[work:borges:death-compass|《死亡与罗盘》]]或[[work:borges:funes|《博闻强记的富内斯》]]，会遇到不同的问题：路径如何分岔、线索怎样显得可信，以及记住一切会是什么样。","borges-toc","borges-autobiography"),
+ ],
+ "work:poe-rue-morgue":[
+  p("[[author:poe|爱伦·坡]]在给编辑的信里说[[work:poe-marie-roget|《玛丽·罗热疑案》]]是续篇，侦探杜宾再次登场。[[author:catalog:world_es-ficciones|博尔赫斯]]在讲座中回读第一桩案件，关心初次遇见这种故事的读者怎样理解它。若想换一种语言来读，还能并看[[translation:aozora:2076|森鸥外的日译]]与[[translation:aozora:605|佐佐木直次郎的日译]]。","dupin-letter","borges-detective","aozora:2076","aozora:605"),
+ ],
+ "work:poe-marie-roget":[
+  p("[[author:poe|坡]]把纽约的一桩当时引人注目的案件转成巴黎故事，让杜宾像在[[work:poe-rue-morgue|《莫尔格街凶杀案》]]中一样登场。沿着侦探系列到[[work:poe-purloined-letter|《失窃的信》]]，读者又会看到证据和查找方式发生变化。","dupin-letter","dupin-trilogy"),
+ ],
+ "work:poe-black-cat":[
+  p("[[author:poe|爱伦·坡]]的这篇故事可以接到两种译介。[[translation:aozora:530|佐佐木直次郎的日译]]保留了具名书目；[[work:dostoevsky:three-tales-poe|陀思妥耶夫斯基的导言]]则把它带进俄语《时代》杂志的阅读语境。","aozora:530","poe-intro-study"),
+ ],
+ "work:dostoevsky:three-tales-poe":[
+  p("[[author:catalog:world_ru-crime|陀思妥耶夫斯基]]在这份译刊导言里讨论[[author:poe|坡]]怎样用具体细节写出可信的离奇故事。俄语期刊所刊的三部作品里有[[work:poe-black-cat|《黑猫》]]。可以从这里进入那则故事，也可循导言作者去读俄语小说。","poe-in-russian","poe-intro-study"),
+ ],
+ "author:catalog:world_ru-crime":[
+  p("沿陀思妥耶夫斯基的[[work:dostoevsky:three-tales-poe|译刊导言]]可以到美国短篇。留在他的小说中，也可以由[[work:catalog:world_ru-crime|《罪与罚》]]转读[[work:dostoevsky:notes-underground|《地下室手记》]]和[[work:dostoevsky:brothers-karamazov|《卡拉马佐夫兄弟》]]，再比较这些作品的加内特英译。","poe-in-russian","located:pg:2554","located:pg:600","located:pg:28054"),
+ ],
+ "work:catalog:world_ru-crime":[
+  p("先从[[author:catalog:world_ru-crime|陀思妥耶夫斯基]]的原作进入逼仄的彼得堡，再从[[translation:located:pg:2554|加内特英译]]看英语读者怎样读到这部小说。译者扉页与序言提供了进入另一条俄语译介路线的依据。","located:pg:2554"),
+ ],
+ "translation:located:pg:2554":[
+  p("扉页把小说作者和[[author:constance-garnett|译者加内特]]分开列出，也保留了译者的序言。循着这一署名，可以从英译回到[[work:catalog:world_ru-crime|《罪与罚》]]，或去找加内特另外译过的短篇。","located:pg:2554"),
+ ],
+ "author:constance-garnett":[
+  p("加内特译过不同作者、篇幅也不同的作品。可由[[translation:located:pg:2554|《罪与罚》英译]]换到[[translation:located:pg:600|《地下室手记》英译]]，再到契诃夫[[translation:located:pg:13415|《带小狗的女人》英译]]。这些书目都保留了具名署名，作品各自归在原作者名下。","located:pg:2554","located:pg:600","located:pg:13415"),
+ ],
+ "author:nobel:615":[
+  p("[[work:mistral:desolacion|《荒凉》]]是米斯特拉尔出版的第一部诗集；[[work:mistral:tala|《砍伐》]]编成十三组，可以从悼母、自然物和摇篮曲择一组进入。从她的阅读交往还可走到年轻的[[author:nobel:645|聂鲁达]]。","mistral-desolacion","mistral-tala","neruda-poetry"),
+ ],
+ "work:neruda:canto-general":[
+  p("智利国家图书馆把《诗歌总集》的形成追到[[author:nobel:645|聂鲁达]]在美洲各地的所见。可以从集中的具名长诗[[work:neruda:macchu-picchu|《马丘比丘之巅》]]开始，读旅途中的一个地点怎样被写进一部面向大陆历史的组诗。","neruda-canto"),
+ ],
+ "work:kawabata:雪国":[
+  p("可以从[[author:kawabata|川端康成]]写的原作读岛村与驹子的相逢，也可以沿署名打开[[translation:located:prh:9780679761044|赛登施蒂克英译]]。译者还译过《千只鹤》，两部作品可从具名书目继续互查。","kawabata-nobel-works","located:prh:9780679761044","located:nobel:kawabata-thousand-cranes"),
+ ],
+ "author:nobel:645":[
+  p("从[[work:neruda:twenty-poems|《二十首情诗和一首绝望的歌》]]进入聂鲁达，可以继续对照旅居时写下的[[work:neruda:residence|《大地上的居所》]]，或改读面向大陆历史的[[work:neruda:canto-general|《诗歌总集》]]。青年聂鲁达在特木科认识了[[author:nobel:615|米斯特拉尔]]，她借书与鼓励所留下的经历可在传记中查到。也可沿他和[[author:lorca|洛尔迦]]的文学交往读到同一时期的[[work:neruda:espana-corazon|《西班牙在心中》]]。","neruda-poetry","neruda-lorca"),
+ ],
+ "author:soseki":[
+  p("先从[[work:aozora-794|《三四郎》]]读一个青年怎样在东京入学、交友，然后到[[work:aozora-1746|《从此以后》]]和[[work:aozora-785|《门》]]，观察漱石如何把视线移向成年人的选择和责任。新潮社把三部小说列成一组，读者可以沿既有次序往下读。","soseki-trilogy","aozora:794","aozora:1746","aozora:785"),
+ ],
+ "work:aozora-1746":[
+  p("在[[author:soseki|夏目漱石]]的前期三部作里，《从此以后》排在[[work:aozora-794|《三四郎》]]之后，下一部是[[work:aozora-785|《门》]]。先按这个次序读，就可以把三部各自的主人公与他们面对的社会选择逐一对照。","soseki-trilogy","aozora:1746"),
  ],
 };

@@ -51,7 +51,7 @@ with sync_playwright() as playwright:
     desktop.get_by_role("link", name="探索文学知识星图").click()
     region = atlas(desktop)
     reading = feature(region)
-    expect(reading.get_by_role("heading", level=4)).to_have_count(6)
+    expect(reading.get_by_role("heading", level=4)).to_have_count(9)
     expect(region.get_by_role("complementary", name="语种全景星图")).to_be_visible()
     screenshot(desktop, "文学联动导读-桌面入口.png", region)
     start = text_link(reading, "芥川的《文艺的，过于文艺的》")
@@ -160,4 +160,43 @@ with sync_playwright() as playwright:
     assert abs(mobile.evaluate("scrollY") - overview_scroll) < 100
     assert region.evaluate("el => el.scrollWidth <= el.clientWidth")
     print("PASS mobile prose, petition source, Proust–Mallarmé crossover, map following and scroll restoration")
+
+    for page, touch in [(desktop, False), (mobile, True)]:
+        for start_label, itinerary in [
+            ("《烟草》", [
+                ("烟草", "川端康成", "川端康成"),
+                ("川端康成", "三岛由纪夫", "三岛由纪夫"),
+                ("三岛由纪夫", "《丰饶之海》", "丰饶之海"),
+                ("丰饶之海", "《春雪》", "春雪"),
+                ("春雪", "《奔马》", "奔马"),
+            ]),
+            ("《莫尔格街凶杀案》", [
+                ("莫尔格街凶杀案", "博尔赫斯", "博尔赫斯"),
+                ("博尔赫斯", "爱伦·坡", "埃德加·爱伦·坡"),
+                ("埃德加·爱伦·坡", "《爱伦·坡的三个故事》导言", "爱伦·坡的三个故事"),
+                ("爱伦·坡的三个故事", "陀思妥耶夫斯基", "陀思妥耶夫斯基"),
+                ("陀思妥耶夫斯基", "《罪与罚》", "罪与罚"),
+            ]),
+        ]:
+            page.goto(base + "/literature#stars")
+            region = atlas(page)
+            target = text_link(feature(region), start_label)
+            if touch:
+                target.tap()
+                region.get_by_role("button", name="显示星图").tap()
+            else:
+                target.focus()
+                page.keyboard.press("Enter")
+            for current, label, next_title in itinerary:
+                centered(region, current)
+                action = text_link(entry(region, current), label)
+                action.tap() if touch else action.click()
+                expect(heading(region, next_title)).to_be_visible()
+                centered(region, next_title)
+            screenshot(page, ("手机" if touch else "桌面")+"精选-"+itinerary[-1][2]+".png",
+                       heading(region,itinerary[-1][2]))
+            back = region.get_by_role("button", name="返回上一步")
+            back.tap() if touch else back.click()
+            centered(region, itinerary[-1][0])
+        print("PASS two five-hop selected reading routes and return on", "mobile" if touch else "desktop")
     browser.close()
