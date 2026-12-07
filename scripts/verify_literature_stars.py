@@ -51,7 +51,7 @@ with sync_playwright() as playwright:
     desktop.get_by_role("link", name="探索文学知识星图").click()
     region = atlas(desktop)
     reading = feature(region)
-    expect(reading.get_by_role("heading", level=4)).to_have_count(9)
+    expect(reading.get_by_role("heading", level=4)).to_have_count(11)
     expect(region.get_by_role("complementary", name="语种全景星图")).to_be_visible()
     screenshot(desktop, "文学联动导读-桌面入口.png", region)
     start = text_link(reading, "芥川的《文艺的，过于文艺的》")
@@ -199,4 +199,38 @@ with sync_playwright() as playwright:
             back.tap() if touch else back.click()
             centered(region, itinerary[-1][0])
         print("PASS two five-hop selected reading routes and return on", "mobile" if touch else "desktop")
+
+    for page, touch, start_label, itinerary in [
+        (desktop, False, "《奥拉》", [
+            ("奥拉", "肯普的英译", "《奥拉》肯普英译"),
+            ("《奥拉》肯普英译", "肯普", "莱桑德·肯普"),
+            ("莱桑德·肯普", "《城市与狗》英译", "《城市与狗》肯普英译"),
+            ("《城市与狗》肯普英译", "《城市与狗》", "城市与狗"),
+            ("城市与狗", "略萨", "马里奥·巴尔加斯·略萨"),
+        ]),
+        (mobile, True, "《个人的体验》", [
+            ("个人的体验", "纳坦的英译", "《个人的体验》纳坦英译"),
+            ("《个人的体验》纳坦英译", "约翰·纳坦", "约翰·纳坦"),
+            ("约翰·纳坦", "《午后曳航》英译", "《午后曳航》纳坦英译"),
+            ("《午后曳航》纳坦英译", "《午后曳航》", "午后曳航"),
+            ("午后曳航", "三岛", "三岛由纪夫"),
+        ]),
+    ]:
+        page.goto(base + "/literature#stars")
+        region = atlas(page)
+        first = text_link(feature(region), start_label)
+        first.tap() if touch else first.click()
+        if touch:
+            region.get_by_role("button", name="显示星图").tap()
+        for current, label, next_title in itinerary:
+            centered(region, current)
+            next_link = text_link(entry(region, current), label)
+            next_link.tap() if touch else next_link.click()
+            expect(heading(region, next_title)).to_be_visible()
+            centered(region, next_title)
+        screenshot(page, "地区精选-"+itinerary[-1][2]+".png", heading(region,itinerary[-1][2]))
+        back = region.get_by_role("button", name="返回上一步")
+        back.tap() if touch else back.click()
+        centered(region, itinerary[-1][0])
+    print("PASS Latin America and Japan five-hop routes, evidence-based translator transfer, sync and return")
     browser.close()
