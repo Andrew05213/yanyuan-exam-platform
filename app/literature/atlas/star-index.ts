@@ -19,6 +19,13 @@ export const bridgePairs = [
  ["ar","en","work:catalog:world_ar-nights","work:nights-english-2021","译本书目"],
  ["en","ja","translation:natsume-soseki_kusamakura_takahashi-kazutomo","work:kusamakura","译自"],
  ["en","zh","translation:laozi_tao-te-ching_james-legge","work:tao-te-ching","译自"],
+ ["en","ar","translation:classical:pg:34206","work:catalog:world_ar-nights","译自"],
+ ["en","grc","translation:classical:pg:1974","work:classical:poetics","译自"],
+ ["en","sa","translation:classical:pg:16659","work:catalog:world_sa-shakuntala","译自"],
+ ["en","pi","translation:classical:pg:2017","work:pali-dhammapada","译自"],
+ ["en","jrb","translation:classical:pg:73584","work:classical:guide","译自"],
+ ["he","jrb","translation:guide:ibn-tibbon","work:classical:guide","译自"],
+ ["fr","en","translation:classical:pg:25694","work:pg:1045","译自"],
  ...aozoraBridges,
 ] as const;
 export function editorial(e:Relation){return e.type==="主题对读"||e.type==="导读节点";}
@@ -27,7 +34,10 @@ export function createStarIndex(nodes:Entity[],edges:Relation[],sources:Source[]
  const byId=new Map(nodes.map(n=>[n.id,n])), citations=new Map(sources.map(s=>[s.id,s]));
  const adjacent=new Map<string,Relation[]>(), memberships=new Map<string,Set<string>>();
  const labels=new Map<string,string>(languageTrails.map(t=>[t.language,t.label]));
- labels.set("bn","孟加拉语");labels.set("pi","巴利语");labels.set("und","其他及语种待考");
+ for(const [code,label] of [
+  ["bn","孟加拉语"],["grc","古希腊语"],["jrb","犹太阿拉伯语"],
+  ["sa","梵语"],["pi","巴利语"],["sa-pi","梵语与巴利语（旧导读）"],["und","其他及语种待考"],
+ ])labels.set(code,label);
  const add=(id:string,lang:string)=>{if(!memberships.has(id))memberships.set(id,new Set());memberships.get(id)!.add(lang);};
  for(const node of nodes){if(node.language)add(node.id,node.language);}
  for(const e of edges){
@@ -43,7 +53,7 @@ export function createStarIndex(nodes:Entity[],edges:Relation[],sources:Source[]
  for(const n of nodes)for(const lang of memberships.get(n.id)??["und"]){
   if(!groups.has(lang))groups.set(lang,[]);groups.get(lang)!.push(n);
  }
- const terms=new Map(nodes.map(n=>[n.id,normalizeSearch(n.name+" "+n.alias)]));
+ const terms=new Map(nodes.map(n=>[n.id,normalizeSearch([n.name,n.alias,n.genre,n.region].filter(Boolean).join(" "))]));
  const postings=new Map<string,Entity[]>(),byKind=new Map<string,Entity[]>();
  const groupSet=new Map([...groups].map(([id,items])=>[id,new Set(items.map(n=>n.id))]));
  for(const n of nodes){
@@ -56,7 +66,7 @@ export function createStarIndex(nodes:Entity[],edges:Relation[],sources:Source[]
  for(const [group,items] of groups)for(const n of items){
   const key=group+"|"+n.kind;if(!typedGroups.has(key))typedGroups.set(key,[]);typedGroups.get(key)!.push(n);
  }
- const clusters=[...groups].map(([id,rows])=>({id,name:labels.get(id)??id,count:rows.length})).sort((a,b)=>b.count-a.count);
+ const clusters=[...groups].map(([id,rows])=>({id,name:labels.get(id)??new Intl.DisplayNames(["zh"],{type:"language",fallback:"code"}).of(id)??id,count:rows.length})).sort((a,b)=>b.count-a.count);
  const detail=(edge:Relation)=>({...edge,left:byId.get(edge.from)!,right:byId.get(edge.to)!,citation:citations.get(edge.source)!});
  const kinds=[...new Set(nodes.map(n=>n.kind))], types=[...new Set(edges.map(e=>e.type))];
  return (q:URLSearchParams)=>{

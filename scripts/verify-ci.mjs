@@ -19,6 +19,8 @@ const suites=[
  'verify_multilingual_notes.mjs',
  'verify_world_literature.mjs',
  'verify_literary_atlas.mjs',
+ 'verify_edition_batches.mjs',
+ 'verify_star_domain.mjs',
  'verify_literature_reading_desk.mjs',
  'verify_humanities.mjs',
  'verify_humanities_api.mjs',

@@ -64,3 +64,118 @@ Node v24.22.3，本地单进程，预热 20 次后每项测 300 次。表为同�
 资料采用青空文库扩充版 UTF-8 目录的选定字段，逐条保留卡号、最后修订日期、署名角色、底本、来源与许可。本批新增中文展示名、原作语种、实体映射与中文关系说明。来源许可为 CC BY 4.0，导入的是书目字段，不含正文。 [书目许可](https://www.aozora.gr.jp/guide/kijyunn.html) · [目录下载入口](https://www.aozora.gr.jp/index_pages/person_all.html)
 
 用 `python scripts/prepare_aozora_catalog.py <青空文库 UTF-8 扩充目录 ZIP> --check` 复核既有选单。新增批次时先核对卡号、作者身份、原作与译本的对应；同原作的不同译者分配独立译本 ID。目录字段发生变化时，刷新快照并审阅差异。通过 `node scripts/verify_star_domain.mjs` 复核新增译本、旧深链接和合并后的作者别名。
+
+## A1：青空文库短篇与日语译介
+
+基于 `8eed115`。从青空文库的扩充 UTF-8 目录再选取 61 张书目卡，每张对应一部此前未入图的原作。其中日语 50 部、英语 7 部、汉语 4 部。新增 61 个电子版本及 11 个日译本，复用现有作者与译者 ID。新增 144 条书目关系，其中 11 条为原作与日译本之间的跨语种关系。原作目录的语言和题名映射是编辑补充，书目关系的角色与底本来自青空文库卡。没有新增历史接受、影响或编辑对读关系。 [青空文库目录](https://www.aozora.gr.jp/index_pages/person_all.html) · [书目许可 CC BY 4.0](https://www.aozora.gr.jp/guide/kijyunn.html)
+
+本批只取同一原作的一份书目卡。保留卡号、卡片日期、作者和译者角色、底本及出版者。抽查芥川龙之介《河童》、鲁迅《一件小事》和爱伦·坡《金甲虫》。英文搜索别名另以坡学会年表核对，原目录题名字段原样保留。鲁迅的四项中文题名另以中文出版目录核对。 [《河童》卡](https://www.aozora.gr.jp/cards/000879/card69.html) · [《一件小事》卡](https://www.aozora.gr.jp/cards/001124/card43019.html) · [《金甲虫》卡](https://www.aozora.gr.jp/cards/000094/card2525.html) · [坡学会短篇年表](https://www.eapoe.org/WorkS/info/chltales.htm) · [鲁迅小说全集目次](https://www.sanmin.com.tw/product/index/008069954)
+
+累计 737 个实体、185 部原作、35 个译本、115 个版本、731 条关系和 318 条来源。作者与译者合计 162 个节点，尚未完成独立作家人数清点。原作语种中日语 103 部、汉语 20 部、英语 18 部，仍有 18 部待核。距离 A 阶段约 300 部原作和 1,500 条关系分别约差 115 部和 769 条。
+
+扩充目录的快照复算、导入及既有关系回归、客户端构建均已通过。Chromium 标准入口中点选《金甲虫》路径，从英语原作经佐佐木直次郎日译到青空文库版，验证了两段连续边、卡号与来源。桌面键盘与移动视口列表回归通过，移动端使用浏览器模拟。
+
+下一批可用国立国会图书馆自编目录的 `iss-ndl-opac` 探索日语原作的英译。已找到书目 ID `023030043`，目录的内容细目分别列出小岛嶽译《罗生门》和《竹林中》，可映射已有原作 ID，并将两个译作关联到同一部合集版本。该候选仅记录在此处，尚没有导入。馆藏聚合页须检查实际提供者及其许可。 [NDL 元数据许可表](https://ndlsearch.ndl.go.jp/en/help/api/provider) · [NDL 原编书目 023030043](https://ndlsearch.ndl.go.jp/books/R100000002-I023030043)
+
+## A2：新增 80 部日语原作，补可定位的录入底本
+
+沿用青空文库 CC BY 4.0 元数据。脚本从八位确定身份的作家各选十条独立书目，限定日文小说分类、新字新假名、单一作者、无副题和对应外语原题。按作者与规范化题名跳过重复书目，并排除已有别名、初稿及特定疑难重名。国木田独步、泉镜花复用原图 ID。 [青空文库书目许可](https://www.aozora.gr.jp/guide/kijyunn.html)
+
+导入 80 个新增数字版本，并为 A1、A2 及此前已选卡回填 112 个有完整出版与印次字段的纸本。纸本身份按底本名、出版字段、初版日期及录入所用印次确定。同一印次的多篇作品共享纸本节点及一条出版关系。来源写出具体卡片的「底本データ」和「入力に使用」，缺字段、多底本或出版者不能区分的卡片保留原有数字版。书目初版日用于底本身份核对，作品首发日期仍独立。网页可从《金甲虫》日译的数字版打开录入底本记录。 [青空文库第 2525 号卡](https://www.aozora.gr.jp/cards/000094/card2525.html)
+
+本批新增 612 条可定位书目关系，包括署名、数字版与文本、录入底本、版内收录和出版。累计 265 部原作、35 个译本、307 个版本、164 个作者或译者节点、398 项来源、1,343 条关系。其中 908 条为本导入管线核对过的书目关系。旧图另有 82 条导读或编辑对读、189 条待复核或目录待对照关系。剔除这 271 条后，A 阶段的计数为 1,072 条，距 1,500 条还有 428 条。
+
+复验命令为 `python scripts/prepare_aozora_catalog.py <青空文库 UTF-8 扩充目录 ZIP> --check`、`node scripts/verify_star_domain.mjs`。客户端构建后，在本地 Vite 框架入口执行 `python scripts/verify_literature_stars.py`。第 2525 号卡的译介、录入底本，以及桌面键盘、移动视口列表均已通过。
+
+## A3：A 阶段达到，法英德译介进入星图
+
+青空文库本批加入 100 张译本书目卡。98 部原作为新增，卡夫卡《城堡》《变形记》复用现有作品 ID。选择脚本逐卡校验作者编号、原题、译者和图书分类，剔除替代译本的重复原作、章节条目、原题缺失和需消歧的候选。书目元数据随卡注明 CC BY 4.0。 [青空文库书目许可](https://www.aozora.gr.jp/guide/kijyunn.html)
+
+本批新增 523 条书目关系。累计 363 部原作、135 个译本、424 个版本、202 个作者或译者节点、498 项来源。总关系 1,866 条，扣除 82 条导读和编者对读、189 条待复核和目录待对照记录后，为 **1,595 条**，达到 A 阶段约 300 部原作和 1,500 条关系。现有 17 部原作原文语种仍待核。新增关系均有具体书目卡和定位。
+
+浏览器验证了莫泊桑《项链》经辻润日译、托马斯·曼《死于威尼斯》经实吉捷郎日译，分别进入青空文库数字版。还抽查道尔《红发会》的英语原题与卡夫卡《变形记》的旧图身份映射。原来《金甲虫》链路、桌面键盘和移动列表继续通过。 [《项链》卡 43555](https://www.aozora.gr.jp/cards/000903/card43555.html) · [《死于威尼斯》卡 55891](https://www.aozora.gr.jp/cards/001758/card55891.html) · [《红发会》卡 8](https://www.aozora.gr.jp/cards/000009/card8.html) · [《变形记》卡 49866](https://www.aozora.gr.jp/cards/001235/card49866.html)
+
+复验沿用 A2 命令及 `node scripts/verify_literary_atlas.mjs`。B 阶段以目前口径尚差 237 部原作、2,905 条关系。ELTeC 英法德原语小说合集作为下一来源候选，逐语种核对许可后只提取 TEI 书目头。 [ELTeC 发布总览](https://github.com/COST-ELTeC/ELTeC)
+
+## B1：ELTeC 法语小说与有目录号的译介版本
+
+采用 ELTeC-fra v1.0.1 固定提交 `1ae8833` 的 TEI 书目头及配套译介目录。只提取作品和权威作者标识、出版及发行、已定位的纸本与电子来源、明确的出版地。出版项保留字段出处，初版疑项跳过，初版与资料底本无法区分时共用一项。对于译介目录，保留带合法年份和唯一 OCLC 号的记录；同原作、语种及年份保守取一条，缺年份、原作之前的年份以及含混语言标记剔除。译者无独立署名的目录行只生成版本及其译介关系。 [ELTeC-fra 许可](https://github.com/COST-ELTeC/ELTeC-fra/blob/1ae88332c6b06a988c8806d53cd88bcc151360eb/README.md#licence)
+
+99 个法语原作书目通过提取，1 个权威作者标识待核。《包法利夫人》复用旧原作和研习深链接，因此增加 98 部原作。共导入 641 条有 OCLC 定位的译介版本目录记录。累计 461 部原作、135 个独立译本、1,343 个版本、270 个作者或译者节点、662 项来源和 3,505 条关系。剔除旧图 271 条导读、对读及待核记录后，B 计数为 **3,234 条**。与 B 目标相差约 139 部原作、1,266 条关系。
+
+以《包法利夫人》法语原作至德语译介版验证同一张星图上的版本与目录链接。版本年份、语种来自 ELTeC 译介索引，界面提供索引行号及 OCLC 原目录链接。浏览器验证星图内链接和定位；WorldCat 落地页受环境限制，未逐条核对。另抽查《诸神渴了》的 Calmann-Lévy 纸本和巴黎出版地。关系证据属于机构书目层。 [译介索引](https://github.com/COST-ELTeC/ELTeC-fra/blob/1ae88332c6b06a988c8806d53cd88bcc151360eb/ELTeC-fra_translations.tsv) · [奥地利图书馆协会书目](https://www.biblio.at/literatur/rezensionen/expert.html?action=swlist&idxid=2118&page=3&rezensent=Cornelia+Freiberger)
+
+复验：`python scripts/prepare_eltec_catalog.py <ELTeC-fra v1.0.1 checkout> fra --check`、`node scripts/verify_star_domain.mjs`，再从本地应用运行 `python scripts/verify_literature_stars.py`。
+
+## B2：ELTeC 德语原作与权威号码核对
+
+采用 ELTeC-deu v1.0.0 的固定提交 `08977ac`。已有提取器处理书目头，新增 94 部德语原作及其可定位版本。排除缺少可靠作者权威号的记录和可能重复计入的分卷、片段；核对贝蒂娜·冯·阿尔尼姆、威廉·拉贝、路易泽·冯·弗朗索瓦和法妮·莱瓦尔德后纠正了交叉的 GND 号码。法语来源另有两条使用同一个 VIAF、署名不同，移入待核范围。 [ELTeC-deu 许可](https://github.com/COST-ELTeC/ELTeC-deu/blob/08977acb04a401f28484a32784c259b1d4efcf3a/README.md#licence) · [阿尔尼姆权威档案](https://kalliope.staatsbibliothek-berlin.de/eac?eac.id=118504185) · [拉贝权威档案](https://sandbox.dev.textgridrep.org/reference/gnd%3A118597442) · [弗朗索瓦权威档案](https://www.deutsche-biographie.de/118692577.html) · [莱瓦尔德权威档案](https://www.deutsche-biographie.de/gnd118572393.html)
+
+净增加 92 部原作、945 条关系。累计 **553 部原作、4,179 条计入里程碑的关系**，总关系 4,450 条。作者与译者角色进一步区分，有创作或传统署名的节点 176 个，有翻译署名的节点 32 个，3 个节点同时具备两种角色。17 部原作语种仍待核实。
+
+通过 Chromium 搜索里尔克的《马尔特手记》，核对德语原作、数字来源和已标明的 TextGrid 定位。快照及页面回归沿用 B1 命令，代码改为 `deu`，另复算历史 `fra` 快照。距 B 阶段尚差约 47 部原作和 321 条可追溯关系。
+
+## B3：英语书目加入，B 阶段冻结
+
+使用 ELTeC-eng v1.0.1 的固定提交 `da99087` 和 CC BY 4.0 书目头。在全时段均匀取样并保留已明确的对应书目。选取 61 条，其中《爱丽丝漫游奇境》复用青空文库批次的既有原作 ID，柯南·道尔、刘易斯·卡罗尔、切斯特顿和伍尔夫的作者 ID 也复用。署名有多位、分卷关系待核与本次抽样之外的候选均未计入本批。 [ELTeC-eng 许可与版本](https://github.com/COST-ELTeC/ELTeC-eng/blob/da9908779a0523b8716f4d110b33ba5423a49634/README.md#licence)
+
+新增 60 部原作、550 条版本与出版书目关系。冻结结果为 **613 部原作、4,723 条符合里程碑计数的去重关系**，达到 B 的约 600 部原作和 4,500 条关系。总图 5,000 条关系记录还包括 6 条同一对象、方向和关系类型的补充出处、82 条导读与编者对读及 189 条待核旧关系。各批历史小节的初次统计保留的是出处记录数。A 阶段采用最终去重口径为 1,590 条。合成数据独立运行。图中有 135 个独立译本节点、1,819 个版本节点、815 条来源。有创作或传统署名关系的作者节点 226 个，有具名翻译关系的译者节点 32 个，两类角色重叠 3 个。仅以本图已挂接的角色计数，371 个作者类型节点还含只出现于人物生平或奖项等记录的人物。17 部旧原作语种待核。
+
+桌面从文学关系入口进入，在星图点击《项链》法语至日语、《死于威尼斯》德语至日语和《包法利夫人》法语至德语。检索英语原作《Mistress and Maid》并打开数字版本依据，验证原文、语种、具体来源及旧研习入口。移动视口及键盘回归、类型检查、客户端构建、真实资料校验与隔离压测已通过。独立目录关系回归并入既有 CI 脚本。 [英语书目原始 TEI 记录](https://github.com/COST-ELTeC/ELTeC-eng/tree/da9908779a0523b8716f4d110b33ba5423a49634)
+
+复验三个固定 ELTeC 发布版以及青空文库快照，运行 `python scripts/prepare_eltec_catalog.py <checkout> fra|deu|eng --check`（每次指定一个语种）、`node scripts/verify_star_domain.mjs` 和 `node scripts/verify_edition_batches.mjs`。在本地运行 `python scripts/verify_literature_stars.py`。B3 的审查包含累计差异，独立批次的顺序为 #90 → #91 → #92 → #93 → #94 → B3。若继续向 C 阶段扩展，优先处理德法书目的具名译者和书目权威记录，17 部待核语种及本轮身份冲突应先各自找到明确依据。
+
+## 本轮第一批：中文及拉美西语主轴
+
+起点为 #95 的 `9f2a1bd`，有 613 部原作和 4,723 条去重关系。第一批新增 **50 部中文、104 部拉美西语原作**及 **810 条可追溯去重关系**，累计 **767 部原作、5,533 条去重关系**。总图为 5,811 条出处记录，其中另有 7 条补充出处、82 条编辑导读或对读、189 条旧待核记录。合成数据独立。当前距约 6,000 条中间验收点 467 条，距约 7,500 条目标 1,967 条。
+
+中文按古典诗词与辞赋、文言短篇与笔记、明清白话小说、现代散文诗与短篇小说选取。包括《洛神赋》《漱玉词》《莺莺传》《阅微草堂笔记》《镜花缘》《呐喊》《彷徨》《野草》《沉沦》。目录注释者、编者与传统署名分别处理。沿用《诗经》和《红楼梦》已有 ID 及研习链接，分卷、选抄或同版次不另计原作。电子版的 Gutenberg 发行日与历史首版日期分开。 [Gutenberg 可重用机读目录](https://www.gutenberg.org/ebooks/offline_catalogs.html) · [《呐喊》电子版](https://www.gutenberg.org/ebooks/27166) · [《野草》书目](https://www.gutenberg.org/ebooks/25242)
+
+拉美西语新增来自阿根廷、古巴、墨西哥各 30 个公版 conha19 TEI 条目，并纳入来自乌拉圭、尼加拉瓜、秘鲁、智利等地的诗集、叙事诗、短篇集及小说。本批包含马蒂、达里奥、基罗加、何塞·埃尔南德斯等。地区字段对应语料库分组，未作国籍推断。马蒂《Amistad funesta》和《Lucía Jerez》经题名核对为同一原作，可查 1885 年刊本与数字版。《羽毛枕》单篇与西语短篇集分开，Peden 的英译与收载该译文的 1976 年选本也分别保留 ID。仅输入公开书目事实，没有引用受限全文。 [conha19 发布版及权利](https://github.com/cligs/conha19/blob/d5def0a3b5900fd37172714d1b8b91bfce0a267c/README.md#rights-and-citation-suggestions) · [《不幸的友谊》TEI 书目头](https://github.com/cligs/conha19/blob/d5def0a3b5900fd37172714d1b8b91bfce0a267c/tei/nh0119.xml) · [《羽毛枕》英译目录](https://utpress.utexas.edu/9780292715417/)
+
+复算 `python scripts/prepare_primary_atlas_catalog.py <pg_catalog.csv> --check` 与 `python scripts/prepare_conha_atlas_catalog.py <conha19 checkout> --check`。前者采用已保存的 2026-12-06 目录快照（SHA-256 `8c06ec1c46751dc184b640b8a8ed5842c873ae3b621d575f8e76837f12f33eb6`），后者由脚本固定提交。界面从 `/literature#stars` 进入，通过《呐喊》到《一件小事》、井上红梅日译，或由基罗加《羽毛枕》到 Peden 英译。可搜索「拉丁美洲 墨西哥 小说」。两种新增来源的地区与版次信息为文献描述，关系总量不包含编辑分类标签。
+
+续接仍优先补中文现代诗集、拉美非爆炸时期的诗歌及短篇，并核查米斯特拉尔、巴列霍等开放书目。古典专题的机读目录候选包括亚里士多德《诗学》Butcher 英译（Project Gutenberg 1974）、《一千零一夜》Scott 全译目录（5668）、迈蒙尼德《迷途指津》Friedländer 译本（73584）、《沙恭达罗》Ryder 译本（16659）；另查巴利《法句经》译本。中介语和版次应按各原版书目核对后再发表。英语可使用莎士比亚 1041、1045、1505、狄金森 2678/2679/12241、惠特曼 1322/23979 起步，避免把合编、重印和分卷当多部原作。法国五个流派和古典专题尚未接入本批。
+
+## 古典译介的第一段
+
+沿 #96 新增四条可追溯译介链：巴利《法句经》至 Müller 英译，希腊《诗学》至 Butcher 英译，梵语《沙恭达罗》至 Ryder 英译，以及犹太阿拉伯语《迷途指津》至 Friedländer 英译。各链将原作、译者、译作及古登堡电子版分开。既有《沙恭达罗》实体修正原文语种为梵语，保留其 ID、研习链接与原有语种导读入口。四条关系由对应电子书书目核对。 [法句经](https://www.gutenberg.org/ebooks/2017) · [诗学](https://www.gutenberg.org/ebooks/1974) · [沙恭达罗](https://www.gutenberg.org/ebooks/16659) · [迷途指津](https://www.gutenberg.org/ebooks/73584)
+
+本段增加两部原作与 12 条书目关系，累计 769 部原作、5,545 条去重关系。阿拉伯《一千零一夜》传播链、英语诗歌、法国五流派和中文及拉美后续扩容仍待完成。静态构建及图谱测试已运行；本段新增入口尚需实际浏览器验收。
+
+## 7,500 条关系验收批次
+
+集成 #95、#96、#97 与本批。由 #96 的 767 部原作、5,533 条关系扩至 **1,140 部原作和 7,573 条可追溯去重关系**，净增 373 部原作、2,040 条关系。按有向的「起点、关系类型、终点」计数。全量另有 8 条补充出处、82 条编者导读与对读、189 条旧待核关系。这 279 条记录及合成数据不进入 7,573 条。图中另有 143 个独立译本、2,735 个版本、1,610 项来源。有创作或传统署名的作者节点 497 个，有具名翻译关系的译者节点 40 个，两类重叠 3 个。这是图内已挂接角色的节点统计，仍有 16 部旧原作语种待核。
+
+| 原作主轴 | 相对 #96 新增 | 来源与范围 |
+|---|---:|---|
+| 中文 | 65 | 古典诗集、诗论、文言笔记、明清小说和近现代小说、散文。另为白居易《长恨歌》复用旧原作节点并补原文语种和电子版，可继续追到《源氏物语》。 |
+| 拉美西语 | 286 | conha19 增加墨西哥 66、阿根廷 62、古巴 19 部小说。DISCO 增加 14 个出生地区共 139 首有题名的十四行诗。出版地与诗人出生地分别处理。 |
+| 英语、法语及古典传统 | 22 | 12 部英语诗歌或诗集、8 部法国专题作品，另补古典作品节点及既有原作语种。 |
+
+### 来源与取样
+
+- **Project Gutenberg** 仅使用可重用书目目录与具名翻译记录，快照 SHA-256 为 `8c06ec1c46751dc184b640b8a8ed5842c873ae3b621d575f8e76837f12f33eb6`。分卷、选抄、同作品重录与编者署名保持区别。抽查中文《长恨歌》与《公墓》。莎士比亚《十四行诗》《维纳斯与阿多尼斯》《鲁克丽丝受辱记》共享一项 1893 年 Kelmscott 合刊记录，各自仍是独立原作。Guizot 法译另有译本与电子版本，电子版扉页记录底本为 Didier 1863 年全集第八卷。英语专题另有约翰·邓恩、布莱克、华兹华斯与柯勒律治、济慈、狄金森、惠特曼。 [目录许可](https://www.gutenberg.org/ebooks/offline_catalogs.html) · [Kelmscott 合刊](https://www.loc.gov/item/49034238/) · [Guizot 法译书目](https://gutenberg.org/ebooks/25694)
+- **conha19** 沿用提交 `d5def0a3b5900fd37172714d1b8b91bfce0a267c`。固定提交的 `metadata_free.csv` 有 237 行，README 正文仍写 234。以固定快照逐条确认 TEI 的 `availability=free`、唯一原作编号和单一可识别作者。新增 147 行，先前入图的 90 行字段完全一致。逐地区抽查署名、记录定位、首版与取材底本。纸本、转录底本和语料库本按各自记录区分。 [固定公版目录](https://github.com/cligs/conha19/blob/d5def0a3b5900fd37172714d1b8b91bfce0a267c/metadata_free.csv) · [Public Domain Mark 1.0](https://github.com/cligs/conha19/blob/d5def0a3b5900fd37172714d1b8b91bfce0a267c/LICENSE.txt)
+- **Bib-ACMé** 固定提交 `42eb0e5ad7fbfb0f6cc436aee151e6f1dc66a7fb`，数据 CC BY-SA 4.0，`bibacme-imprints.json` 中的提取字段沿用 CC BY-SA 4.0。只补 258 个已有稳定纸本 ID 的出版社、出版地，新增 516 条书目关系。每条保留 `editions.xml` 精确行号与 TEI ID。复核带机构 ID 的出版社、没有机构 ID 的署名、出版地与读者可点开的来源。出版项中的未知值、低可信度、同作品同年同机构地点的重复记录不进本批。 [数据许可](https://github.com/cligs/bibacme/blob/42eb0e5ad7fbfb0f6cc436aee151e6f1dc66a7fb/LICENSE_data.txt) · [纸本目录](https://github.com/cligs/bibacme/blob/42eb0e5ad7fbfb0f6cc436aee151e6f1dc66a7fb/app/data/editions.xml)
+- **DISCO v5.0** 固定提交 `b626fefad22b2c8a0ecec8903cb6a465ebadb541`，CC BY 4.0。按已核实作者、出生地区及单篇 TEI 题名取样。每名作者最多五首，每地最多十五首，只取公开可用、作者卒年明确且不晚于 1945 年的作品。留下不同题名和不同首句的单篇记录，同时聚合到同一语料库版本。快照只存题名和身份字段，无诗句。抽查阿马多·内尔沃、鲁文·达里奥与何塞·桑托斯·乔卡诺的记录。 [DISCO 许可](https://github.com/pruizf/disco/blob/b626fefad22b2c8a0ecec8903cb6a465ebadb541/LICENSE) · [版本及编者信息](https://github.com/pruizf/disco/blob/b626fefad22b2c8a0ecec8903cb6a465ebadb541/README.md)
+
+### 读者入口
+
+从 `/literature#stars` 可以展开古典译介，依次进入 Butcher 英译《诗学》、Lane 英译《一千零一夜》第一卷、Ryder 英译《沙恭达罗》、Müller 英译巴利《法句经》、伊本·提本希伯来语译本及犹太阿拉伯语《迷途指津》手稿。英语 Friedländer 译本另有独立节点。梵语与巴利语各自有语种群落，旧 `sa-pi` 导读和《沙恭达罗》深链接继续可用。 [犹太阿拉伯语手稿和希伯来语译者记录](https://www.loc.gov/item/2021667527/) · [Lane 第一卷](https://www.gutenberg.org/ebooks/34206)
+
+法国专题可分别进入浪漫主义、自然主义、颓废派、存在主义，以及以诗歌和小说革新为语境的现代主义。收录《欧那尼》《巴黎圣母院》《悲惨世界》《小酒店》《妇女乐园》《逆流》《存在与虚无》《醇酒集》《追忆似水年华》。界面标明文学史分类的出处和性质。现有 ELTeC 法语原作保留，逐部接入流派需要具体来源。 [法国文化部文学史](https://histoiredesarts.culture.gouv.fr/Fiches-reperes/Litterature) · [《逆流》法国国家图书馆首版记录](https://catalogue.bnf.fr/ark:/12148/cb30631441z)
+
+### 复算命令
+
+```sh
+python scripts/prepare_conha_atlas_catalog.py <conha19-worktree> --check
+python scripts/prepare_bibacme_atlas_catalog.py <bibacme-worktree> --check
+python scripts/prepare_disco_atlas_catalog.py <disco-worktree> --check
+python scripts/prepare_primary_atlas_catalog.py <pg_catalog.csv> --check
+node scripts/verify_star_domain.mjs
+node scripts/prepare-literature.mjs
+ATLAS_BASE=http://127.0.0.1:5187 CHROMIUM_PATH=<Chromium> python scripts/verify_literature_stars.py
+```
+
+来源快照、正文之外的字段、测试与导入口随 PR 提交。可从现有回归核对《故乡》《吉檀迦利》《包法利夫人》和研习深链接。此批优先扩可核书目及现有专题，仍待深入的部分包括近现代中文诗歌、拉美二十世纪小说的具名译介，以及法语 ELTeC 作品的逐部流派归类。
