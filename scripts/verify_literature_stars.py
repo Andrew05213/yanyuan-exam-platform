@@ -278,4 +278,67 @@ with sync_playwright() as playwright:
                 centered(region, previous)
         print("PASS integrated Japan and Latin America: two five-hop routes, branches, deep-link reload and return on",
               "mobile" if touch else "desktop")
+    continuity_routes = [
+        ("芥川的《罗生门》", [
+            ("罗生门", "《今昔物语集》", "今昔物语集"),
+            ("今昔物语集", "《竹林中》", "竹林中"),
+            ("竹林中", "芥川", "芥川龙之介"),
+            ("芥川龙之介", "《地狱变》", "地狱变"),
+            ("地狱变", "罗森贝格西译选", "芥川三篇小说（罗森贝格西译选）"),
+            ("芥川三篇小说（罗森贝格西译选）", "博尔赫斯", "博尔赫斯"),
+        ], ("今昔物语集", "《鼻》", "鼻")),
+        ("科塔萨尔《跳房子》", [
+            ("跳房子", "《62：组装模型》", "62：组装模型"),
+            ("62：组装模型", "富恩特斯", "卡洛斯·富恩特斯"),
+            ("卡洛斯·富恩特斯", "《老美国佬》", "老美国佬"),
+            ("老美国佬", "安布罗斯·比尔斯", "安布罗斯·比尔斯"),
+            ("安布罗斯·比尔斯", "《奇卡莫加》", "奇卡莫加"),
+        ], ("62：组装模型", "拉巴萨的英译", "《62：组装模型》拉巴萨英译")),
+        ("巴尔扎克《高老头》", [
+            ("高老头", "《幻灭》", "幻灭"),
+            ("幻灭", "维克多·雨果", "维克多·雨果"),
+            ("维克多·雨果", "《悲惨世界》", "悲惨世界"),
+            ("悲惨世界", "略萨的《不可能的诱惑》", "不可能的诱惑"),
+        ], ("高老头", "《交际花盛衰记》", "交际花盛衰记")),
+        ("鲁迅的《呐喊》", [
+            ("呐喊", "《药》", "药"),
+            ("药", "鲁迅", "鲁迅"),
+            ("鲁迅", "果戈理《死魂灵》", "死魂灵"),
+        ], ("呐喊", "《明天》", "明天")),
+    ]
+    for page, touch in [(desktop, False), (mobile, True)]:
+        device = "手机" if touch else "桌面"
+        for start_label, itinerary, (branch_at, alternate, alternate_title) in continuity_routes:
+            page.goto(base + "/literature#stars")
+            region = atlas(page)
+            first = text_link(feature(region), start_label)
+            first.tap() if touch else first.click()
+            if touch:
+                region.get_by_role("button", name="显示星图").tap()
+            for current, label, next_title in itinerary:
+                centered(region, current)
+                if current == branch_at:
+                    expect(text_link(entry(region, current), alternate)).to_be_visible()
+                    screenshot(page, f"{device}-连读分岔-{current}.png", heading(region, current))
+                step = text_link(entry(region, current), label)
+                step.tap() if touch else step.click()
+                expect(heading(region, next_title)).to_be_visible()
+                centered(region, next_title)
+            deep_link = page.url
+            page.reload()
+            expect(page).to_have_url(deep_link)
+            centered(region, itinerary[-1][2])
+            for previous, _, _ in reversed(itinerary):
+                back = region.get_by_role("button", name="返回上一步")
+                back.tap() if touch else back.click()
+                centered(region, previous)
+                if previous == branch_at:
+                    break
+            branch = text_link(entry(region, branch_at), alternate)
+            branch.tap() if touch else branch.click()
+            centered(region, alternate_title)
+            back = region.get_by_role("button", name="返回上一步")
+            back.tap() if touch else back.click()
+            centered(region, branch_at)
+        print("PASS four sourced continuity routes, reload, back, and alternate branch on", device)
     browser.close()

@@ -235,6 +235,14 @@ for(const section of featureArticle){
  for(const paragraph of section.paragraphs)for(const source of paragraph.sources)assert.ok(overview.articleSources[source]?.url);
 }
 const crossTopicConnections=[
+ ["work:aozora-179","work:konjaku-monogatari","改编","konjaku-grove"],
+ ["author:catalog:world_es-ficciones","translation:akutagawa:rosenberg-selection","阅读引介","akutagawa-borges-epilogue"],
+ ["work:cortazar:62","work:cortazar:hopscotch","承接与改造","cortazar-62-origin"],
+ ["work:faulkner:as-i-lay-dying","work:marquez:leaf-storm","文学影响","leaf-storm-faulkner"],
+ ["work:fuentes:old-gringo","author:aozora-1066","作品再现","fuentes-gringo-peden"],
+ ["work:balzac:lost-illusions","author:hugo","题献","balzac-illusions-furne"],
+ ["work:lu-xun-tomorrow","work:pg:27166","结集收录","nahan-contents"],
+ ["author:lu-xun","work:gogol:dead-souls","阅读引介","luxun-dead-souls-pictures"],
  ["author:catalog:research_8","translation:genji:tanizaki-chuko","翻译","genji-tanizaki"],
  ["translation:genji:tanizaki-chuko","work:genji","译自","genji-tanizaki"],
  ["work:mallarme:mystere-dans-les-lettres","work:proust:contre-obscurite","回应","mallarme-debate"],
@@ -245,7 +253,7 @@ for(const [from,to,type,source] of crossTopicConnections){
 console.log("Linked articles:",entries.length,"entries,",entries.reduce((sum,[,ps])=>sum+articleTargets(ps).size,0),"distinct paragraph continuations.");
 assert.ok(entities.filter(e=>e.kind==="作品").length>=1749);
 assert.ok(uniqueRelations.size>=10572);
-assert.ok(entries.length>=164);
+assert.ok(entries.length>=200);
 for(const [from,to,types] of [
  ["work:aozora-1927","work:oe:silent-cry",["译自","翻译","翻译","译自"]],
  ["work:asturias:president","work:catalog:world_fr-madame",["译自","作序","创作","评论与推介"]],
@@ -267,6 +275,14 @@ const selection=measureSelectedWorks(mainnetNodes,mainnetEdges);
 assert.deepEqual(overview.selection,mainnetSelection);
 assert.equal(selection.summary.authors,200);
 assert.equal(selection.summary.creditedWorks,600);
+assert.ok(!selection.owners.has("work:konjaku-monogatari"));
+for(const id of ["work:eltec:FRA00502","work:eltec:FRA00503"]){
+ assert.ok(entities.some(n=>n.id===id));
+ assert.ok(!selection.owners.has(id));
+}
+for(const id of ["work:balzac:lost-illusions","work:balzac:courtesans"]){
+ assert.ok(selection.owners.get(id)?.has("author:aozora-1850"));
+}
 const canonicalNames=new Map(mainnetNodes.map(node=>[node.id,node]));
 const normalizeTitle=name=>name.toLowerCase().normalize("NFKD").replace(/\p{M}|[^\p{L}\p{N}]/gu,"");
 const creditedWorkKeys=[...selection.owners].map(([id,owners])=>{
@@ -285,7 +301,7 @@ for(const id of ["work:bibacme:W223","work:bibacme:W224","work:bibacme:W225","wo
  assert.ok(!selection.selectedWorks.has(id));
 }
 assert.ok(selection.owners.has("work:aozora-1927")&&selection.owners.has("work:miyazawa:restaurant-collection"));
-assert.ok(selection.summary.withLiteraryConnection>=304&&selection.summary.withBranches>=50);
+assert.ok(selection.summary.withLiteraryConnection>=311&&selection.summary.withBranches>=70);
 assert.ok(selection.creditedAuthors.has("author:mishima"));
 assert.ok(selection.creditedAuthors.has("author:nobel:615"));
 assert.ok(!selection.creditedAuthors.has("author:constance-garnett"));

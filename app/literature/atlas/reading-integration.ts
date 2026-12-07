@@ -270,8 +270,8 @@ export const integratedReadingSelection = {
     "work:eltec:FRA02702",
     // バルザックオノレ・ド
     "work:aozora-57353",
-    "work:eltec:FRA00502",
-    "work:eltec:FRA00503",
+    "work:balzac:lost-illusions",
+    "work:balzac:courtesans",
     // 福楼拜
     "work:eltec:FRA01301",
     "work:eltec:FRA01303",

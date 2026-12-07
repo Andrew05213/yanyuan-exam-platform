@@ -1,3 +1,4 @@
+import {continuityEntities,continuityRelations,continuitySources} from "./reading-continuity.ts";
 import {connectionEntities,connectionRelations,connectionSources} from "./reading-connections.ts";
 import {regionalEntities,regionalRelations,regionalSources} from "./reading-regions.ts";
 import {expansionEntities,expansionRelations,expansionSources} from "./reading-expansion.ts";
@@ -32,7 +33,7 @@ export const definitions:Record<string,string>={底本出版:"书目登记的版
  论争文本:"在公开论争中发表的文本",评论与推介:"评论者介绍作品或作家",赠阅:"有资料记录的赠书或赠阅",
  发文介入:"通过公开发表的文字介入事件",请求复审:"请愿直接要求复审案件",签署请愿:"档案列明的请愿署名",
  作品再现:"作品中可定位的历史事件再现",所属套书:"书目明确收录该卷的套书",
- 系列续篇:"有文献支持的叙事承接",系列次序:"有书目依据的系列阅读次序",阅读引介:"导言或编者为读者介绍原作",推介发表:"创作者明确回忆或记录的发表推荐",
+ 人物再现:"同一具名虚构人物在不同作品中出现",题献:"原作卷首将作品献给具名对象",系列续篇:"有文献支持的叙事承接",系列次序:"有书目依据的系列阅读次序",阅读引介:"导言或编者为读者介绍原作",推介发表:"创作者明确回忆或记录的发表推荐",
  文学交往:"有公开文献记录的实际来往",指导阅读:"资料记载的赠书、阅读启发或写作鼓励",
 };
 function node(id:string,name:string,kind:Kind,alias="",country=""){entities.push({id,name,kind,alias,country});}
@@ -152,9 +153,9 @@ for(const [id,kind] of [["work:song-offerings","译本"],["work:nights-english-2
 }
 const shakuntala=byId.get("work:catalog:world_sa-shakuntala");
 if(shakuntala){shakuntala.language="sa";shakuntala.originalLanguage="sa";}
-for(const n of [...readingEntities,...expansionEntities,...regionalEntities,...connectionEntities])mergeCatalogEntity(n);
-relations.push(...readingRelations,...expansionRelations,...regionalRelations,...connectionRelations);
-sources.push(...readingSources,...expansionSources,...regionalSources,...connectionSources);
+for(const n of [...readingEntities,...expansionEntities,...regionalEntities,...connectionEntities,...continuityEntities])mergeCatalogEntity(n);
+relations.push(...readingRelations,...expansionRelations,...regionalRelations,...connectionRelations,...continuityRelations);
+sources.push(...readingSources,...expansionSources,...regionalSources,...connectionSources,...continuitySources);
 for(const n of entities)if(n.kind==="作品"&&n.language)n.originalLanguage??=n.language;
 
 export const domainEntity=(id:string)=>byId.get(id);

@@ -1,3 +1,4 @@
+import {continuityRelations} from "./reading-continuity.ts";
 import {connectedSeriesParts,connectionRelations} from "./reading-connections.ts";
 import {regionalEntities,regionalNames,regionalRelations} from "./reading-regions.ts";
 import {entryArticles,featureArticle,passageParts} from "./star-articles.ts";
@@ -19,6 +20,7 @@ const priority = new Set([
  ...regionalEntities.map(n=>n.id),
  ...regionalRelations.flatMap(e=>[e.from,e.to]),
  ...connectionRelations.flatMap(e=>[e.from,e.to]),
+ ...continuityRelations.flatMap(e=>[e.from,e.to]),
  ...Object.values(readingSelection).flat(),
  ...Object.keys(entryArticles),
  ...[...Object.values(entryArticles).flat(),...featureArticle.flatMap(section=>section.paragraphs)]
@@ -43,7 +45,7 @@ const priority = new Set([
 // notice, while the resulting edge can still attest authorship or translation.
 const readingTypes = new Set([
  "创作","传统署名","翻译","译自","选译收录","主要参考译本","作序","编纂","结集收录",
- "改编","引用","回应","赠阅","系列续篇","系列次序","阅读引介","推介发表","文学交往","指导阅读","论争文本","评论与推介","发文介入","请求复审","签署请愿","作品再现","所属套书",
+ "人物再现","题献","改编","引用","回应","赠阅","系列续篇","系列次序","阅读引介","推介发表","文学交往","指导阅读","论争文本","评论与推介","发文介入","请求复审","签署请愿","作品再现","所属套书",
  "自述亲近","引入","文学影响","接受","文学接受","翻译接受","文学史归类",
  "传承","先驱","流派关联","反拨","流派支系","承接与改造","推动","纲领文本",
  "举例","形式借鉴","审美对照","同代并行","小说举例","理论阐述","诗歌革新","小说革新","形式关联",
@@ -91,6 +93,8 @@ export const mainnetEdges=[...related.values()];
 const connected=new Set(mainnetEdges.flatMap(e=>[e.from,e.to]));
 const displayNames=new Map([
  ...regionalNames,
+ ["author:aozora-1850","巴尔扎克"],["work:aozora-57353","高老头"],["author:aozora-1066","安布罗斯·比尔斯"],
+ ["work:aozora-57340","奇卡莫加"],
  ["author:pg:Darío, Rubén","鲁文·达里奥"],["author:bibacme:A101","埃米利奥·拉瓦萨"],
  ["work:pg:50341","生命与希望之歌"],["work:bibacme:W223","暴动"],["work:bibacme:W224","大学问"],
  ["work:bibacme:W225","第四权力"],["work:bibacme:W226","假币"],
