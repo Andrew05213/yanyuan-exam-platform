@@ -16,7 +16,11 @@ const PublicApp={
   const render=Hub.render.bind(Hub),route=Hub.route.bind(Hub);
   Hub.render=view=>{
    if(view==='community'){this.render();return;}
-   if(['mistakes','writing','saved'].includes(view)&&!this.session.authenticated){this.gate(names[view]);return;}
+   if(!this.session.authenticated){
+    if(view==='writing'){WritingUI.renderGuest();return;}
+    if(view==='mistakes'){StudyFlow.renderGuestCorrections();return;}
+    if(view==='saved'){this.gate(names[view]);return;}
+   }
    render(view);
    if(view==='studio')this.guestStudio();
   };
@@ -55,8 +59,12 @@ const PublicApp={
   for(const el of document.querySelectorAll('#tier-attempted,#tier-generated,#tier-materials')){el.checked=false;el.disabled=true;}
   if(TierStudio.config)for(const k of ['excludeAttempted','excludeGenerated','excludeMaterials'])TierStudio.config[k]=false;
   if($('#tier-preset'))$('#tier-preset').disabled=true;
+  const presetButton=$('[data-tier-action="save-preset"]');
+  if(presetButton){presetButton.disabled=true;presetButton.textContent='登录后保存预设';}
+  const importLink=$('#screen .page-heading a[href="#exam-imports"]');
+  if(importLink)importLink.textContent='私人试卷导入（需登录）';
   const screen=$('#screen');
-  if(!screen.querySelector('.guest-banner'))screen.insertAdjacentHTML('afterbegin','<div class="notice guest-banner">访客可直接组卷和核分。 <button class="btn secondary" data-hub="import-packet">导入备份</button> '+this.loginLink('登录')+'</div>');
+  if(!screen.querySelector('.guest-banner'))screen.insertAdjacentHTML('afterbegin','<div class="notice guest-banner"><strong>访客练习</strong> · 可用公共题库组卷、作答、核分并导出。登录后才可保存档案、导入私人试卷或使用 AI。<div class="toolbar flow-space"><a class="btn secondary" href="#library">做公开模拟卷</a><a class="btn secondary" href="#oral">练口试</a><a class="btn secondary" href="#writing">练作文与翻译</a><button class="btn secondary" data-hub="import-packet">从备份继续</button></div></div>');
  },
  async refresh(){
   const readAll=async(base)=>{const materials=[],items=[];let next=null,pages=0,restricted=false;do{if(++pages>100)throw Error('共享资料过多，暂不能完整读取。');const r=await StudyFlow.request(base+(next?'&beforeTime='+encodeURIComponent(next.time)+'&beforeId='+encodeURIComponent(next.id):''));materials.push(...r.materials);if(r.items)items.push(...r.items);restricted=restricted||!!r.restricted;next=r.next;}while(next);return {materials,items,restricted};};

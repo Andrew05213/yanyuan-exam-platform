@@ -77,7 +77,7 @@ const AIStudio = {
     if(this.state.formOwner!==null&&this.state.formOwner!==owner){this.state.formDraft=null;this.state.formOwner=null;this.state.notice='';}
     const screen = document.getElementById('screen');
     const form = document.getElementById('tier-form');
-    if (!screen || !form) return;
+    if (!screen || !form || !owner) return;
     const tabs = screen.querySelector('.flow-tabs');
     if (tabs && !tabs.querySelector('[data-ai-action="tab"]')) {
       tabs.insertAdjacentHTML('beforeend', '<button type="button" data-ai-action="tab">AI 专题出题</button>');
