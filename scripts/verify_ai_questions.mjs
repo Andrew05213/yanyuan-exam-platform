@@ -230,13 +230,22 @@ ok("first request inside quota", () => {
   assert.equal(decision.allowed, true);
   assert.equal(decision.remaining, AI_GENERATION_LIMITS.maxPerWindow - 1);
 });
-ok("per-window limit blocks the 7th request", () => {
-  const rows = Array.from({ length: AI_GENERATION_LIMITS.maxPerWindow }, (_, i) => row(i));
+ok("the 10th batch in a rolling 10-minute window is allowed", () => {
+  assert.equal(AI_GENERATION_LIMITS.maxPerWindow, 10);
+  assert.equal(AI_GENERATION_LIMITS.windowSeconds, 600);
+  const decision = evaluateQuota(Array.from({ length: 9 }, (_, i) => row(i)), now);
+  assert.equal(decision.allowed, true);
+  assert.equal(decision.remaining, 0);
+});
+ok("the 11th batch is blocked and reopens at the rolling cutoff", () => {
+  const rows = Array.from({ length: 10 }, (_, i) => row(i));
   const decision = evaluateQuota(rows, now);
   assert.equal(decision.allowed, false);
   assert.equal(decision.reason, "window");
-  assert.ok(decision.retryAfterSeconds > 0 && decision.retryAfterSeconds <= 600);
-  assert.match(quotaMessage(decision), /请求过于频繁/);
+  assert.equal(decision.retryAfterSeconds, 60);
+  assert.match(quotaMessage(decision), /每 10 分钟最多 10 批/);
+  assert.equal(evaluateQuota(rows, now + 59_999).allowed, false);
+  assert.equal(evaluateQuota(rows, now + 60_000).allowed, true);
 });
 ok("old rows outside the window do not count", () => {
   const rows = Array.from({ length: 5 }, (_, i) => row(20 + i));

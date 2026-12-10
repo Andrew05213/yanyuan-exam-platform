@@ -3,7 +3,7 @@
 
 export const AI_GENERATION_LIMITS = {
   windowSeconds: 600,
-  maxPerWindow: 6,
+  maxPerWindow: 10,
   dailySeconds: 86400,
   maxPerDay: 30,
   maxCountPerRequest: 10,
@@ -58,5 +58,5 @@ export function quotaMessage(decision: Extract<QuotaDecision, { allowed: false }
   if (decision.reason === "daily") {
     return `今日 AI 出题次数已用完（每天 ${AI_GENERATION_LIMITS.maxPerDay} 次），请在约 ${Math.ceil(decision.retryAfterSeconds / 3600)} 小时后重试。`;
   }
-  return `请求过于频繁：每 ${minutes} 分钟最多 ${AI_GENERATION_LIMITS.maxPerWindow} 次，请在 ${decision.retryAfterSeconds} 秒后重试。`;
+  return `请求过于频繁：每 ${minutes} 分钟最多 ${AI_GENERATION_LIMITS.maxPerWindow} 批，请在 ${decision.retryAfterSeconds} 秒后重试。`;
 }

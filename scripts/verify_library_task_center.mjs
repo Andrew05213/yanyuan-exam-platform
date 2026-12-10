@@ -141,8 +141,10 @@ try{
  function mockResponse(value){
   model.intercept({path:'/chat/completions',method:'POST'}).reply(200,JSON.stringify({choices:[{finish_reason:'stop',message:{content:JSON.stringify(value)}}],usage:{prompt_tokens:100,completion_tokens:30}}));
  }
- mockResponse({items:[{title:'Shakespeare and the stage',text:'',questions:[{stem:'Which Shakespeare play takes place in Verona and dramatizes a rivalry between two families?',options:['Hamlet','Romeo and Juliet','Macbeth','King Lear'],answer:'B',analysis:'The Montagues and Capulets are the rival families in the Verona setting of Romeo and Juliet.',tag:'Shakespeare'}]}]});
- mockResponse({reviews:[{n:1,ok:true,answer:'B',reason:'The Capulets and Montagues belong to Romeo and Juliet.'}]});
+ const questionFixture={items:[{title:'Shakespeare and the stage',text:'',questions:[{stem:'Which Shakespeare play takes place in Verona and dramatizes a rivalry between two families?',options:['Hamlet','Romeo and Juliet','Macbeth','King Lear'],answer:'B',analysis:'The Montagues and Capulets are the rival families in the Verona setting of Romeo and Juliet.',tag:'Shakespeare'}]}]};
+ const auditFixture={reviews:[{n:1,ok:true,answer:'B',reason:'The Capulets and Montagues belong to Romeo and Juliet.'}]};
+ mockResponse(questionFixture);
+ mockResponse(auditFixture);
  await db.prepare("UPDATE workspace_tasks SET next_at=? WHERE owner_id=? AND kind='ai'").bind(past,user).run();
  const generated=await worker.scheduled({scheduledTime:Date.now(),cron:'*/15 * * * *'});
  assert.equal(generated.outcome,'ok');
@@ -154,6 +156,67 @@ try{
  assert.equal(recovered.body.items[0].title,'Shakespeare and the stage');
  assert.equal((await request('ai-questions?result=1&requestId='+question,other)).body.items,null);
  assert.equal((await request('library-center?category=training&q=Shakespeare')).body.items.length,0);
+
+ // Run simultaneous legitimate submissions against the actual API, with a fake provider.
+ const showcase='qa-showcase', origin={'Content-Type':'application/json','Origin':'https://study.test'};
+ const submit=(id,actor=showcase)=>request('ai-questions',actor,{
+  requestId:id,subject:'英语',topic:'Shakespeare',difficulty:'进阶',type:'literary',count:1,
+ },origin);
+ const settings=await request('ai-questions',showcase);
+ assert.deepEqual(settings.body.limits,{maxCountPerRequest:10,maxPerWindow:10,windowSeconds:600,maxPerDay:30});
+ let generationCalls=0,auditCalls=0,rejectAudit=false;
+ model.intercept({path:'/chat/completions',method:'POST'}).reply(200,async options=>{
+  const payload=await new Response(options.body).json();
+  const isAudit=payload.messages[0].content.startsWith('你是独立审题员。');
+  if(isAudit)auditCalls++;else generationCalls++;
+  const value=isAudit?(rejectAudit?{reviews:[]}:auditFixture):questionFixture;
+  return JSON.stringify({
+   choices:[{finish_reason:'stop',message:{content:JSON.stringify(value)}}],
+   usage:{prompt_tokens:100,completion_tokens:30},
+  });
+ }).persist();
+ const submissions=await Promise.all(Array.from({length:12},(_,i)=>submit('showcase-fixture-'+i)));
+ const admitted=submissions.filter(x=>x.status===200);
+ const limited=submissions.filter(x=>x.status===429);
+ assert.equal(admitted.length,10,JSON.stringify(submissions.map(x=>[x.status,x.body.error])));
+ assert.equal(limited.length,2);
+ assert.ok(limited.every(x=>x.body.limit.reason==='window'&&x.body.retryAfterSeconds>0));
+ assert.deepEqual([generationCalls,auditCalls],[10,10]);
+ const existing=admitted[0].body.requestId;
+ for(const retry of await Promise.all([submit(existing),submit(existing)])){
+  assert.equal(retry.status,200);
+  assert.equal(retry.body.deduplicated,true);
+ }
+ const urlForResult='ai-questions?result=1&requestId='+existing;
+ assert.equal((await request(urlForResult,showcase)).body.items[0].title,questionFixture.items[0].title);
+ assert.equal((await request(urlForResult,other)).body.items,null);
+ assert.deepEqual([generationCalls,auditCalls],[10,10]);
+ const aged=new Date(Date.now()-11*60_000).toISOString();
+ await db.prepare("UPDATE ai_question_jobs SET created_at=? WHERE owner_id=?").bind(aged,showcase).run();
+ assert.equal((await submit('showcase-fixture-window-reset')).status,200);
+ assert.deepEqual([generationCalls,auditCalls],[11,11]);
+ const denied='qa-daily-limit';
+ for(let i=0;i<30;i++){
+  await db.prepare("INSERT INTO ai_question_jobs(id,owner_id,request_hash,status,model,created_at,updated_at) VALUES(?,?,?,'failed',?,?,?)")
+   .bind('old-fixture-'+i,denied,'old-hash','qa-model',aged,aged).run();
+ }
+ const daily=await submit('showcase-fixture-daily',denied);
+ assert.equal(daily.status,429);
+ assert.equal(daily.body.limit.reason,'daily');
+ assert.deepEqual([generationCalls,auditCalls],[11,11]);
+
+ rejectAudit=true;
+ const invalid='showcase-fixture-audit-rejected';
+ const failed=await submit(invalid);
+ assert.equal(failed.status,422);
+ assert.match(failed.body.error,/独立审题未完成.*本次未保存题目/);
+ const stateAfterFailure=await request('ai-questions?result=1&requestId='+invalid,showcase);
+ assert.equal(stateAfterFailure.body.progress.stage,'failed');
+ assert.equal(stateAfterFailure.body.progress.recordedCalls,2);
+ assert.equal(stateAfterFailure.body.progress.failedCalls,1);
+ assert.equal(stateAfterFailure.body.items,null);
+ assert.deepEqual([generationCalls,auditCalls],[12,12]);
+ console.log('PASS: exactly 10 of 12 simultaneous batches; no model calls for blocked/duplicate/recovery requests; rolling and daily caps; failed audit never returns questions.');
 
  const pool=mock.get('https://bkzs.pku.edu.cn'),url='/zslb/bss/index.htm';
  pool.intercept({path:url}).reply(200,'<h1>北京大学招生通知公告页面，用于检查真实 HTML 文本的基线 123456789</h1>');
