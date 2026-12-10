@@ -31,9 +31,20 @@ function setup(){
  return {...api,nodes,screen,ctx,api};
 }
 
-// Anonymous grading must not depend on archive access or fabricate an essay score.
+// Guests get a login hint without any model controls or grading config request.
 {
- const f=setup();
+ const f=setup();let requests=0;f.ctx.fetch=async()=>{requests++;throw Error('unexpected fetch');};
+ for(const kind of ['writing','translation','oral']){
+  const html=f.AIGrading.placeholder(kind);check(html.includes('AI 批改需要登录'),true);check(html.includes('data-ai-grade'),false);
+ }
+ await f.AIGrading.refresh();check(requests,0);
+ f.Hub.renderTask(schools.oralItems[0],'pku');
+ check(f.screen.innerHTML.includes('访客练习 · 不上传'),true);
+ check(f.screen.innerHTML.includes('data-hub="save-attempt"'),false);
+}
+// Member grading controls remain present; subjective grades are not fabricated.
+{
+ const f=setup();f.PublicApp.session.authenticated=true;
  for(const kind of ['writing','translation','oral']){const html=f.AIGrading.placeholder(kind);check(html.includes('正在检查 AI 批改配置'),true);check(html.includes('disabled'),true);check(html.includes('data-ai-grade'),true);}
  check(f.AIGrading.placeholder('translation',{score:0,maxScore:20}).includes('历史录入分数：0 / 20'),true);
  check(f.AIGrading.placeholder('" onmouseover="bad').includes('onmouseover'),false);

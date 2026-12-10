@@ -2,9 +2,10 @@
 const AIGrading={
  enabled:false,info:'正在检查 AI 批改配置…',busy:false,requests:new Map(),
  init(){document.addEventListener('click',event=>{const b=event.target.closest('[data-ai-grade]');if(b)this.grade(b);});window.addEventListener('focus',()=>this.refresh());this.refresh();},
- async refresh(){try{const r=await fetch('/api/ai-grading',{cache:'no-store'}),s=await r.json();this.enabled=!!s.enabled;this.info=s.message||'AI 批改暂时不可用。';}catch{this.info='AI 配置暂时无法读取，请刷新后重试。';}this.buttons();},
+ async refresh(){if(!PublicApp.session.authenticated)return;try{const r=await fetch('/api/ai-grading',{cache:'no-store'}),s=await r.json();this.enabled=!!s.enabled;this.info=s.message||'AI 批改暂时不可用。';}catch{this.info='AI 配置暂时无法读取，请刷新后重试。';}this.buttons();},
  buttons(){document.querySelectorAll('[data-ai-grade]').forEach(b=>{const blocked=b.dataset?.aiGrade==='oral'&&Hub.draft?.answerNeedsReview;b.disabled=this.busy||!this.enabled||!!blocked;b.title=blocked?'请先确认本次作答文字。':this.info;});document.querySelectorAll('.ai-grading-state').forEach(n=>{n.textContent=this.busy?'正在批改，请稍候…':this.info;});},
  placeholder(kind,{score=null,maxScore=100,questionId='',assessment=null}={}){
+  if(!PublicApp.session.authenticated)return '<p class="hub-form-note">可先独立作答并对照参考；AI 批改需要登录。</p>';
   if(!['writing','translation','oral'].includes(kind))kind='writing';
   const label={writing:'作文',translation:'翻译',oral:'口试'}[kind]||'主观题';
   const oral=kind==='oral',blocked=oral&&Hub.draft?.answerNeedsReview;

@@ -13,6 +13,8 @@ const require=createRequire(import.meta.url);
 const wr=createRequire(require.resolve('wrangler')),{Miniflare}=require(wr.resolve('miniflare')),{MockAgent}=require(wr.resolve('undici'));
 const mock=new MockAgent();mock.disableNetConnect();
 let researchCalls=0;
+let guestMode=false;
+const guestApiRequests=[];
 let questionCalls=0,questionPostAttempts=0,interruptedQuestionResponses=0,dropNextQuestionResponse=false;
 function fakeQuestion(result){
  mock.get('https://api.deepseek.com').intercept({path:'/chat/completions',method:'POST'}).reply(()=>{
@@ -55,7 +57,9 @@ const app=createServer(async(req,res)=>{
   const url=new URL(req.url,'http://'+req.headers.host);
   if(url.pathname.startsWith('/api/')){
    const chunks=[];for await(const chunk of req)chunks.push(chunk);
-   const r=await mf.dispatchFetch(url.href,{method:req.method,headers:{...req.headers,'oai-authenticated-user-id':'browser-fixture','oai-authenticated-user-email':'browser-fixture@qa.invalid'},body:chunks.length?Buffer.concat(chunks):undefined});
+   const identity=guestMode?{}:{'oai-authenticated-user-id':'browser-fixture','oai-authenticated-user-email':'browser-fixture@qa.invalid'};
+   if(guestMode)guestApiRequests.push([req.method,url.pathname]);
+   const r=await mf.dispatchFetch(url.href,{method:req.method,headers:{...req.headers,...identity},body:chunks.length?Buffer.concat(chunks):undefined});
    if(url.pathname==='/api/ai-questions'&&req.method==='POST'){
     questionPostAttempts++;
     if(dropNextQuestionResponse){
@@ -103,6 +107,92 @@ try{
  }
  async function js(expression){const r=await send('Runtime.evaluate',{expression,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value;}
  async function until(expr,attempts=120){for(let i=0;i<attempts;i++){try{if(await js(expr))return;}catch(e){if(!/Inspected target navigated or closed|Execution context was destroyed|Cannot find context with specified id/.test(String(e.message)))throw e;}await new Promise(r=>setTimeout(r,100));}throw Error('Timed out: '+expr+' '+await js('document.body.innerText.slice(-900)'));}
+ // This uses a real anonymous session served by the worker, not a fake login flag.
+ async function verifyGuestPractice(){
+  guestMode=true;
+  try{
+   const callsBefore=questionCalls,postsBefore=questionPostAttempts;
+   for(const width of [390,1440]){
+    const nav=hash=>'location.hash='+JSON.stringify(hash);
+    await send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:width===390});
+    await js('window.__previousGuestPage=true');
+    await send('Page.navigate',{url:base+'/?guestTest='+width+'#studio'});
+    await until("!window.__previousGuestPage && document.querySelector('#tier-form') && document.querySelector('.guest-banner')");
+    assert.equal(await js("PublicApp.session.authenticated"),false);
+    assert.equal(await js("!document.querySelector('[data-ai-action=tab]') && document.querySelector('#tier-preset').disabled && document.querySelector('#tier-attempted').disabled"),true);
+    assert.equal(await js(`!!document.querySelector('.guest-banner a[href="#library"]')`),true);
+    await js("document.querySelector('#tier-preview-button').click()");
+    await until("!!document.querySelector('[data-tier-action=generate]')");
+    await js("document.querySelector('[data-tier-action=generate]').click()");
+    await until("!!document.querySelector('.flow-mixed-paper input[type=radio]')");
+    await js(`(()=>{
+     window.confirm=()=>true;
+     const questions=Hub.packet.blocks.flatMap(b=>b.questions).filter(q=>q.kind==='mc');
+     const select=(q,value)=>document.querySelector('input[data-flow-answer="'+q.id+'"][value="'+value+'"]').click();
+     select(questions[0],questions[0].answer);
+     select(questions[1],questions[1].answer==='A'?'B':'A');
+     document.querySelector('[data-flow=submit-mixed]').click();
+    })()`);
+    await until("document.querySelector('.flow-mixed-result')?.textContent.includes('客观分')");
+    assert.equal(await js("StudyFlow.mixedResult.correct===1 && StudyFlow.mixedResult.details.some(q=>q.status==='待订正') && !Hub.writtenMeta"),true);
+    await js(`document.querySelector('#screen a[href="#mistakes"]').click()`);
+    await until("document.querySelector('#screen h1')?.textContent==='错题复习'");
+    await until("document.querySelector('#screen').textContent.includes('道客观题答错或未答')");
+    await js(`document.querySelector('#screen a[href^="#packet/"]').click()`);
+    await until("!!document.querySelector('[data-flow=retry-question]')");
+    await js("document.querySelector('[data-flow=retry-question]').click()");
+    await until("!!document.querySelector('.exam-retry-dialog[open]')");
+    await js("document.querySelector('.exam-retry-dialog [data-return]').click()");
+    await js(nav('oral'));
+    await until("!!document.querySelector('#hub-oral-results a')");
+    await js("document.querySelector('#hub-oral-results a').click()");
+    await until("!!document.querySelector('#hub-answer')");
+    await js(`(()=>{
+     const answer=document.querySelector('#hub-answer');answer.value='Guest public oral response';answer.dispatchEvent(new Event('input',{bubbles:true}));
+     document.querySelector('#hub-task-timer-button').click();
+     document.querySelector('.hub-response .hub-reference summary').click();
+    })()`);
+    assert.equal(await js("Hub.draft.answer==='Guest public oral response' && Hub.timer.running && document.querySelector('.hub-response .hub-reference').open && !document.querySelector('#hub-save-attempt,#hub-oral-audio,[data-ai-grade]') && !!document.querySelector('[data-hub=attempt-export]')"),true);
+    await js(nav('writing'));
+    await until("!!document.querySelector('#guest-writing-answer')");
+    assert.equal(await js("document.querySelector('#guest-writing-topic').options.length===6 && !document.querySelector('#essay-original,[data-ai-grade]')"),true);
+    await js(`(()=>{
+      const answer=document.querySelector('#guest-writing-answer');answer.value='Guest public writing draft';answer.dispatchEvent(new Event('input',{bubbles:true}));
+      document.querySelector('#screen .hub-reference summary').click();
+    })()`);
+    assert.equal(await js("!!document.querySelector('#screen .hub-reference[open] li') && !document.querySelector('#guest-writing-download').disabled"),true);
+    await js("Hub.download=(name,body)=>window.__guestDownload={name,body};document.querySelector('#guest-writing-download').click()");
+    assert.equal(await js("window.__guestDownload.body.includes('Guest public writing draft')"),true);
+    await js(`(()=>{const kind=document.querySelector('#guest-writing-kind');kind.value='translation';kind.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#screen .hub-reference summary').click();})()`);
+    assert.equal(await js("document.querySelector('#guest-writing-topic').options.length===16 && document.querySelector('.guest-writing-prompt').textContent.includes('Translate the following passage') && document.querySelector('#screen .hub-reference[open]').textContent.includes('We hope this laboratory open day')"),true);
+    await js(`(()=>{const kind=document.querySelector('#guest-writing-kind');kind.value='writing';kind.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    assert.equal(await js("document.querySelector('#guest-writing-answer').value"),'Guest public writing draft');
+    await js('window.__previousGuestPage=true');
+    await send('Page.reload');
+    await until("!window.__previousGuestPage && !!document.querySelector('#guest-writing-answer')");
+    assert.equal(await js("document.querySelector('#guest-writing-answer').value"),'');
+    for(const hash of ['saved','essay/qa-private-record','attempt/qa-private-record','packet/qa-private-record']){
+     await js(nav(hash));
+     await until("document.querySelector('#screen .empty-state')?.textContent.includes('登录后保存和查看自己的学习记录')");
+    }
+    console.log('PASS: Chrome guest written practice, retry, oral timer and references, writing/translation, export and draft isolation at width '+width);
+   }
+   const protectedApis=['archive','study-state','exam-imports','question-bank','ai-questions','ai-grading','oral-audio','attachments'];
+   assert.deepEqual(guestApiRequests.filter(([method,url])=>method!=='GET'||protectedApis.some(name=>url==='/api/'+name)),[]);
+   for(const name of ['archive','exam-imports','question-bank','oral-audio','attachments']){
+    const response=await mf.dispatchFetch('https://study.test/api/'+name);
+    assert.equal(response.status,401,name+' stays private');
+   }
+   assert.deepEqual([questionCalls,questionPostAttempts],[callsBefore,postsBefore]);
+  }finally{guestMode=false;}
+  await js('window.__previousGuestPage=true');
+  await send('Page.navigate',{url:base+'/?testMember=1#writing'});
+  await until("!window.__previousGuestPage && !!document.querySelector('#essay-original') && !!document.querySelector('[data-ai-grade=writing]')");
+  assert.equal(await js("PublicApp.session.authenticated && !document.querySelector('#guest-writing-answer')"),true);
+  console.log('PASS: guest flows do not call private or billable APIs; member editor unchanged.');
+ }
+ await verifyGuestPractice();
+ if(!process.argv.includes('--guest-only')){
  // Local lab observations, not production Core Web Vitals.
  await send('Page.addScriptToEvaluateOnNewDocument',{source:`window.__qaVitals={lcp:null,cls:null};for(const type of ['largest-contentful-paint','layout-shift']){try{if(!PerformanceObserver.supportedEntryTypes.includes(type))continue;if(type==='layout-shift')window.__qaVitals.cls=0;new PerformanceObserver(list=>{for(const e of list.getEntries()){if(type==='largest-contentful-paint')window.__qaVitals.lcp=e.startTime;else if(!e.hadRecentInput)window.__qaVitals.cls+=e.value;}}).observe({type,buffered:true});}catch{}}`});
  for(const width of [390,1440]){
@@ -995,6 +1085,7 @@ try{
  console.log('PASS: Chromium desktop/mobile private report preview, DOCX bytes, real print-to-PDF and return navigation.');
  console.log('PASS: Chromium desktop/mobile exam text upload, parse, provenance, reviewed catalog, reload and deletion.');
  console.log('PASS: Chromium desktop/mobile admissions and study planner save, reload, reflection, delete, long-term preferences, weekly preview/save, private graph and references create, search, link, export, edit, delete, reload and navigation.');
+ }
 }finally{
  try{socket?.close();await closeBrowser();}finally{
   app.closeAllConnections();app.close();

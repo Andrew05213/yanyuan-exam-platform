@@ -2,6 +2,31 @@
 const WritingUI={
  draft:null,record:null,worker:null,ocrRunning:false,cancelled:false,dirty:false,uploading:false,photoPage:0,
  init(){window.addEventListener('beforeunload',e=>{if(this.dirty){e.preventDefault();e.returnValue='';}});},
+ // Guest exercises use only the bundled public prompts. Drafts stay in this tab's memory.
+ guestAnswers:new Map(),guestKind:'writing',guestIndex:0,
+ renderGuest(){
+  const kind=this.guestKind,materials=StudyFlow.data[kind==='writing'?'writings':'translations'],e=StudyFlow.e;
+  const material=materials[this.guestIndex],q=material?.questions[0];
+  $('#screen').innerHTML=`<div class="page-heading"><h1>作文与翻译</h1><p>从公开题库选题、独立作答，再对照写作提纲或参考译文。</p></div>
+  <div class="notice guest-banner">访客作答仅保留在当前网页，刷新或关闭后清空。可下载原稿；登录后可使用拍照录入、AI 批改和云端档案。</div>
+  <section class="hub-panel hub-form"><div class="hub-form-pair">
+  <label>练习类型<select id="guest-writing-kind"><option value="writing" ${kind==='writing'?'selected':''}>英语作文</option><option value="translation" ${kind==='translation'?'selected':''}>双向笔译</option></select></label>
+  <label>题目<select id="guest-writing-topic">${materials.map((item,i)=>`<option value="${i}" ${i===this.guestIndex?'selected':''}>${e(kind==='writing'?item.questions[0]?.prompt||item.title:item.title)}</option>`).join('')}</select></label>
+  </div>${q?`<article class="guest-writing-prompt"><h2>本题要求</h2>${Hub.paragraphs(q.stem)}${q.text?Hub.paragraphs(q.text):''}<p class="hub-source-note">来源：${e(material.source)}</p></article>
+  <label>我的作答<textarea id="guest-writing-answer" rows="10" maxlength="40000" placeholder="请在这里独立作答"></textarea></label>
+  <div class="toolbar"><button class="btn secondary" type="button" id="guest-writing-download">下载作答</button>${PublicApp.loginLink('登录使用档案与批改')}</div>
+  <details class="hub-reference"><summary>${kind==='writing'?'展开写作提纲':'展开参考译文'}</summary>
+  ${q.reference?Hub.paragraphs(q.reference):''}${q.guide?.length?`<ol>${q.guide.map(step=>`<li>${e(step)}</li>`).join('')}</ol>`:''}
+  ${q.learningPoints?.length?`<ul>${q.learningPoints.map(point=>`<li>${e(point)}</li>`).join('')}</ul>`:''}${Hub.paragraphs(q.analysis)}</details>`:'<p>暂时没有可用题目。</p>'}</section>`;
+  $('#guest-writing-kind').onchange=event=>{this.guestKind=event.target.value;this.guestIndex=0;this.renderGuest();$('#guest-writing-kind').focus();};
+  $('#guest-writing-topic').onchange=event=>{this.guestIndex=Number(event.target.value);this.renderGuest();$('#guest-writing-topic').focus();};
+  if(!q)return;
+  const answer=$('#guest-writing-answer'),download=$('#guest-writing-download');
+  answer.value=this.guestAnswers.get(material.materialId)||'';
+  download.disabled=!answer.value.trim();
+  answer.oninput=()=>{this.guestAnswers.set(material.materialId,answer.value);download.disabled=!answer.value.trim();};
+  download.onclick=()=>Hub.download('和知AI-访客作答.txt',[q.stem,q.text,'我的作答：\n'+answer.value].filter(Boolean).join('\n\n'),'text/plain;charset=utf-8');
+ },
  blank(){return {schema:1,kind:'writing',schoolId:Hub.school||'pku',title:'',prompt:'',wordLimit:'',originalText:'',images:[],textConfirmed:false,status:'draft'};},
  async renderHome(){
   if(!this.draft)this.draft=this.blank();this.renderEditor();await this.search();
