@@ -69,6 +69,7 @@ const suites=[
  'verify_merge_features.mjs',
  'verify_ai_grading.mjs',
  'verify_ai_questions.mjs',
+ 'verify_ai_generation_recovery.mjs',
  'verify_exam_quality.mjs',
  'verify_study_features.mjs',
  'verify_oral_analysis.mjs',

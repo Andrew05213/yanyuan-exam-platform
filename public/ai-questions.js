@@ -6,6 +6,9 @@
  * then stored through /api/question-bank (owner-scoped D1 rows). */
 'use strict';
 
+const aiSubmissionTimeoutMs=225000;
+const aiReconciliationTimeoutMs=235000;
+
 const englishAITypes = [
   ['reading','英语阅读',[3,4,5]], ['cloze','完形填空',[5,8,10]], ['gap-seven','七选五',[1]],
   ['literary','英语文学与文化常识',[1,3,5]], ['writing','作文',[1,2]], ['correction','改错',[1,3,5]],
@@ -20,6 +23,8 @@ const AIStudio = {
     active: false,
     previewMode: 'practice',
     progressTimer: null,
+    progressWatch: null,
+    generation: null,
     progress: null,
     formDraft: null,
     formOwner: null,
@@ -65,6 +70,10 @@ const AIStudio = {
 
   attach() {
     const owner=typeof PublicApp!=='undefined'?PublicApp.session?.userId||'':'';
+    if(this.state.generation && this.state.generation.owner!==owner){
+      this.stopProgress();
+      Object.assign(this.state,{generation:null,busy:false,requestId:null,requestKey:null,progress:null,notice:''});
+    }
     if(this.state.formOwner!==null&&this.state.formOwner!==owner){this.state.formDraft=null;this.state.formOwner=null;this.state.notice='';}
     const screen = document.getElementById('screen');
     const form = document.getElementById('tier-form');
@@ -308,68 +317,127 @@ const AIStudio = {
     this.captureForm();
     this.state.lastRequest = { ...payload, minutes };
     this.state.requestMinutes = minutes;
-    const requestKey = JSON.stringify(payload);
-    if (this.state.requestKey !== requestKey || !this.state.requestId) {
-      this.state.requestKey = requestKey;
-      this.state.requestId = crypto.randomUUID();
+    const requestKey = this.generationKey(payload);
+    const saved = typeof AIGenerationRecovery!=='undefined' ? AIGenerationRecovery.read() : null;
+    const id = this.state.requestKey===requestKey && this.state.requestId ||
+      (saved && saved.pending!==false && this.generationKey(saved.config)===requestKey ? saved.id : null);
+    if(id){
+      // The previous POST may have reached the model; never resubmit it to check.
+      this.resumeGeneration(id,requestKey);
+      return;
     }
-    if(typeof AIGenerationRecovery!=='undefined'){AIGenerationRecovery.remember(this.state.requestId,{...payload,minutes});AIGenerationRecovery.attach();}
-    this.showError('');
-    this.state.busy = true;
-    this.state.notice = '正在提交出题请求…';
-    this.state.progress=null;
-    this.state.items=[];this.state.selected=new Set();this.state.previewMode='practice';
-    this.watchProgress(this.state.requestId);
-    this.setStatus(this.state.notice);
-    const button = document.getElementById('ai-generate');
-    if (button) {
-      button.disabled = true;
-      button.textContent = '生成中…';
+    const generation = this.beginGeneration(crypto.randomUUID(),requestKey);
+    if(typeof AIGenerationRecovery!=='undefined'){
+      AIGenerationRecovery.remember(generation.id,{...payload,minutes});
+      AIGenerationRecovery.attach();
     }
-    this.renderPreview();
+    generation.postPending=true;
+    this.watchProgress(generation);
     try {
-      const response = await this.request('/api/ai-questions', {
-        method: 'POST',
-        body: { ...payload, requestId: this.state.requestId },
-        timeout: 205000,
+      const response = await this.request('/api/ai-questions',{
+        method:'POST',body:{...payload,requestId:generation.id},timeout:aiSubmissionTimeoutMs,
       });
-      this.state.items = response.items || [];
-      this.state.selected = new Set(this.state.items.map((item) => item.id));
-      this.state.meta = response;
-      this.state.progress=response.progress||this.state.progress;
-      this.state.requestId = null;
-      this.state.requestKey = null;
-      const quota = response.quota;
-      const quotaText = (quota ? ` · 本时段剩余 ${quota.remaining} 批` : '') + this.progressText(response.progress)+(typeof AIGenerationRecovery!=="undefined"?" · "+AIGenerationRecovery.costText(response.progress):"");
-      const dedupe = response.deduplicated ? '（重复请求，已复用结果）' : '';
-      this.state.notice = `已生成 ${this.state.items.reduce((n, item) => n + item.questions.length, 0)} 题 · ${response.model} · ${(response.elapsedMs / 1000).toFixed(1)} 秒 · 待审核${quotaText}${dedupe}`;
-      this.showError('');
-    } catch (error) {
-      if (error.status && !(error.status===409&&Number(error.data?.retryAfterSeconds)>0)) {
-        this.state.requestId = null;
-        this.state.requestKey = null;
+      generation.postPending=false;
+      if(!this.isCurrentGeneration(generation))return;
+      if(!this.acceptGeneration(generation,response,false))this.checkAfterDisconnect(generation);
+    } catch(error){
+      generation.postPending=false;
+      if(!this.isCurrentGeneration(generation))return;
+      const progress=error.data?.progress;
+      const retryAfter=Number(error.data?.retryAfterSeconds);
+      // A transport/gateway failure does not establish that the server stopped.
+      // An explicit server rejection or a failed job does.
+      if(progress?.stage==='failed'||(error.status>=400&&error.status<500&&!(error.status===409&&retryAfter>0))){
+        this.failGeneration(generation,error.message,progress);
+        if(error.status===429)this.startCooldown(Number.isFinite(retryAfter)&&retryAfter>0?retryAfter:30);
+      }else{
+        this.checkAfterDisconnect(generation);
       }
-      const progress=error.data?.progress||this.state.progress;
-      this.showError(error.message + this.progressText(progress) + '；已保留出题设置。' + (error.status?'':' 网络中断时服务端可能仍在处理，重试将复用请求编号。'), true);
-      this.state.items = [];
-      this.state.selected = new Set();
-      this.state.notice = '';
-      const retryAfter = Number(error.data?.retryAfterSeconds);
-      if (error.status === 429 || (error.status === 409 && retryAfter > 0)) {
-        this.startCooldown(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 30);
-      }
-    } finally {
-      this.stopProgress();
-      this.state.busy = false;
-      const cooling = Date.now() < (this.state.cooldownUntil || 0);
-      const currentButton=document.getElementById('ai-generate');
-      if (currentButton) {
-        currentButton.disabled = cooling || !(this.state.status?.ready);
-        currentButton.textContent = '生成题目';
-      }
-      if (!cooling) this.setStatus(this.state.notice);
-      this.renderPreview();
     }
+  },
+
+  generationKey(payload){
+    return JSON.stringify([payload.subject,payload.topic,payload.difficulty,payload.type,Number(payload.count),payload.focus||'',payload.words||'']);
+  },
+
+  generationOwner(){
+    return typeof PublicApp!=='undefined'?PublicApp.session?.userId||'':'';
+  },
+
+  beginGeneration(id,key){
+    // The reconciliation window is bounded even if the submission never replies.
+    const generation={id,owner:this.generationOwner(),deadline:Date.now()+aiReconciliationTimeoutMs};
+    Object.assign(this.state,{generation,requestId:id,requestKey:key,busy:true,progress:null,notice:'正在提交出题请求…'});
+    this.showError('');
+    this.syncGenerationButton();
+    this.setStatus(this.state.notice);
+    return generation;
+  },
+
+  isCurrentGeneration(generation){
+    return this.state.generation===generation&&generation.owner===this.generationOwner();
+  },
+
+  syncGenerationButton(){
+    const button=document.getElementById('ai-generate');
+    if(!button||Date.now()<this.state.cooldownUntil)return;
+    button.disabled=this.state.busy||!this.state.status?.ready;
+    button.textContent=this.state.busy?'生成中…':'生成题目';
+  },
+
+  resumeGeneration(id,key){
+    if(this.state.busy)return;
+    const generation=this.beginGeneration(id,key);
+    this.checkAfterDisconnect(generation);
+  },
+
+  checkAfterDisconnect(generation){
+    this.state.notice='正在核对原出题任务，不会重新调用模型…';
+    this.setStatus(this.state.notice);
+    this.watchProgress(generation,0);
+  },
+
+  endGeneration(generation,settled){
+    this.stopProgress();
+    Object.assign(this.state,{generation:null,busy:false});
+    if(settled){
+      Object.assign(this.state,{requestId:null,requestKey:null});
+      if(typeof AIGenerationRecovery!=='undefined')AIGenerationRecovery.settle(generation.id);
+    }
+    this.syncGenerationButton();
+    this.setStatus(this.state.notice);
+    this.renderPreview();
+  },
+
+  acceptGeneration(generation,response,recovered){
+    if(!Array.isArray(response.items)||!response.items.length)return false;
+    this.state.items=response.items;
+    this.state.selected=new Set(response.items.map(item=>item.id));
+    this.state.previewMode='practice';
+    this.state.meta=response;
+    this.state.progress=response.progress||this.state.progress;
+    const details=this.progressText(this.state.progress);
+    const cost=typeof AIGenerationRecovery!=='undefined'?AIGenerationRecovery.costText(this.state.progress):'';
+    const quota=response.quota?' · 本时段剩余 '+response.quota.remaining+' 批':'';
+    const elapsed=Number.isFinite(response.elapsedMs)?' · '+(response.elapsedMs/1000).toFixed(1)+' 秒':'';
+    const count=response.items.reduce((n,item)=>n+item.questions.length,0);
+    this.state.notice=(recovered?'已取回 ':'已生成 ')+count+' 题 · '+response.model+elapsed+' · 待审核'+quota+details+(cost?' · '+cost:'');
+    this.showError('');
+    this.endGeneration(generation,true);
+    return true;
+  },
+
+  failGeneration(generation,message,progress){
+    this.state.progress=progress||this.state.progress;
+    this.state.notice='出题未完成';
+    this.showError(message+this.progressText(this.state.progress)+'；已保留出题设置。',true);
+    this.endGeneration(generation,true);
+  },
+
+  pauseGeneration(generation,message){
+    this.state.notice='暂未取回出题结果';
+    this.showError(message+' 可点「读取上次任务」继续核对，不会重新调用模型。');
+    this.endGeneration(generation,false);
   },
 
   startCooldown(seconds) {
@@ -604,23 +672,59 @@ const AIStudio = {
     return progress && Number.isInteger(progress.recordedCalls) ? ' · 本次已登记 '+progress.recordedCalls+' 次模型调用（不等同实际计费）'+(progress.unconfirmedCalls?'，其中 '+progress.unconfirmedCalls+' 次结果待确认':'') : ' · 模型调用次数暂不可确认';
   },
 
-  watchProgress(id) {
+  watchProgress(generation,delay=1000){
     this.stopProgress();
+    const watch={};
+    this.state.progressWatch=watch;
+    const current=()=>this.state.progressWatch===watch&&this.isCurrentGeneration(generation);
     const poll=async()=>{
+      if(!current())return;
+      if(Date.now()>=generation.deadline){
+        this.pauseGeneration(generation,'暂时无法确认原任务是否完成。');
+        return;
+      }
       try{
-        const progress=await this.request('/api/ai-questions?requestId='+encodeURIComponent(id),{timeout:8000});
-        if(!this.state.busy||this.state.requestId!==id)return;
+        const response=await this.readGeneration(generation.id,8000);
+        if(!current())return;
+        const progress=response.progress||{};
         this.state.progress=progress;
-        const labels={waiting:'正在提交出题请求',generating:'第一阶段：正在出题',validating:'正在检查题目结构与质量',auditing:'第二阶段：正在独立审题',complete:'出题完成，正在接收结果',failed:'出题未完成，正在接收错误详情',interrupted:'任务可能中断，正在等待结果'};
-        this.state.notice=(labels[progress.stage]||'正在处理')+this.progressText(progress);
+        if(progress.stage==='complete'&&this.acceptGeneration(generation,response,true))return;
+        if(progress.stage==='failed'){
+          this.failGeneration(generation,progress.error||'原任务失败。',progress);
+          return;
+        }
+        if(progress.stage==='interrupted'&&!generation.postPending){
+          this.pauseGeneration(generation,'原任务可能中断，尚未查到已保存题目。');
+          return;
+        }
+        const labels={waiting:'正在核对服务器是否收到任务',generating:'第一阶段：正在出题',validating:'正在检查题目结构与质量',auditing:'第二阶段：正在独立审题',complete:'出题完成，正在取回结果',interrupted:'正在确认原任务是否中断'};
+        this.state.notice=(labels[progress.stage]||'正在核对原任务')+this.progressText(progress);
         this.setStatus(this.state.notice);
-      }catch{/* A failed status poll is not a failed generation. */}
-      finally{if(this.state.busy&&this.state.requestId===id)this.state.progressTimer=setTimeout(poll,2000);}
+      }catch(error){
+        if(current()){
+          if(error.status===401||error.status===403){
+            this.pauseGeneration(generation,'当前登录状态无法读取原任务。');
+            return;
+          }
+          this.state.notice='状态暂时无法读取，正在核对原任务…';
+          this.setStatus(this.state.notice);
+        }
+      }finally{
+        if(current())this.state.progressTimer=setTimeout(poll,Math.min(2000,Math.max(0,generation.deadline-Date.now())));
+      }
     };
-    this.state.progressTimer=setTimeout(poll,1000);
+    this.state.progressTimer=setTimeout(poll,delay);
   },
 
-  stopProgress(){clearTimeout(this.state.progressTimer);this.state.progressTimer=null;},
+  readGeneration(id,timeout){
+    return this.request('/api/ai-questions?'+new URLSearchParams({requestId:id,result:'1'}),{timeout});
+  },
+
+  stopProgress(){
+    clearTimeout(this.state.progressTimer);
+    this.state.progressTimer=null;
+    this.state.progressWatch=null;
+  },
 
   renderPreview() {
     const box = document.getElementById('ai-preview');
@@ -755,7 +859,11 @@ const AIStudio = {
         credentials: 'same-origin',
         signal: controller.signal,
       });
-      if (!response.headers.get('content-type')?.includes('application/json')) throw Error('连接需要重新登录，请刷新页面后重试。');
+      if (!response.headers.get('content-type')?.includes('application/json')) {
+        const error=Error(response.status>=500?'网关暂未返回有效结果。':'无法读取服务器响应，请检查连接和登录。');
+        if(!response.ok)error.status=response.status;
+        throw error;
+      }
       const data = await response.json();
       if (!response.ok) {
         const error = Error(data.error || '操作未完成');
@@ -765,7 +873,7 @@ const AIStudio = {
       }
       return data;
     } catch (error) {
-      if (error.name === 'AbortError') throw Error('请求超时，可重试；已生成的题目与表单内容不会丢失。');
+      if (error.name === 'AbortError') throw Error('请求超时，服务器状态需要核对。');
       throw error;
     } finally {
       clearTimeout(timer);
@@ -784,7 +892,13 @@ const AIStudio = {
     if (!button) return;
     const action = button.dataset.aiAction;
     if(action==='recover'&&typeof AIGenerationRecovery!=='undefined'){await AIGenerationRecovery.recover(this);return;}
-    if(action==='forget-recovery'&&typeof AIGenerationRecovery!=='undefined'&&!this.state.busy){AIGenerationRecovery.forget();AIGenerationRecovery.attach();return;}
+    if(action==='forget-recovery'&&typeof AIGenerationRecovery!=='undefined'&&!this.state.busy){
+      if(AIGenerationRecovery.read()?.pending!==false&&!confirm('原任务可能仍在处理。清除后，再生成可能产生新的模型用量。确定清除吗？'))return;
+      AIGenerationRecovery.forget();AIGenerationRecovery.attach();
+      Object.assign(this.state,{requestId:null,requestKey:null,notice:''});
+      this.showError('');this.setStatus('');
+      return;
+    }
     if (action === 'back') {
       this.state.active = false;
       this.applyVisibility();

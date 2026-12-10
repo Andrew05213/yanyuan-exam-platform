@@ -250,8 +250,9 @@ export async function executeQuestions(user:Principal,body:any,request?:Request)
           since:new Date(now-AI_GENERATION_LIMITS.dailySeconds*1000).toISOString(),
           limit:AI_GENERATION_LIMITS.maxPerDay,
         },{template:"question-audit-v1",source:{kind:"question-job",id}});
-      } catch {
-        throw new AccessError("独立审题未通过或模型审核未完成；本次不保存题目，请减少题量后重试。",422);
+      } catch(error) {
+        const reason=error instanceof AccessError ? error.message : "审题服务未返回可用结果。";
+        throw new AccessError(`独立审题未完成：${reason} 本次未保存题目。`,422);
       }
     }
     if(selection&&sources&&request){const current=await loadGroundSources(request,user.id,selection);if(await groundFingerprint(current)!==await groundFingerprint(sources))throw new AccessError("生成期间材料已变化，请重新预览。",409);}
