@@ -13,6 +13,13 @@ const require=createRequire(import.meta.url);
 const wr=createRequire(require.resolve('wrangler')),{Miniflare}=require(wr.resolve('miniflare')),{MockAgent}=require(wr.resolve('undici'));
 const mock=new MockAgent();mock.disableNetConnect();
 let researchCalls=0;
+let questionCalls=0,questionPostAttempts=0,interruptedQuestionResponses=0,dropNextQuestionResponse=false;
+function fakeQuestion(result){
+ mock.get('https://api.deepseek.com').intercept({path:'/chat/completions',method:'POST'}).reply(()=>{
+  questionCalls++;
+  return {statusCode:200,data:JSON.stringify({choices:[{finish_reason:'stop',message:{content:JSON.stringify(result)}}],usage:{prompt_tokens:55,completion_tokens:20}})};
+ });
+}
 function fakeResearch(result){mock.get('https://api.deepseek.com').intercept({path:'/chat/completions',method:'POST'}).reply(()=>{researchCalls++;return {statusCode:200,data:JSON.stringify({choices:[{finish_reason:'stop',message:{content:JSON.stringify(result)}}],usage:{prompt_tokens:100,prompt_cache_hit_tokens:40,completion_tokens:20}})};});}
 const server=path.resolve('dist/server');
 const modules=['index.js',...readdirSync(server,{recursive:true}).filter(f=>/\.m?js$/.test(f)&&f!=='index.js')];
@@ -49,6 +56,18 @@ const app=createServer(async(req,res)=>{
   if(url.pathname.startsWith('/api/')){
    const chunks=[];for await(const chunk of req)chunks.push(chunk);
    const r=await mf.dispatchFetch(url.href,{method:req.method,headers:{...req.headers,'oai-authenticated-user-id':'browser-fixture','oai-authenticated-user-email':'browser-fixture@qa.invalid'},body:chunks.length?Buffer.concat(chunks):undefined});
+   if(url.pathname==='/api/ai-questions'&&req.method==='POST'){
+    questionPostAttempts++;
+    if(dropNextQuestionResponse){
+     assert.equal(r.status,200,'the worker must first store the real result');
+     await r.arrayBuffer();
+     dropNextQuestionResponse=false;
+     interruptedQuestionResponses++;
+     res.writeHead(504,{'Content-Type':'text/plain'});
+     res.end('Isolated test: the upstream response was lost at the gateway.');
+     return;
+    }
+   }
    res.writeHead(r.status,Object.fromEntries(r.headers));res.end(Buffer.from(await r.arrayBuffer()));return;
   }
   const file=path.resolve('dist/client','.'+(['/literature','/humanities','/reading-notes'].includes(url.pathname)?'/literature-app/index.html':url.pathname==='/'?'/index.html':url.pathname));
@@ -943,6 +962,33 @@ try{
 
 
 
+ }
+ // Keep recovery fixtures out of the earlier shared workspace/usage checks.
+ for(const width of [390,1440]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:width===390});
+  // Drop the submission response at the gateway, after the real worker has
+  // stored the result. The browser must recover with GET and without retrying POST.
+  const fromPosts=questionPostAttempts,fromCalls=questionCalls,fromDrops=interruptedQuestionResponses;
+  const questionLabel='Verona stage fixture '+width;
+  fakeQuestion({items:[{title:questionLabel,text:'',questions:[{
+    stem:'Which Shakespeare play takes place in Verona and dramatizes a rivalry between two families?',
+    options:['Hamlet','Romeo and Juliet','Macbeth','King Lear'],answer:'B',
+    analysis:'The Montagues and Capulets are the rival families in the Verona setting of Romeo and Juliet.',tag:'Shakespeare',
+  }]}]});
+  fakeQuestion({reviews:[{n:1,ok:true,answer:'B',reason:'The Capulets and Montagues belong to Romeo and Juliet.'}]});
+  dropNextQuestionResponse=true;
+  await send('Page.navigate',{url:base+'/?aiStudio=1&testViewport='+width+'#studio'});
+  await until("!!document.querySelector('#ai-generate') && !document.querySelector('#ai-generate').disabled && !document.querySelector('#ai-studio').hidden");
+  await js(`(()=>{const type=document.querySelector('#ai-type');type.value='literary';type.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#ai-count').value='1';document.querySelector('#ai-topic').value='Shakespeare network fixture ${width}';document.querySelector('#ai-form').requestSubmit();})()`);
+  await until("document.querySelector('#ai-status')?.textContent.includes('已取回 1 题') && document.querySelector('#ai-preview')?.textContent.includes("+JSON.stringify(questionLabel)+")");
+  assert.deepEqual([questionPostAttempts-fromPosts,questionCalls-fromCalls,interruptedQuestionResponses-fromDrops],[1,2,1]);
+  await js('window.__previousQuestionPage=true');
+  await send('Page.reload',{ignoreCache:true});
+  await until("!window.__previousQuestionPage && !!document.querySelector('[data-ai-action=recover]') && !document.querySelector('#ai-recovery').hidden && !document.querySelector('#ai-studio').hidden");
+  await js("document.querySelector('[data-ai-action=recover]').click()");
+  await until("document.querySelector('[data-ai-recovery-status]')?.textContent.includes('已恢复完成') && document.querySelector('#ai-preview')?.textContent.includes("+JSON.stringify(questionLabel)+")");
+  assert.deepEqual([questionPostAttempts-fromPosts,questionCalls-fromCalls],[1,2]);
+  console.log('PASS: Chromium topic generation automatically recovers a 504, and reload restores the same batch without another model call at width '+width);
  }
  mock.assertNoPendingInterceptors();assert.equal(researchCalls,10);
  console.log('PASS: Chromium deep research preview, mock analysis, citation, review, expansion and reload.');

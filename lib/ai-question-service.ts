@@ -40,6 +40,15 @@ function quotaPayload(decision: Awaited<ReturnType<typeof quotaFor>> | null) {
   };
 }
 
+function quotaRejected(decision: Extract<Awaited<ReturnType<typeof quotaFor>>, { allowed:false }>) {
+  return reply({
+    error:quotaMessage(decision),
+    retryable:true,
+    retryAfterSeconds:decision.retryAfterSeconds,
+    limit:{...quotaPayload(decision),reason:decision.reason},
+  },429);
+}
+
 function jobId(userId: string, requestId: string) {
   return textHash(`${userId}|${requestId}`).then((hash) => `gen-${hash}`);
 }
@@ -195,25 +204,21 @@ export async function executeQuestions(user:Principal,body:any,request?:Request)
 
     const now = Date.now();
     const quota = await quotaFor(user.id, now);
-    if (!quota.allowed) {
-      return reply(
-        {
-          error: quotaMessage(quota),
-          retryable: true,
-          retryAfterSeconds: quota.retryAfterSeconds,
-          limit: { ...quotaPayload(quota), reason: quota.reason },
-        },
-        429,
-      );
-    }
+    if (!quota.allowed) return quotaRejected(quota);
 
     const target = groundTarget||await studyAIProvider('question-generation');
     const {provider} = target;
     const stamp = new Date(now).toISOString();
     try {
       const result = await db
-        .prepare("INSERT INTO ai_question_jobs(id,owner_id,request_hash,status,model,created_at,updated_at) VALUES(?,?,?,'pending',?,?,?)")
-        .bind(id, user.id, requestHash, provider.model, stamp, stamp)
+        // Check and reserve in one database write so simultaneous tabs share one cap.
+        .prepare(`INSERT INTO ai_question_jobs(id,owner_id,request_hash,status,model,created_at,updated_at)
+          SELECT ?,?,?,'pending',?,?,?
+          WHERE (SELECT COUNT(*) FROM ai_question_jobs WHERE owner_id=? AND created_at>?)<?
+            AND (SELECT COUNT(*) FROM ai_question_jobs WHERE owner_id=? AND created_at>?)<?`)
+        .bind(id,user.id,requestHash,provider.model,stamp,stamp,
+          user.id,new Date(now-AI_GENERATION_LIMITS.windowSeconds*1000).toISOString(),AI_GENERATION_LIMITS.maxPerWindow,
+          user.id,new Date(now-AI_GENERATION_LIMITS.dailySeconds*1000).toISOString(),AI_GENERATION_LIMITS.maxPerDay)
         .run();
       if (!result.meta.changes) {
         const concurrent = await db.prepare("SELECT * FROM ai_question_jobs WHERE id=? AND owner_id=?").bind(id, user.id).first<any>();
@@ -222,7 +227,9 @@ export async function executeQuestions(user:Principal,body:any,request?:Request)
           if (cached instanceof Response) return cached;
           return reply({ ...cached, progress:await jobProgress(user.id,id).catch(()=>null), requestId: body.requestId, deduplicated: true, quota: quotaPayload(quota) });
         }
-        return reply({ error: "相同请求正在生成，请稍候再试。", retryable: true, retryAfterSeconds: 5 }, 409);
+        const latestQuota=await quotaFor(user.id,now);
+        if(!latestQuota.allowed)return quotaRejected(latestQuota);
+        return reply({error:"无法创建出题任务，请稍后重试。",retryable:true},503);
       }
     } catch {
       const concurrent = await db.prepare("SELECT * FROM ai_question_jobs WHERE id=? AND owner_id=?").bind(id, user.id).first<any>();
@@ -250,8 +257,9 @@ export async function executeQuestions(user:Principal,body:any,request?:Request)
           since:new Date(now-AI_GENERATION_LIMITS.dailySeconds*1000).toISOString(),
           limit:AI_GENERATION_LIMITS.maxPerDay,
         },{template:"question-audit-v1",source:{kind:"question-job",id}});
-      } catch {
-        throw new AccessError("独立审题未通过或模型审核未完成；本次不保存题目，请减少题量后重试。",422);
+      } catch(error) {
+        const reason=error instanceof AccessError ? error.message : "审题服务未返回可用结果。";
+        throw new AccessError(`独立审题未完成：${reason} 本次未保存题目。`,422);
       }
     }
     if(selection&&sources&&request){const current=await loadGroundSources(request,user.id,selection);if(await groundFingerprint(current)!==await groundFingerprint(sources))throw new AccessError("生成期间材料已变化，请重新预览。",409);}
