@@ -11,6 +11,11 @@ const require = createRequire(import.meta.url)
 const { Miniflare } = require(createRequire(require.resolve('wrangler')).resolve('miniflare'))
 const current = resolve('dist/server')
 const previous = process.argv[2] ? resolve(process.argv[2]) : current
+// Historical builds #136 and #137 shipped with 0036. The default and #135
+// start at 0035. Only transition forward, never reapply the ALTER TABLE.
+const before = process.argv[3] ?? '0035'
+assert.ok(['0035', '0036'].includes(before) && process.argv.length <= 4, 'Expected baseline 0035 or 0036')
+const firstPending = Number(before) + 1
 const dir = mkdtempSync(join(tmpdir(), 'hezhi-roll-'))
 let active = join(dir, 'live')
 const migrations = readdirSync('drizzle')
@@ -81,6 +86,29 @@ async function send(path, body, method = body ? 'POST' : 'GET', status = 200, us
   assert.match(response.headers.get('cache-control') ?? '', /no-store/)
   return path.includes('?original=') ? response.text() : response.json()
 }
+// Exercise the actual planner route on both sides of 0036. Keep this row
+// separate from the eight hashes, since a deliberate reschedule changes it.
+const day = offset => new Date(Date.now() + (8 + offset * 24) * 3600000).toISOString().slice(0,10)
+const plans = '/api/study-plans'
+const reviewSource = 'rollback-review'
+async function reviewItem() {
+  const payload = await send(plans+'?date='+day(0))
+  const item = payload.candidates.find(x => x.sourceId === reviewSource)
+  assert.ok(item)
+  return item
+}
+async function reschedule(version, offset) {
+  const task = await reviewItem()
+  assert.equal(task.rescheduleVersion,version)
+  const due = day(offset)
+  const result = await send(plans,{action:'reschedule',taskId:task.id,date:day(0),due,rescheduleVersion:version})
+  assert.ok(result.rescheduleVersion && result.rescheduleVersion !== version)
+  assert.equal((await reviewItem()).due,due)
+  return result.rescheduleVersion
+}
+async function mappedSource() {
+  return (await db.prepare('SELECT source_id FROM study_review_reschedules WHERE user_id=?').bind(owner).first()).source_id
+}
 async function snapshot() {
   const tables = [
     'entries',
@@ -137,7 +165,11 @@ try {
   assert.equal(migrations[37], '0037_research_index.sql')
   assert.equal(migrations[38], '0038_research_incremental.sql')
   await boot(previous)
-  await migrate(0, 36)
+  await migrate(0, firstPending)
+  const stamp = new Date().toISOString()
+  await db.prepare('INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)')
+    .bind(reviewSource,owner,'error-set','pku','回退复习','{}',stamp,stamp).run()
+  const originalSchedule = await reschedule(null,1)
   await send(drafts, { revision: 0, draft })
   await send(notes, note, 'PUT')
   attachment = (await send(dh + '?mode=original', body)).id
@@ -158,7 +190,11 @@ try {
   originalShape = await snapshot()
   await boot(current)
   await verify(1)
-  await migrate(36)
+  assert.equal((await reviewItem()).rescheduleVersion,originalSchedule)
+  await migrate(firstPending)
+  assert.equal(await mappedSource(),before === '0035' ? null : reviewSource)
+  const upgradedSchedule = await reschedule(originalSchedule,2)
+  assert.equal(await mappedSource(),reviewSource)
   await verifyIndex('测试项目', 1)
   assert.equal(await snapshot(), originalShape)
   await send(notes, { ...note, revision: 1, content: '新版内容' }, 'PUT')
@@ -226,6 +262,8 @@ try {
   await verifyIndex('测试项目', 1)
   // Exercise a real write through the previous API on the restored copy.
   await boot(previous)
+  const restoredSchedule = await reschedule(upgradedSchedule,3)
+  assert.equal(await mappedSource(),reviewSource)
   const patch = { action: 'update', id: project, revision: 1, title: '恢复副本', question: '如何校读？', description: '' }
   // Legacy clients do not send a request ID. Their write acknowledgment
   // only includes ok and id. Read back the revision from the project API.
@@ -235,6 +273,8 @@ try {
   await verifyIndex(patch.title, 2)
   await boot(current)
   await verify(2)
+  assert.equal((await reviewItem()).rescheduleVersion,restoredSchedule)
+  assert.equal(await mappedSource(),reviewSource)
   await verifyIndex(patch.title, 2)
   assert.equal((await send(projects + '?id=' + project)).project.title, patch.title)
   active = original
@@ -242,10 +282,12 @@ try {
   await verify(2)
   await verifyIndex('测试项目', 1)
   assert.equal(await snapshot(), upgradedShape)
+  assert.equal((await reviewItem()).rescheduleVersion,upgradedSchedule)
+  console.log('PASS: planner API rescheduling across schema upgrade, old Worker write on restored copy and source preservation.')
   console.log(
     'PASS: ' +
       (previous === current ? 'current worker with legacy schema' : 'two independent worker builds') +
-      ' on ephemeral D1/R2, upgrade, stopped backup, independent restore, stale write refusal, exact replay and rollback write. Eight original tables unchanged.',
+      ' from ' + before + ' on ephemeral D1/R2, upgrade, stopped backup, independent restore, stale write refusal, exact replay and rollback write. Eight original tables unchanged.',
   )
 } finally {
   try {
