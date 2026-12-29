@@ -62,8 +62,8 @@ var StudyRoutes = (() => {
   register(["records", "paper", "fixed-review"], ["bank", "fixedView"]);
   register(["mistakes"], ["workflows", "schools", "bank"]);
   register(["mistake"], ["workflows", "schools", "bank"], true);
-  register(["writing"], ["schools", "workflows"]);
-  register(["essay"], ["schools", "workflows"], true);
+  register(["writing"], ["schools", "workflows", "writingView"]);
+  register(["essay"], ["schools", "workflows", "writingView"], true);
   register(["packet"], attempts);
   register(["run"], [...attempts, "oralView"]);
   register(["attempt"], [...attempts, "oralView"], true);
@@ -75,7 +75,7 @@ var StudyRoutes = (() => {
     const parts = target.split("/");
     const key = parts[0];
     const page = pages[key];
-    const deep = key === "oral" && parts.length === 3 || [
+    const deep = key === "oral" && parts.length === 3 || key === "writing" && parts.length === 2 || [
       "packet",
       "run",
       "attempt",

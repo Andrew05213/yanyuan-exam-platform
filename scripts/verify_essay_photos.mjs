@@ -35,7 +35,7 @@ const ctx = vm.createContext({
   StudySession: session,
   Hub: hub,
   EssayDraft: { display() {}, changed() {} },
-  WorkflowEngine: { countWords: () => 1 },
+  WritingWorkspace: { count: () => "1 个英文词" },
   PublicApp: { session: { userId: 'A', authenticated: true } },
   document: { querySelectorAll: () => [] },
   location: { hash: '#writing' },

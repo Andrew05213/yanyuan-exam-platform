@@ -83,7 +83,7 @@ for (const page of Object.values(pages))
     await Promise.all([registry.ready(key), registry.ready(key)])
   }
 const scripts = new Set(seen)
-assert.equal(scripts.size, 19)
+assert.equal(scripts.size, 24)
 for (const script of scripts)
   assert.equal(seen.filter((f) => f === script).length, script === 'exam-pdf.js' ? 2 : 1, script)
 const total = [...scripts].reduce((sum, name) => sum + Buffer.byteLength(read(name)), 0)

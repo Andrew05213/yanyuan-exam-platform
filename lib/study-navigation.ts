@@ -6,6 +6,7 @@ export type Feature =
   | 'studioView'
   | 'fixedView'
   | 'oralView'
+  | 'writingView'
   | 'centers'
   | 'projects'
   | 'network'
@@ -53,8 +54,8 @@ register(['library', 'sources', 'blueprint'], ['bank'])
 register(['records', 'paper', 'fixed-review'], ['bank', 'fixedView'])
 register(['mistakes'], ['workflows', 'schools', 'bank'])
 register(['mistake'], ['workflows', 'schools', 'bank'], true)
-register(['writing'], ['schools', 'workflows'])
-register(['essay'], ['schools', 'workflows'], true)
+register(['writing'], ['schools', 'workflows', 'writingView'])
+register(['essay'], ['schools', 'workflows', 'writingView'], true)
 register(['packet'], attempts)
 register(['run'], [...attempts, 'oralView'])
 register(['attempt'], [...attempts, 'oralView'], true)
@@ -70,6 +71,7 @@ export function resolve(raw: string, session: Session, currentPacket?: string) {
   const page = pages[key]
   const deep =
     (key === 'oral' && parts.length === 3) ||
+    (key === 'writing' && parts.length === 2) ||
     [
       'packet',
       'run',

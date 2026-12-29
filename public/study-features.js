@@ -3,6 +3,16 @@
 // never derived from the current hash, the API response or user data.
 const StudyFeatures = (() => {
   const definitions = {
+    writingView: {
+      label: '作文与翻译',
+      scripts: [
+        ['essay-photos.js?v=fc1881f932fe', () => typeof EssayPhotos !== 'undefined'],
+        ['essay-draft.js?v=c88e08bd0510', () => typeof EssayDraft !== 'undefined'],
+        ['essay-review.js?v=a86c77ac9499', () => typeof EssayReview !== 'undefined'],
+        ['writing-workspace.js?v=1fc1c92c0a61', () => typeof WritingWorkspace !== 'undefined'],
+        ['writing.js?v=119a42dfaa8f', () => typeof WritingUI !== 'undefined'],
+      ],
+    },
     oralView: {
       label: '口试训练',
       scripts: [

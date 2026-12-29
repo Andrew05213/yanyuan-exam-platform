@@ -30,6 +30,7 @@ const suites=[
  'verify_reviews.mjs',
  'verify_essay_draft.mjs',
  'verify_essay_photos.mjs',
+ 'verify_writing_workspace.mjs',
  'verify_multilingual_notes.mjs',
  'verify_world_literature.mjs',
  'verify_literary_atlas.mjs',

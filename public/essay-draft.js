@@ -142,6 +142,8 @@ const EssayDraft = (() => {
     if (s.pending && $('#essay-school')) $('#essay-school').disabled = true
     const status = $('#essay-draft-status')
     if (status) status.textContent = [detail(ui), s.slot.warning].filter(Boolean).join(' ')
+    const abandon=$('[data-flow="reset-essay-draft"]')
+    if(abandon)abandon.hidden=!ui.dirty||s.saving||s.slot.blocked||!!s.pending&&!s.conflict
     const label = $('#essay-save-button')
     if (label) {
       label.disabled = !!(
@@ -409,8 +411,18 @@ const EssayDraft = (() => {
         Hub.download('写作原档案.json', JSON.stringify(record, null, 2), 'application/json')
     }
   }
+  function reset(ui){
+    const s=state(ui)
+    if(!s||!ui.dirty||s.saving||s.slot.blocked||s.pending&&!s.conflict||EssayPhotos.blocked())return
+    if(!confirm('只放弃这份未保存的本机修改？云端档案和已上传的文件会保留。需要副本时请先取消并导出。'))return
+    if(!s.slot.clear()){toast('本机草稿已变化，已停止清除。请先导出。');return}
+    ui.draft=null
+    ui.record=null
+    ui.dirty=false
+    navigate(s.id?'essay/'+s.id:'writing')
+  }
   function tools() {
-    return '<div class="essay-checkpoint"><p id="essay-draft-status" role="status"></p><div class="toolbar"><button class="text-link" data-flow="download-essay">导出当前原稿</button><button class="text-link" data-flow="raw-essay" hidden>导出本机原件</button><button class="btn secondary" data-flow="fork-essay" hidden>另存修改稿，保留原档案</button></div><details id="essay-diff" hidden><summary>查看云端原稿，和下方本机版本对照</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details></div>'
+    return '<div class="essay-checkpoint"><p id="essay-draft-status" role="status"></p><div class="toolbar"><button class="text-link" data-flow="download-essay">导出当前原稿</button><button class="text-link" data-flow="reset-essay-draft" hidden>放弃本机修改</button><button class="text-link" data-flow="raw-essay" hidden>导出本机原件</button><button class="btn secondary" data-flow="fork-essay" hidden>另存修改稿，保留原档案</button></div><details id="essay-diff" hidden><summary>查看云端原稿，和下方本机版本对照</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details></div>'
   }
   return Object.freeze({
     attach,
@@ -425,5 +437,6 @@ const EssayDraft = (() => {
     validate,
     decode,
     unreadable,
+    reset,
   })
 })()
