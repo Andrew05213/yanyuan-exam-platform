@@ -79,8 +79,8 @@ const Hub={
     if(hash.startsWith('run/')){const [,id,index]=hash.split('/');this.page('oral','组合口试');this.loadRun(id,Number(index));return true;}
     return false;
   },
-  typesFor(schoolId){
-    const types=new Set(HubEngine.oralPool(this.data,schoolId,this.languageFor(schoolId)).map(item=>item.type));
+  typesFor(schoolId, pool = HubEngine.oralPool(this.data, schoolId, this.languageFor(schoolId))){
+    const types = new Set(pool.map(item => item.type))
     return Object.keys(this.data.types).filter(type=>types.has(type));
   },
   renderSchools(){SchoolWorkspace.renderDirectory();},

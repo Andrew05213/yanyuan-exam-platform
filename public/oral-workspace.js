@@ -38,20 +38,21 @@ const OralWorkspace = (() => {
   }
   function refresh() {
     const saved = filters.get(key())
-    const available = Hub.typesFor(Hub.school)
     const group = '#oral/' + Hub.school + '/' + Hub.languageFor(Hub.school)
     if (location.hash.startsWith('#oral/') && location.hash !== group)
       history.replaceState(history.state, '', group)
     limit = saved?.limit || 18
     display({
-      type: available.includes(saved?.type) ? saved.type : 'all',
+      type: saved?.type || 'all',
       level: saved?.level || 'all',
       time: saved?.time || '0',
       query: saved?.query || '',
     })
   }
   function filter() {
-    if (!$('#hub-oral-school')) return
+    const selected = $('#hub-oral-school')
+    if (!selected) return
+    Hub.school = selected.value
     limit = 18
     display({
       type: $('#hub-oral-type').value,
@@ -65,6 +66,8 @@ const OralWorkspace = (() => {
     const school = Hub.schoolById(schoolId)
     const language = Hub.languageFor(schoolId)
     const pool = HubEngine.oralPool(Hub.data, schoolId, language)
+    const available = Hub.typesFor(schoolId, pool)
+    if (criteria.type !== 'all' && !available.includes(criteria.type)) criteria = { ...criteria, type: 'all' }
     filters.set(key(), { ...criteria, limit })
     Hub.filteredItems = pick(pool, school, Hub.data.types, criteria)
     StudyHome.show($('#screen'), StudyFeedback.OralBank, {
@@ -74,7 +77,7 @@ const OralWorkspace = (() => {
       language,
       schools: Hub.data.schools.map((s) => ({ id: s.id, label: Hub.schoolLabel(s) })),
       languages: school.languageIds.map((id) => ({ id, label: Hub.data.languages[id].label })),
-      available: Hub.typesFor(schoolId).map((id) => ({ id, label: Hub.data.types[id] })),
+      available: available.map((id) => ({ id, label: Hub.data.types[id] })),
       types: Hub.data.types,
       criteria,
       cards: Hub.filteredItems.slice(0, limit),

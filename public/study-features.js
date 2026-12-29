@@ -48,7 +48,7 @@ const StudyFeatures = (() => {
         ['oral-capture.js?v=8118b56eaff8', () => typeof OralCapture !== 'undefined'],
         ['oral-clock.js?v=4f8856c4fbff', () => typeof OralClock !== 'undefined'],
         ['oral-attempt.js?v=8ccf3c2d22f0', () => typeof OralAttempt !== 'undefined'],
-        ['oral-workspace.js?v=f5c517f626e8', () => typeof OralWorkspace !== 'undefined'],
+        ['oral-workspace.js?v=65d17170c195', () => typeof OralWorkspace !== 'undefined'],
       ],
     },
     fixedView: {

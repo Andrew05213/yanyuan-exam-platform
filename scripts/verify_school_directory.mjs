@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
+import { studyViews, testRenderer } from './render-study-views.mjs'
 import assert from 'node:assert/strict'
 import {
   requestedLanguage,
@@ -33,12 +34,13 @@ assert.equal(counts, 87)
 const nodes = new Map(),
   input = (id, value) => nodes.set('#' + id, { value })
 nodes.set('#screen', { innerHTML: '' })
-nodes.set('#hub-oral-results', {})
 nodes.set('#hub-filter-count', {})
 nodes.set('[data-oral="more"]', {})
 nodes.set('[data-hub="random-task"]', {})
 input('oral-time', '0')
 const context = vm.createContext({
+  StudyHome: testRenderer,
+  StudyFeedback: studyViews('feedback'),
   URL,
   location: { href: 'https://study.test/' },
   console,
@@ -128,7 +130,9 @@ for (const school of data.schools) {
       )
     }
     assert.equal(resolve('#task/' + id + '/' + summary.country[0].id + '/' + lang, guest).key, 'task')
-    const anchor = nodes.get('#hub-oral-results').innerHTML
+    const anchor = nodes.get('#screen').innerHTML
+    assert.match(anchor, /id="hub-oral-results"/)
+    assert.ok(anchor.includes('href="#oral/' + id + '/' + lang + '"'))
     if (Hub.filteredItems.length)
       assert.ok(anchor.includes('href="#task/' + id + '/' + Hub.filteredItems[0].id + '/' + lang + '"'))
     pairs.add(id + '/' + lang)
