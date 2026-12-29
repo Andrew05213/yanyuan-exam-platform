@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-const ctx={};ctx.WorkflowEngine=runInNewContext(readFileSync('public/workflows-engine.js','utf8')+'\nWorkflowEngine',ctx);
+const ctx={};runInNewContext(readFileSync('public/study-scoring.js','utf8'),ctx);ctx.WorkflowEngine=runInNewContext(readFileSync('public/workflows-engine.js','utf8')+'\nWorkflowEngine',ctx);
 const e=runInNewContext(readFileSync('public/exam-editor.js','utf8')+'\nExamEditorCore',ctx);
 const q=(id,points)=>({id,points,sourceId:'fixture-'+id,stem:'Synthetic '+id,kind:'mc',options:['a','b','c','d'],answer:'A',analysis:'fixture'});
 const p={id:'original',schema:2,kind:'written',title:'Fixture',subject:'英语',schoolId:'pku',minutes:20,count:3,blocks:[{kind:'mc',title:'Independent',questions:[q(1,20)]},{kind:'cloze',title:'Cloze',text:'[2] and [3]',questions:[q(2,40),q(3,40)]}]};

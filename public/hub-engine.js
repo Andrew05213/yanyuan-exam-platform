@@ -74,9 +74,7 @@
   }
   function grade(packet,answers){
     if(packet.kind!=='written')throw Error('仅客观题可自动核分。');
-    const qs=packet.blocks.flatMap(b=>b.questions);let correct=0,score=0,answered=0;
-    for(const q of qs){if('ABCD'.includes(answers[q.id]||'?')&&answers[q.id]?.length===1)answered++;if(answers[q.id]===q.answer){correct++;score+=q.points;}}
-    return {score,correct,answered,total:qs.length};
+    return StudyScoring.gradeFixed(packet.blocks.flatMap(b=>b.questions),answers);
   }
   root.HubEngine={clone,shuffle,sample,writtenUnits,pool,makeWritten,makeOral,oralPool,oralRecipe,grade};
 })(typeof window!=='undefined'?window:globalThis);

@@ -1,3 +1,4 @@
+import { verifyWrittenScore } from '../../../lib/written-score'
 import { validSubmission, validWrittenSnapshot, sameWrittenAttempt } from '../../../lib/written-submission'
 import schoolsData from '../../../public/schools.json'
 import {
@@ -218,6 +219,7 @@ export async function POST(request: Request) {
         )
     }
     try {
+      if (tracked) verifyWrittenScore(payload)
       await checkPrivateReferences(kind, payload, user)
       validateStudyPayload(kind, payload, previous)
     } catch (error) {

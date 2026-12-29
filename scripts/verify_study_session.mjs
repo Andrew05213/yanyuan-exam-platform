@@ -10,6 +10,7 @@ const storage = {
 }
 const practice = vm.createContext({structuredClone, Date, console})
 const loader = vm.runInContext(source('practice-storage.js') + '\nPracticeStorage', practice)
+vm.runInContext(source('study-scoring.js'), practice)
 vm.runInContext(source('app.js').replace(/boot\(\);\s*$/, ''), practice)
 practice.sample = JSON.parse(source('bank.json'))
 const normalize = vm.runInContext('bank=sample;cleanBackup', practice)
@@ -18,6 +19,7 @@ const sourceFile = { schema: 1, papers: { 'math-a': { answers: { 1: 'C' } } },
   attempts: Array.from({length: 1007}, (_, i) => ({...answer, date: new Date(i*1000).toISOString()})) }
 storage.setItem('user', JSON.stringify(sourceFile))
 const old = loader.open(storage, 'user', normalize)
+assert.ok(old.value, '旧版记录须由网页使用的计分模块正常恢复')
 assert.equal(old.value.attempts.length, 1007)
 assert.equal(old.value.attempts[0].score, 4)
 assert.equal(old.value.attempts[0].date, '1970-01-01T00:00:00.000Z')

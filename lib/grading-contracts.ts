@@ -1,3 +1,4 @@
+import {evaluateSubjective} from './study-scoring.ts'
 import {WRITING_DIMENSIONS,validateReview} from './study-contracts';
 import {AdminInputError} from './admin-contracts';
 export function gradingSource(record:any,questionId=''){
@@ -59,9 +60,9 @@ export function applyWrittenGrade(payload:any,questionId:string,grade:any){
  let subjectiveScore=0,subjectiveMax=0,pendingSubjective=0;
  for(const block of payload.packet.blocks)for(const q of block.questions){
   if(!['writing','translation'].includes(q.kind))continue;subjectiveMax+=q.points;
-  const ai=aiGrades[q.id],answer=String(payload.answers?.[q.id]||''),historical=payload.manualScores?.[q.id];let score:number|null=null,status='待批改';
-  if(ai?.answer===answer&&ai.questionIdentity===JSON.stringify({question:q,material:block.text||''})&&Number.isInteger(ai.assessment?.score)&&ai.assessment.score>=0&&ai.assessment.score<=100){score=Math.round(ai.assessment.score*q.points)/100;status='AI 已批改';}
-  else if(historical!==''&&historical!=null&&Number.isFinite(Number(historical))&&Number(historical)>=0&&Number(historical)<=q.points){score=Number(historical);status='已人工评分';}
+  const result=evaluateSubjective(q,block.text||'',String(payload.answers?.[q.id]??''),payload.manualScores?.[q.id],aiGrades[q.id])
+  const score='score' in result?result.score:null
+  const status=result.source==='ai'?'AI 已批改':result.source==='manual'?'已人工评分':'待批改'
   if(score===null){pendingSubjective++;details.set(String(q.id),{id:q.id,status});}else{subjectiveScore+=score;details.set(String(q.id),{id:q.id,status,score});}
  }
  return {...payload,aiGrades,subjectiveScore,subjectiveMax,pendingSubjective,total:pendingSubjective||!Number.isFinite(payload.objectiveScore)?null:payload.objectiveScore+subjectiveScore,details:[...details.values()]};

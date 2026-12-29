@@ -15,7 +15,7 @@ assert.throws(()=>checkAudit(JSON.stringify({reviews:[{...review.reviews[0],reas
 assert.deepEqual(checkAudit(JSON.stringify({reviews:[{...review.reviews[0],n:2},{...review.reviews[0],n:1}]}),[item,{...item,questions:[{...q,stem:'Another result?'}]}]).map(x=>x.n),[1,2]);
 for(const bad of [{reviews:[]},{reviews:[{...review.reviews[0],answer:'B'}]},{reviews:[{...review.reviews[0],ok:false}]}])assert.throws(()=>checkAudit(JSON.stringify(bad),[item]));
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
-const ctx=vm.createContext({});for(const p of ['hub-engine','difficulty-engine'])vm.runInContext(read('public/'+p+'.js'),ctx);
+const ctx=vm.createContext({});for(const p of ['study-scoring','hub-engine','difficulty-engine'])vm.runInContext(read('public/'+p+'.js'),ctx);
 const a={id:'1',subject:'英语',section:'mc',tier:'cet4',questions:[{sourceId:'1',stem:'Same question?',options:['a','b','c','d']}]};
 const b={...a,id:'2',questions:[{...a.questions[0],sourceId:'2',stem:'Same question？'}]};
 const c={schema:'tiers-v1',subject:'英语',schoolId:'pku',minutes:60,topics:[],rows:[{section:'mc',tier:'any',count:2}]};

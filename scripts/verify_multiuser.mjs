@@ -116,7 +116,7 @@ try{
  await db.prepare("UPDATE research_memberships SET state='active' WHERE user_id='B'").run();
  await db.prepare("UPDATE research_memberships SET state='active' WHERE user_id='A'").run();
  check((await mf.dispatchFetch('https://study.test/api/material-files?id='+file.id)).status,404);check((await mf.dispatchFetch('https://study.test/api/material-files?id='+file.id,{headers:actor('B')})).status,200);
- const box={console,crypto,structuredClone};vm.createContext(box);for(const f of ['hub-engine.js','workflows-engine.js','difficulty-engine.js'])vm.runInContext(readFileSync(path.join(root,'public',f),'utf8'),box);
+ const box={console,crypto,structuredClone};vm.createContext(box);for(const f of ['study-scoring.js','hub-engine.js','workflows-engine.js','difficulty-engine.js'])vm.runInContext(readFileSync(path.join(root,'public',f),'utf8'),box);
  const catalog=JSON.parse(readFileSync(path.join(root,'public/difficulty.json')));catalog.items=publicList.items;
  const hub=JSON.parse(readFileSync(path.join(root,'public/schools.json')));
  const config={schema:'tiers-v1',schoolId:'pku',subject:'英语',name:'Community',minutes:30,topics:[],rows:[{section:'mc',tier:'cet4',count:1}]};

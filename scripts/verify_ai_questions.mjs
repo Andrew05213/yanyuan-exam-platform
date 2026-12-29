@@ -325,6 +325,7 @@ const vmContext={
  document:{getElementById:()=>({value:"Fixture"})},
  Hub:{school:"pku",schoolById:()=>({name:"Fixture",track:"英语",short:"Fixture"}),e:String},
 };
+runInNewContext(readFileSync(new URL("../public/study-scoring.js",import.meta.url),"utf8"),vmContext);
 vmContext.WorkflowEngine=runInNewContext(readFileSync(new URL("../public/workflows-engine.js",import.meta.url),"utf8")+"\nWorkflowEngine",vmContext);
 const writingStudio=runInNewContext(readFileSync(new URL("../public/ai-questions.js",import.meta.url),"utf8")+"\nAIStudio",vmContext);
 function fixtureFor(section){
