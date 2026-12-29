@@ -28,6 +28,7 @@ const suites=[
  'verify_library_task_center.mjs',
  'verify_production_health.mjs',
  'verify_reviews.mjs',
+ 'verify_essay_draft.mjs',
  'verify_multilingual_notes.mjs',
  'verify_world_literature.mjs',
  'verify_literary_atlas.mjs',

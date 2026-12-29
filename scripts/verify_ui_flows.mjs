@@ -22,7 +22,7 @@ function setup(){
   escapeHTML:s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
   $:s=>document.querySelector(s),toast(){},navigate(){},pauseAll(){}});
  ctx.StudySession={current:()=>true,request:(...args)=>ctx.fetch(...args)};
- for(const file of ['study-scoring.js','hub-engine.js','workflows-engine.js','difficulty-engine.js','written-attempt.js','packet-delivery.js','draft-slot.js','oral-clock.js','oral-attempt.js','oral-workspace.js','hub.js','ai-grading.js','workflow-app.js','difficulty-ui.js','mistakes.js','writing.js','community.js'])vm.runInContext(read('public/'+file),ctx);
+ for(const file of ['study-scoring.js','hub-engine.js','workflows-engine.js','difficulty-engine.js','written-attempt.js','packet-delivery.js','draft-slot.js','oral-clock.js','oral-attempt.js','oral-workspace.js','hub.js','ai-grading.js','workflow-app.js','difficulty-ui.js','mistakes.js','essay-draft.js','writing.js','community.js'])vm.runInContext(read('public/'+file),ctx);
  Object.assign(ctx,{HubEngine:ctx.window.HubEngine,WorkflowEngine:ctx.window.WorkflowEngine,DifficultyEngine:ctx.window.DifficultyEngine});
  const api=vm.runInContext('({Hub,WrittenAttempt,AIGrading,StudyFlow,TierStudio,MistakeUI,WritingUI,PublicApp,DifficultyEngine,WorkflowEngine})',ctx);
  const {Hub,StudyFlow,TierStudio}=api;Hub.data=schools;StudyFlow.data=workflows;TierStudio.data=difficulty;
@@ -112,10 +112,10 @@ for(const fail of [false,true]){
 }
 // Text typed while an essay save is in flight stays in the editor, unsaved.
 {
- const f=setup(),d=deferred();f.WritingUI.draft={originalText:'Original.',images:[],schoolId:'pku',title:'Essay'};
+ const f=setup(),d=deferred();f.PublicApp.session={authenticated:true,userId:'A'};f.Hub.id=()=> 'essay-test';f.WritingUI.draft={originalText:'Original.',images:[],schoolId:'pku',title:'Essay'};
  f.WritingUI.readDraft=()=>{};f.WritingUI.renderEditor=()=>{throw Error('must preserve editor');};f.Hub.store=()=>d.promise;
- f.Hub.api=async()=>({id:'essay',revision:1,schoolId:'pku',title:'Essay',sourceHash:'hash',payload:{originalText:'Original.'}});
- const saving=f.WritingUI.save();f.WritingUI.draft.originalText='New edits.';d.resolve({id:'essay',revision:1});await saving;
+ f.Hub.api=async()=>({id:'essay-test',kind:'essay',revision:1,schoolId:'pku',title:'Essay',sourceHash:'hash',payload:{originalText:'Original.'}});
+ const saving=f.WritingUI.save();f.WritingUI.draft.originalText='New edits.';d.resolve({id:'essay-test',revision:1});await saving;
  check(f.WritingUI.draft.originalText,'New edits.');check(f.WritingUI.dirty,true);check(f.WritingUI.record.revision,1);check(f.Hub.busy,false);
 }
 // An old essay-load failure must not replace a new page.
