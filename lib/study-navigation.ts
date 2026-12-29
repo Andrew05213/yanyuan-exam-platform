@@ -8,6 +8,7 @@ export type Feature =
   | 'oralView'
   | 'writingView'
   | 'reviewView'
+  | 'reportView'
   | 'archiveView'
   | 'reviewQueue'
   | 'mistakeLibrary'
@@ -65,7 +66,7 @@ register(['run'], [...attempts, 'oralView'])
 register(['attempt'], [...attempts, 'oralView', 'reviewView'], true)
 register(['saved'], ['schools', 'archiveView'], true)
 register(['feedback'], ['schools'], true)
-register(['report'], [], true)
+register(['report'], ['reportView'], true)
 register(['reviews'], ['reviewQueue'], true)
 
 type Session = { authenticated: boolean }

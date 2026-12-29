@@ -1,4 +1,5 @@
 import { objective, evaluateSubjective, scoringVersion } from './study-scoring.ts'
+type MistakeSource = { id: string; kind: string; qid?: number; date: string }
 type RecordRow = { id: string; kind: string; updatedAt: string; createdAt?: string; payload: any }
 function reviewResponse(entry: any, answer: unknown, subject?: string) {
   const q = entry?.question
@@ -8,7 +9,7 @@ function reviewResponse(entry: any, answer: unknown, subject?: string) {
 }
 const time = (r: RecordRow) => {
   const p = r.payload || {},
-    v = r.kind === 'error-set' ? p.reportedAt : p.completedAt
+    v = r.kind === 'error-set' ? p.reportedAt : r.kind === 'review-attempt' ? p.reviewedAt : p.completedAt
   return r.createdAt || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) ? v : r.updatedAt)
 }
 const questionKey = (q: any, p: any, b: any = {}) =>
@@ -143,7 +144,7 @@ export function buildLearningReport(records: RecordRow[]) {
         observations: number
         lastSeen: string
         source: string
-        sources: { id: string; kind: string }[]
+        sources: MistakeSource[]
       }
     >(),
     answered = new Set<string>()
@@ -164,6 +165,7 @@ export function buildLearningReport(records: RecordRow[]) {
   let objectiveObservations = 0,
     correctObservations = 0,
     manualErrorObservations = 0,
+    derivedOutsideWindow = 0,
     unanswered = 0,
     unscorable = 0
   const subjective = {
@@ -179,7 +181,18 @@ export function buildLearningReport(records: RecordRow[]) {
     const k = key(q, p, b),
       old = wrong.get(k),
       sources = old?.sources || []
-    if (validId(r.id) && !sources.some((s) => s.id === r.id)) sources.unshift({ id: r.id, kind: r.kind })
+    if (validId(r.id) && !sources.some((s) => s.id === r.id)) {
+      // Deep links accept validated numeric ids only on versioned papers.
+      const qid =
+        r.kind === 'written-attempt' &&
+        p.schema === 2 &&
+        Number.isSafeInteger(q.id) &&
+        q.id >= 1 &&
+        q.id <= 100
+          ? q.id
+          : undefined
+      sources.unshift({ id: r.id, kind: r.kind, date: occurred, ...(qid ? { qid } : {}) })
+    }
     wrong.set(k, {
       tag: tag(q),
       subject: subject(p),
@@ -198,7 +211,8 @@ export function buildLearningReport(records: RecordRow[]) {
       for (const e of p.entries) {
         if (!e?.question) continue
         if (reviewResponse(e, e.selected, p.packet?.subject) !== false) continue
-        manualErrorObservations++
+        if (p.sourceAttemptId) derivedOutsideWindow++
+        else manualErrorObservations++
         note(e.question, p.packet || {}, occurred, r, e.context || {})
       }
     }
@@ -265,7 +279,7 @@ export function buildLearningReport(records: RecordRow[]) {
       uniqueWrong: number
       observations: number
       lastSeen: string
-      sources: { id: string; kind: string }[]
+      sources: MistakeSource[]
     }
   >()
   for (const w of wrong.values()) {
@@ -281,27 +295,71 @@ export function buildLearningReport(records: RecordRow[]) {
     t.uniqueWrong++
     t.observations += w.observations
     if (w.lastSeen > t.lastSeen) t.lastSeen = w.lastSeen
-    t.sources = [...new Map([...w.sources, ...t.sources].map((s) => [s.id, s])).values()].slice(0, 5)
+    t.sources = [...new Map([...w.sources, ...t.sources].map((s) => [s.id, s])).values()]
+      .sort((x, y) => y.date.localeCompare(x.date) || y.id.localeCompare(x.id))
+      .slice(0, 5)
     tags.set(k, t)
   }
   const latestReviews = new Map<string, RecordRow>()
+  let unmatchedReviews = 0
   for (const r of ordered)
-    if (r.kind === 'review-attempt' && errorSets.has(r.payload?.parentId)) {
-      const old = latestReviews.get(r.payload.parentId)
-      if (!old || r.updatedAt > old.updatedAt || (r.updatedAt === old.updatedAt && r.id > old.id))
-        latestReviews.set(r.payload.parentId, r)
+    if (r.kind === 'review-attempt') {
+      // Ordered by creation. Editing an old reflection must not make it
+      // supplant a newer round of answers in the learning report.
+      if (errorSets.has(r.payload?.parentId)) latestReviews.set(r.payload.parentId, r)
+      else unmatchedReviews++
     }
+  const reviewHistory: {
+    id: string
+    parentId: string
+    date: string
+    correct: number
+    answered: number
+    total: number
+    unanswered: number
+    unscorable: number
+  }[] = []
   let reviewAnswered = 0,
+    reviewTotal = 0,
+    reviewUnanswered = 0,
+    reviewUnscorable = 0,
     reviewCorrect = 0
   for (const [id, r] of latestReviews) {
     const p = errorSets.get(id)
-    for (const e of p.entries) {
-      if (!e) continue
-      const result = reviewResponse(e, r.payload.answers?.[e.qid], p.packet?.subject)
-      if (result === null) continue
-      reviewAnswered++
-      if (result) reviewCorrect++
+    const summary = {
+      id: r.id,
+      parentId: id,
+      date: time(r),
+      answered: 0,
+      correct: 0,
+      unanswered: 0,
+      unscorable: 0,
+      total: p.entries.length,
     }
+    for (const e of p.entries) {
+      if (!e?.question || e.qid == null) {
+        summary.unscorable++
+        continue
+      }
+      const answer = r.payload.answers?.[e.qid]
+      if (answer == null || (typeof answer === 'string' && !answer.trim())) {
+        summary.unanswered++
+        continue
+      }
+      const result = reviewResponse(e, answer, p.packet?.subject)
+      if (result === null) {
+        summary.unscorable++
+        continue
+      }
+      summary.answered++
+      if (result) summary.correct++
+    }
+    reviewTotal += summary.total
+    reviewUnanswered += summary.unanswered
+    reviewUnscorable += summary.unscorable
+    reviewAnswered += summary.answered
+    reviewCorrect += summary.correct
+    if (validId(id) && validId(r.id)) reviewHistory.push(summary)
   }
   return {
     scoringVersion,
@@ -314,6 +372,17 @@ export function buildLearningReport(records: RecordRow[]) {
     reviewAnswered,
     reviewCorrect,
     reviewedSets: latestReviews.size,
+    reviewSummary: {
+      total: reviewTotal,
+      unanswered: reviewUnanswered,
+      unscorable: reviewUnscorable,
+      unmatched: unmatchedReviews,
+      history: reviewHistory
+        .sort((x, y) => y.date.localeCompare(x.date) || y.id.localeCompare(x.id))
+        .slice(0, 30),
+    },
+    derivedOutsideWindow,
+    tagCount: tags.size,
     objective: { ...all, first, repeat, byKind, unanswered },
     subjective,
     manualErrorObservations,

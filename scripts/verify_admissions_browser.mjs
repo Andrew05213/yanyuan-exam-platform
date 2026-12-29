@@ -910,6 +910,14 @@ try{
    await js(`document.querySelector('.archive-row a[href="#mistake/${manualGroup}/redo"]').click()`)
    await until("!!document.querySelector('[data-redo-answer]')")
    console.log('PASS: archive type, school, literal search, damaged raw download, reset and linked retest at width '+width)
+   await js("location.hash='#report'")
+   await until("!!document.querySelector('.report-metrics')&&!!document.querySelector('#report-performance')")
+   assert.equal(await js("document.querySelectorAll('.report-metrics strong').length===3&&!!document.querySelector('.report-coverage')&&QualityUI.lastReport.reviewedSets>=1"),true)
+   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true)
+   await screenshot('report-'+width)
+   await js("document.querySelector('#report-breakdown details').open=true;document.querySelector('#report-breakdown details a').click()")
+   await until("location.hash.startsWith('#attempt/')&&!!document.querySelector('.review-summary')")
+   console.log('PASS: report opens separate grading windows, oral and essay history and the latest review receipt at width '+width)
    const oralPath='#task/'+(width===390?'pku':'thu')+'/jp-mono/ja'
    await js("location.hash="+JSON.stringify(oralPath))
    await until("!!document.querySelector('#hub-answer') && !!document.querySelector('#hub-save-attempt')")
@@ -1669,11 +1677,33 @@ try{
   await js("location.hash='#report'");
   await until("!!document.querySelector('#report-breakdown h2') && !!document.querySelector('[data-report-action=practice]')");
   assert.ok(await js("!!document.querySelector('#report-performance')"));
+  const linkedQuestion='#attempt/'+reportRecord+'/q/1'
+  assert.equal(await js(`!!document.querySelector('.report-topic-list a[href="${linkedQuestion}"]')`),true)
+  await js(`document.querySelector('.report-topic-list a[href="${linkedQuestion}"]').click()`)
+  await until(`location.hash==='${linkedQuestion}'&&!!document.querySelector('.flow-mixed-result')&&Hub.review&&ExamWorkspace.index===0`)
+  await js("location.hash='#report'")
+  await until("!!document.querySelector('#report-breakdown h2') && !!document.querySelector('[data-report-action=practice]')")
   const reportIndex=await js("QualityUI.lastReport.tags.findIndex(t=>t.subject==='英语'&&t.tag==="+JSON.stringify(reportFixture.tag)+")");
   assert.ok(reportIndex>=0,'real wrong-question tag appears');
   assert.equal(await js("QualityUI.lastReport.tags["+reportIndex+"].sources.some(s=>s.id==="+JSON.stringify(reportRecord)+")"),true);
   await js("document.querySelector('[data-report-action=practice][data-report-index=\\\""+reportIndex+"\\\"]').click()");
   await until("!!document.querySelector('[data-rp-school]')");
+  await js(`(()=>{
+    const form=document.querySelector('#report-practice-panel')
+    const change=(s,value)=>{const f=form.querySelector(s);f.value=value;f.dispatchEvent(new Event('change',{bubbles:true}))}
+    change('[data-rp-school]','pku')
+    change('[data-rp-section]','mc')
+    const refresh=PublicApp.refreshPrivateImports
+    PublicApp.refreshPrivateImports=()=>new Promise(resolve=>{
+       window.__resumeTopic=()=>{PublicApp.refreshPrivateImports=refresh;resolve()}
+    })
+    form.querySelector('[data-rp-repeat]').click()
+    form.querySelector('[data-rp-preview]').click()
+  })()`)
+  await until("!!window.__resumeTopic")
+  await js("document.querySelector('[data-rp-repeat]').click();window.__resumeTopic()")
+  await until("!document.querySelector('[data-rp-preview]').disabled")
+  assert.equal(await js("document.querySelector('[data-rp-result]').childElementCount"),0)
   await js("document.querySelector('[data-rp-school]').value='pku';document.querySelector('[data-rp-school]').dispatchEvent(new Event('change'));document.querySelector('[data-rp-section]').value='mc';document.querySelector('[data-rp-repeat]').click();document.querySelector('[data-rp-preview]').click()");
   await until("!!document.querySelector('[data-rp-result] button')");
   assert.equal(await js("location.hash"),'#report');
