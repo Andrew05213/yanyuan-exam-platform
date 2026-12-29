@@ -192,6 +192,19 @@ try{
   console.log('PASS: guest flows do not call private or billable APIs; member editor unchanged.');
  }
  await verifyGuestPractice();
+ // Simulate a cookie change in another tab using only the local test gateway.
+ // The old document must not accept the new session's data.
+ guestMode=true;
+ try{
+  await js("void StudySession.request('/api/archive').catch(()=>{})");
+  await until("document.body.textContent.includes('此标签页已停止读写')");
+  assert.equal(await js("!!document.querySelector('#essay-original')"),false);
+  assert.equal(await js("StudySession.current()"),false);
+ }finally{guestMode=false;}
+ await send('Page.navigate',{url:base+'/?afterSignOut=1#records'});
+ await until("!!document.querySelector('[data-action=export]')");
+ assert.equal(await js("StudySession.current() && PublicApp.session.authenticated"),true);
+ console.log('PASS: account switch blocks old API requests, hides stale records and reopens a verified workspace.');
  if(!process.argv.includes('--guest-only')){
  // Local lab observations, not production Core Web Vitals.
  await send('Page.addScriptToEvaluateOnNewDocument',{source:`window.__qaVitals={lcp:null,cls:null};for(const type of ['largest-contentful-paint','layout-shift']){try{if(!PerformanceObserver.supportedEntryTypes.includes(type))continue;if(type==='layout-shift')window.__qaVitals.cls=0;new PerformanceObserver(list=>{for(const e of list.getEntries()){if(type==='largest-contentful-paint')window.__qaVitals.lcp=e.startTime;else if(!e.hadRecentInput)window.__qaVitals.cls+=e.value;}}).observe({type,buffered:true});}catch{}}`});

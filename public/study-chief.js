@@ -4,7 +4,7 @@ const StudyChief={
   if(!root)return;
   root.innerHTML='<p role="status">正在汇总学习记录…</p>';
   try{
-   const response=await fetch('/api/study-chief',{cache:'no-store',credentials:'same-origin',signal});
+   const response=await StudySession.request('/api/study-chief',{cache:'no-store',credentials:'same-origin',signal});
    if(!response.ok)throw Error();
    const data=await response.json();
    if(root.isConnected&&!signal.aborted)this.render(root,data,signal);
@@ -84,7 +84,7 @@ const StudyChief={
   const output=root.querySelector('[data-chief-proposal]'),status=root.querySelector('[data-chief-status]');
   const lock=new Set(),reject=new Set();let serial=0;
   const read=async params=>{
-   const response=await fetch('/api/study-chief?'+params,{credentials:'same-origin',cache:'no-store',signal});
+   const response=await StudySession.request('/api/study-chief?'+params,{credentials:'same-origin',cache:'no-store',signal});
    const data=await response.json();
    if(!response.ok)throw Error(data.error||'草案暂不可用。');
    return data;
@@ -136,7 +136,7 @@ const StudyChief={
    stored.value.lock.forEach(id=>lock.add(id));stored.value.reject.forEach(id=>reject.add(id));
   };
   const post=async payload=>{
-   const response=await fetch('/api/study-chief',{method:'POST',signal,credentials:'same-origin',
+   const response=await StudySession.request('/api/study-chief',{method:'POST',signal,credentials:'same-origin',
     headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
    const result=await response.json();
    if(!response.ok)throw Error(result.error||'学习统筹操作失败。');

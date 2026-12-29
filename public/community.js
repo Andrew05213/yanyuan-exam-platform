@@ -112,7 +112,7 @@ const PublicApp={
  async upload(input){
   if(this.uploading||this.publishing)return;const files=[...input.files];if(files.length+this.files.length>6){toast('每份资料最多6个附件。');input.value='';return;}
   this.uploading=true;$('#material-publish').disabled=true;
-  try{for(const f of files){if(f.size>8*1024*1024)throw Error('单个附件不能超过8MB。');$('#material-status').textContent='正在上传 '+f.name+'…';const r=await fetch('/api/material-files',{method:'POST',headers:{'Content-Type':f.type||'application/octet-stream','X-File-Name':encodeURIComponent(f.name)},body:f,credentials:'same-origin'});const b=await r.json();if(!r.ok)throw Error(b.error||'上传未完成');this.files.push(b);this.fileList();}$('#material-status').textContent='上传完成，发布后才会对外共享。';}catch(e){$('#material-status').textContent=e.message;}finally{this.uploading=false;$('#material-publish').disabled=false;input.value='';}
+  try{for(const f of files){if(f.size>8*1024*1024)throw Error('单个附件不能超过8MB。');$('#material-status').textContent='正在上传 '+f.name+'…';const r=await StudySession.request('/api/material-files',{method:'POST',headers:{'Content-Type':f.type||'application/octet-stream','X-File-Name':encodeURIComponent(f.name)},body:f,credentials:'same-origin'});const b=await r.json();if(!r.ok)throw Error(b.error||'上传未完成');this.files.push(b);this.fileList();}$('#material-status').textContent='上传完成，发布后才会对外共享。';}catch(e){$('#material-status').textContent=e.message;}finally{this.uploading=false;$('#material-publish').disabled=false;input.value='';}
  },
  async publish(form){
   if(this.publishing||this.uploading)return;this.publishing=true;const button=$('#material-publish');button.disabled=true;

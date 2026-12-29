@@ -122,7 +122,7 @@ const ProjectWorkbench={
   }
   const ai=root.querySelector('[data-bench-ai]');if(ai)ai.onclick=()=>void operate(ai,async()=>{
     if(!project.question.trim())throw Error('请先保存项目的研究问题。');
-    const response=await fetch('/api/deep-research',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create',projectId:project.id,title:project.title,question:project.question,language:'中文',task:root.querySelector('[data-ai-mode]').value,plan:bench.plan})});
+    const response=await StudySession.request('/api/deep-research',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create',projectId:project.id,title:project.title,question:project.question,language:'中文',task:root.querySelector('[data-ai-mode]').value,plan:bench.plan})});
     const result=await response.json();if(!response.ok)throw Error(result.error||'创建任务失败。');
     if(root.isConnected)location.href='/?openResearch='+encodeURIComponent(result.id)+'#deep-research';
   });

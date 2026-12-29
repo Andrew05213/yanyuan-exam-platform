@@ -199,7 +199,7 @@
    lastQuery=params;
   }
   try{
-   const response=await fetch('/api/global-search?'+new URLSearchParams({...params,q}),{cache:'no-store',credentials:'same-origin',signal:controller.signal});
+   const response=await (typeof PublicApp==='undefined'?fetch:StudySession.request)('/api/global-search?'+new URLSearchParams({...params,q}),{cache:'no-store',credentials:'same-origin',signal:controller.signal});
    const data=await response.json();
    if(!response.ok)throw Error(data.error||'检索失败');
    if(ticket!==serial||!dialog.open)return;

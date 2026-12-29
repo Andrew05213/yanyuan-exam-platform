@@ -19,7 +19,7 @@ const Hub={
   async api(path='',body){
     const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),20000);
     try{
-      const response=await fetch('/api/archive'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined,signal:controller.signal,credentials:'same-origin'});
+      const response=await StudySession.request('/api/archive'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined,signal:controller.signal,credentials:'same-origin'});
       if(!response.headers.get('content-type')?.includes('application/json'))throw Error('云端连接需要重新登录，请保留当前页面并先导出内容。');
       const json=await response.json();if(!response.ok)throw Error(json.error||'云端操作未完成');return json;
     }catch(error){if(error.name==='AbortError')throw Error('云端响应超时，内容仍在当前页面，可重试或先导出。');throw error;}finally{clearTimeout(timeout);}
@@ -53,7 +53,7 @@ const Hub={
       if(item.type==='personal'&&/^[0-2]$/.test(chief||'')){
         const token=this.routeToken;
         $('#screen').textContent='正在读取个人综述追问…';
-        fetch('/api/study-chief?view=handoffs',{credentials:'same-origin',cache:'no-store'}).then(response=>{
+        StudySession.request('/api/study-chief?view=handoffs',{credentials:'same-origin',cache:'no-store'}).then(response=>{
           if(!response.ok)throw Error();return response.json();
         }).then(data=>{
           if(token!==this.routeToken)return;
@@ -330,7 +330,7 @@ async uploadOralBlob(file,draft){
     if(file.size>20*1024*1024)throw Error('录音最多20 MB。');
     if(this.oralUploading)throw Error('上一段录音正在上传，请稍候。');this.oralUploading=true;
     try{
-      const uploaded=await fetch('/api/oral-audio',{method:'POST',headers:{'Content-Type':file.type||'application/octet-stream'},body:file,credentials:'same-origin'});
+      const uploaded=await StudySession.request('/api/oral-audio',{method:'POST',headers:{'Content-Type':file.type||'application/octet-stream'},body:file,credentials:'same-origin'});
       const body=await uploaded.json();
       if(!uploaded.ok)throw Error(body.error||'上传失败');
       let issue=null;
@@ -339,7 +339,7 @@ async uploadOralBlob(file,draft){
         issue=prepared.issue||'原件已保留，可回放。请启用本机 WAV 转换，或上传 1–300 秒、10 MB 以内的 16 位 PCM WAV。';
         if(prepared.file!==file){
           try{
-            const converted=await fetch('/api/oral-audio?id='+encodeURIComponent(body.id),{method:'PUT',body:prepared.file,credentials:'same-origin'});
+            const converted=await StudySession.request('/api/oral-audio?id='+encodeURIComponent(body.id),{method:'PUT',body:prepared.file,credentials:'same-origin'});
             issue=converted.ok?null:'WAV 副本未保存，原件已保留，可回放。请重试上传。';
           }catch{issue='WAV 副本未保存，原件已保留，可回放。请重试上传。';}
         }
@@ -368,7 +368,7 @@ async uploadOralAudio(input){
     const audioId=d.audioId,button=$('[data-hub=delete-oral-audio]');
     if(button)button.disabled=true;
     try{
-      const response=await fetch('/api/oral-audio?id='+encodeURIComponent(audioId),{method:'DELETE',credentials:'same-origin'});
+      const response=await StudySession.request('/api/oral-audio?id='+encodeURIComponent(audioId),{method:'DELETE',credentials:'same-origin'});
       if(!response.ok)throw Error((await response.json()).error||'删除失败，请重试。');
       if(d.audioId===audioId){
         d.audioId=null;d.audioFormatIssue=null;d.dirty=true;
@@ -386,6 +386,7 @@ async uploadOralAudio(input){
   persistOralDraft(d){
     if(!PublicApp.session.authenticated)return;
     const {answer,audioId,answerNeedsReview,audioFormatIssue,reflection,nextStep,ratings,reviewer,referenceSeen}=d;
+    if(!StudySession.current())return;
     try{localStorage.setItem(this.oralDraftKey(d),JSON.stringify({answer,audioId,answerNeedsReview,audioFormatIssue,reflection,nextStep,ratings,reviewer,referenceSeen}));}
     catch{toast('本机草稿保存失败，请及时保存或导出。');}
   },

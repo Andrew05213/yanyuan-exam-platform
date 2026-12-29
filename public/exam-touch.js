@@ -126,7 +126,7 @@ const ExamTouch = {
         const elapsedSeconds = (timer?.elapsed || 0) + (timer?.running ? (Date.now() - timer.lastStart) / 1000 : 0);
         const draft = {answers: {...Hub.answers}, elapsedSeconds: Math.max(0, elapsedSeconds), index: ExamWorkspace.index};
         if(writing){operation=queued?pending():{packet:packet.id,expectedOwner:owner,requestId:crypto.randomUUID(),revision,draft};if(!operation)return;if(!queued&&opt.checked&&!OfflineWorkspace.write(packet.id,operation)){status.textContent='本机空间不足，未建立待同步队列；请取消勾选后在线保存。';return;}}
-        const response = await fetch(url, writing ? {method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-Exam-Draft-Owner':encodeURIComponent(owner)},body:JSON.stringify(operation)} : {cache:'no-store',headers:{'X-Exam-Draft-Owner':encodeURIComponent(owner)}});
+        const response = await StudySession.request(url, writing ? {method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-Exam-Draft-Owner':encodeURIComponent(owner)},body:JSON.stringify(operation)} : {cache:'no-store',headers:{'X-Exam-Draft-Owner':encodeURIComponent(owner)}});
         const result = await response.json();
         if (!current()) return;
         if(!response.ok){if(response.status===409){conflicted=true;const queued=pending();if(queued&&operation&&queued.requestId===operation.requestId)OfflineWorkspace.write(packet.id,{...queued,blocked:true});}throw Error(result.error||'同步失败，请重试。');}

@@ -5,7 +5,7 @@ const Admissions={
   const headers={};
   if(data)headers['Content-Type']='application/json';
   if(version)headers['If-Match']=version;
-  const response=await fetch('/api/admissions',{method,headers,cache:'no-store',body:data?JSON.stringify(data):undefined});
+  const response=await StudySession.request('/api/admissions',{method,headers,cache:'no-store',body:data?JSON.stringify(data):undefined});
   const result=await response.json();
   if(!response.ok)throw Error(result.error||'暂时无法读取择校规划。');
   return result;
@@ -111,7 +111,7 @@ const Admissions={
    if(turn.busy)return;
    turn.busy=true;draw();
    try{
-    const res=await fetch('/api/admissions/followup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:true,dimension:index,levels:answers[index],feedback:turn.feedback})});
+    const res=await StudySession.request('/api/admissions/followup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:true,dimension:index,levels:answers[index],feedback:turn.feedback})});
     const data=await res.json();
     if(!res.ok)throw Error(data.error||'追问暂不可用');
     turn.question=data.question;

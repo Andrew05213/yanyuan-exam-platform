@@ -1,3 +1,4 @@
+import { checkPageIdentity } from "../lib/page-identity";
 import handler from "vinext/server/fetch-handler";
 import { runWithConnectorBinding } from "../lib/connector-context";
 import {runDueTasks} from "../lib/workspace-tasks";
@@ -25,6 +26,8 @@ const worker = {
     if(env.DB) ctx.waitUntil(runScheduledTick(env.DB,controller.scheduledTime,controller.cron||"unspecified"));
   },
   fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
+    const changed = checkPageIdentity(request);
+    if (changed) return changed;
     let binding = ctx.props?.CONNECTORS;
     // Local preview emulates the same request-scoped capability. This branch and
     // the auxiliary service binding are absent from production builds.

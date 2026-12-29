@@ -31,6 +31,17 @@ try{
  const record={id:'qa-A',kind:'packet',schoolId:'pku',title:'A private',payload:packet,expectedRevision:0,ownerId:'B'};
  check((await call('/api/archive','A',record)).status,201);
  check((await call('/api/archive?id=qa-A','A')).title,'A private');
+ // The same page must not read or save under a different current account.
+ const staleHeaders={'X-Hezhi-Session':'user:A'};
+ check((await call('/api/archive?id=qa-A','A',null,staleHeaders)).title,'A private');
+ for(const identity of ['B',null]){
+  check((await call('/api/archive?id=qa-A',identity,null,staleHeaders)).status,409);
+  check((await call('/api/archive',identity,{...record,id:'qa-stale'},staleHeaders)).status,409);
+ }
+ check((await call('/api/archive?id=qa-stale','B')).status,404);
+ check((await call('/api/session','B',null,{'X-Hezhi-Session':'guest'})).status,409);
+ check((await call('/api/session',null,null,{'X-Hezhi-Session':'guest'})).authenticated,false);
+ check((await call('/api/archive',null,null,{'X-Hezhi-Session':'guest'})).status,401);
  check((await call('/api/archive?id=qa-A','B')).status,404);
  check((await call('/api/archive?id=qa-A')).status,401);
  check((await call('/api/archive','B',{...record,expectedRevision:1,title:'stolen'})).status,404);
