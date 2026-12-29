@@ -123,6 +123,8 @@ function harness(hash) {
     FixedWorkspace: stub,
     SchoolWorkspace: stub,
     SchoolTracks: stub,
+    ReportWorkspace: stub,
+    ReportTraining: stub,
     QualityUI: stub,
     AIGrading: stub,
     OralAudioAnalysis: stub,

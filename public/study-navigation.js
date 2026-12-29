@@ -69,7 +69,7 @@ var StudyRoutes = (() => {
   register(["attempt"], [...attempts, "oralView", "reviewView"], true);
   register(["saved"], ["schools", "archiveView"], true);
   register(["feedback"], ["schools"], true);
-  register(["report"], [], true);
+  register(["report"], ["reportView"], true);
   register(["reviews"], ["reviewQueue"], true);
   function resolve(raw, session, currentPacket) {
     const target = raw.replace(/^#/, "") || "today";

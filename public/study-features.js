@@ -15,6 +15,13 @@ const StudyFeatures = (() => {
       label: '学习档案',
       scripts: [['study-archive.js?v=b3649b2c03cd', () => typeof StudyArchive !== 'undefined']],
     },
+    reportView: {
+      label: '学习报告',
+      scripts: [
+        ['report-workspace.js?v=a28e0823af6a', () => typeof ReportWorkspace !== 'undefined'],
+        ['report-training.js?v=0eb5991fc1fc', () => typeof ReportTraining !== 'undefined'],
+      ],
+    },
     reviewView: {
       label: '错题复习',
       scripts: [['mistake-review.js?v=4d6245325e74', () => typeof MistakeReview !== 'undefined']],

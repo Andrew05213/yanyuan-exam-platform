@@ -1,40 +1,10 @@
-'use strict';
-// No new AI calls. Select complete exact-tag question groups using existing bank and dedup rules.
-const ReportPractice={
- suggestion:null,serial:0,report:null,
- e(s){return escapeHTML(String(s??''));},
- takeSuggestion(){const s=this.suggestion;this.suggestion=null;return s;},
- render(r){
-  this.report=r;const box=document.getElementById('report-breakdown'),e=s=>this.e(s),o=r.objective,s=r.subjective;
-  const ratio=x=>x.answered?x.correct+'/'+x.answered:'暂无作答';
-  const score=x=>x.count?x.count+' 题 · '+Number(x.score.toFixed(2))+'/'+x.max:'无有效评分';
-  if(box)box.innerHTML='<h2>首次可见作答与后续训练</h2><div class="feature-stats"><div class="stat"><strong>'+e(ratio(o.first))+'</strong><small>首次可见客观作答</small></div><div class="stat"><strong>'+e(ratio(o.repeat))+'</strong><small>同题后续客观作答</small></div><div class="stat"><strong>'+e(o.unanswered)+'</strong><small>未答题次（不计错）</small></div></div><div class="flow-config-table"><table><thead><tr><th>题型</th><th>答对 / 已答</th></tr></thead><tbody>'+Object.entries(o.byKind).map(([k,v])=>'<tr><td>'+e(({mc:'单选',multiple:'多选',indefinite:'不定项',fill:'填空',order:'排序'})[k]||k)+'</td><td>'+e(ratio(v))+'</td></tr>').join('')+'</tbody></table></div><p>手动报错：'+e(r.manualErrorObservations)+' 条（不计正确率）</p><h3>主观题实际评分</h3><p>人工：'+e(score(s.manual))+'；AI：'+e(score(s.ai))+'；待批改：'+e(s.pending)+' 题次。</p><h3>知识点作答证据</h3><div class="flow-config-table"><table><thead><tr><th>知识点</th><th>首次可见</th><th>同题后续</th></tr></thead><tbody>'+r.tags.map(t=>'<tr><td>'+e(t.subject+' · '+t.tag)+'</td><td>'+e(ratio(t.first))+'</td><td>'+e(ratio(t.repeat))+'</td></tr>').join('')+'</tbody></table></div><p class="hub-form-note">题次并非独立考试次数，分母为可判定且已作答题目；未评分与未保存记录不会填补。样本较少时不作能力判断。</p>';
-  if(box&&r.performance){const p=r.performance,fmt=v=>v===null?'未评分':String(v)+'/100';const table=(title,rows,essay=false)=>'<h3>'+e(title)+'</h3>'+(rows.length?'<div class="flow-config-table"><table><thead><tr><th>档案日期</th><th>题型 / 语种</th><th>评分来源</th><th>'+ (essay?'首次原稿':'保存评分')+'</th>'+(essay?'<th>同稿最新复评</th>':'')+'<th>原档案</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+e(x.date.slice(0,10))+'</td><td>'+e(x.type+' / '+x.language)+'</td><td>'+e(x.reviewer)+'</td><td>'+e(fmt(x.score))+'</td>'+(essay?'<td>'+e(fmt(x.latest))+'</td>':'')+'<td><a href="#'+(essay?'essay/':'attempt/')+e(x.id)+'">打开</a></td></tr>').join('')+'</tbody></table></div>':'<p>暂无保存记录。</p>');box.insertAdjacentHTML('beforeend','<section class="flow-space" id="report-performance"><h2>口试与作文评分历史</h2><p>口试档案 '+p.oralRecords+' 份，口头评分完整 '+p.oralRated+' 份，文字 AI '+p.oralAIRated+' 份；作文档案 '+p.essayRecords+' 份，首次完整评分 '+p.essayRated+' 份。</p><p class="hub-form-note">'+e(p.note)+' 每类最近 '+p.limit+' 份，按档案创建日期排序。</p>'+table('口试保存评分',p.oral)+table('口试文字 AI 评分',p.oralAI)+table('作文原稿与同稿复评',p.essay,true)+'</section>');}
-  const query=new URL(location.href).searchParams;
-  const tag=query.get('reviewTag'),subject=query.get('reviewSubject');
-  const target=tag&&r.tags.find(item=>item.tag===tag&&item.subject===subject);
-  if(target)this.open(target);
-  document.querySelectorAll('[data-report-action]').forEach(b=>b.onclick=()=>{const t=r.tags[Number(b.dataset.reportIndex)];if(!t)return;if(b.dataset.reportAction==='plan'){this.suggestion={title:(t.subject+' · 复习 '+t.tag).slice(0,200),minutes:15};navigate('today');return;}this.open(t);});
- },
- async open(t){
-  const panel=document.getElementById('report-practice-panel')
-  if(!panel)return
-  const request=++this.serial
-  panel.textContent='正在读取专项题库…'
-  try{await StudyResources.ready(['schools','workflows','difficulty','catalog'])}
-  catch(error){if(panel.isConnected&&request===this.serial)panel.textContent=error.message;return}
-  if(!panel.isConnected||request!==this.serial||!StudySession.current())return
-  const box=document.getElementById('report-practice-panel');if(!box)return;const e=v=>this.e(v);
-  const schools=Hub.data.schools.filter(s=>!s.outlineOnly&&s.subjects.includes(t.subject));
-  if(!schools.length){box.textContent='该科目暂无可用分级题库，请通过原记录复习。';return;}
-  box.innerHTML='<section class="hub-panel hub-form flow-space"><h2>专项训练 · '+e(t.subject+' / '+t.tag)+'</h2><p>只选包含该知识点的完整题组，其他知识点可能同时出现。默认排除已练和已生成题，不降档、不自动生成；可修改后重新预览。</p><label>学校<select data-rp-school>'+schools.map(s=>'<option value="'+e(s.id)+'" '+(s.id===Hub.school?'selected':'')+'>'+e(s.short)+'</option>').join('')+'</select></label><label>题型<select data-rp-section></select></label><label>难度<select data-rp-tier><option value="any">混合已标级</option>'+TierStudio.data.tiers[t.subject].map(v=>'<option value="'+e(v.id)+'">'+e(v.label)+'</option>').join('')+'</select></label><label>完整题组数量<select data-rp-count><option>1</option><option>2</option><option>3</option></select></label><label>预计时长<select data-rp-minutes><option>10</option><option selected>15</option><option>20</option><option>25</option></select> 分钟</label><label><input type="checkbox" data-rp-repeat> 明确允许已练 / 已生成题重复</label><button class="btn secondary" data-rp-preview>核对真实库存与配置</button><div data-rp-result role="status"></div></section>';
-  const section=box.querySelector('[data-rp-section]'),result=box.querySelector('[data-rp-result]'),school=box.querySelector('[data-rp-school]');
-  const invalidate=()=>{this.serial++;result.replaceChildren();};
-  const sections=()=>{section.replaceChildren();for(const s of TierStudio.data.sections[t.subject])if(TierStudio.data.items.some(x=>x.subject===t.subject&&x.section===s.id&&(!x.schoolIds||x.schoolIds.includes(school.value))&&x.questions.some(q=>q.tag===t.tag))){const option=document.createElement('option');option.value=s.id;option.textContent=s.label+' · '+s.unit;section.append(option);}if(!section.options.length)result.textContent='该学校题库没有精确匹配的知识点。请从原错题记录复习，或明确选择其他学校。';};
-  box.querySelectorAll('select,input').forEach(el=>el.onchange=()=>{invalidate();if(el===school)sections();});sections();
-  const read=()=>({schema:'tiers-v1',schoolId:school.value,subject:t.subject,name:('知识点专项 · '+t.tag).slice(0,120),minutes:Number(box.querySelector('[data-rp-minutes]').value),topics:[],fullReadingSets:false,excludeAttempted:!box.querySelector('[data-rp-repeat]').checked,excludeGenerated:!box.querySelector('[data-rp-repeat]').checked,excludeMaterials:!box.querySelector('[data-rp-repeat]').checked,rows:[{section:section.value,tier:box.querySelector('[data-rp-tier]').value,count:Number(box.querySelector('[data-rp-count]').value)}]});
-  const build=async(c)=>{const state=await TierStudio.state(c);await PublicApp.refreshPrivateImports();const row=c.rows[0];const eligible=DifficultyEngine.available(TierStudio.data,c,row,state).filter(x=>x.questions.some(q=>q.tag===t.tag));if(eligible.length<row.count)throw Error('精确匹配且符合去重/档位要求的库存仅 '+eligible.length+' 组，需要 '+row.count+' 组。请调整配置。');const data={...TierStudio.data,items:eligible};const packet=DifficultyEngine.makePacket(data,c,Hub.data,state,()=>0.5);return {packet,stock:eligible.length};};
-  const preview=box.querySelector('[data-rp-preview]');preview.onclick=async()=>{if(!section.value){result.textContent='没有匹配题型。';return;}const serial=++this.serial,config=read();preview.disabled=true;result.textContent='正在核对库存…';try{const p=await build(config);if(serial!==this.serial||!box.isConnected)return;const signature=JSON.stringify(p.packet.blocks.map(b=>[b.materialId,b.questions.map(q=>q.sourceId)]));result.innerHTML='<p>可用 '+p.stock+' 组；拟生成 '+p.packet.count+' 小题 / '+config.minutes+' 分钟。'+(config.excludeAttempted?'已启用去重。':'你已允许重复。')+'</p><button type="button" class="btn primary">确认生成专项训练卷</button>';const confirm=result.querySelector('button');confirm.onclick=async()=>{if(Hub.busy||confirm.disabled)return;confirm.disabled=true;try{const fresh=await build(config);if(serial!==this.serial||!box.isConnected)return;if(JSON.stringify(fresh.packet.blocks.map(b=>[b.materialId,b.questions.map(q=>q.sourceId)]))!==signature)throw Error('库存已变化，请重新预览。');fresh.packet.note+=' 学习报告专项：按明确知识点匹配完整题组，非官方样卷。';await Hub.createPacket(fresh.packet);}catch(err){if(box.isConnected)result.textContent=err.message;}finally{confirm.disabled=false;}};}catch(err){if(serial===this.serial&&box.isConnected)result.textContent=err.message;}finally{preview.disabled=false;}};
-  box.scrollIntoView({block:'start',behavior:'smooth'});
- }
-};
+'use strict'
+// One-use handoff from oral, essay, mistake or report to the task form.
+const ReportPractice = {
+  suggestion: null,
+  takeSuggestion() {
+    const value = this.suggestion
+    this.suggestion = null
+    return value
+  },
+}
