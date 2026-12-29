@@ -50,6 +50,7 @@ const suites=[
  'verify_exam_drafts.mjs',
  'verify_written_submission.mjs',
  'verify_offline_workspace.mjs',
+ 'verify_packet_delivery.mjs',
  'verify_exam_editor.mjs',
  'verify_exam_imports.mjs',
  'verify_exam_import_formats.mjs',

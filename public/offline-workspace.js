@@ -30,6 +30,7 @@ const OfflineWorkspace = {
             if (
               k &&
               (k.startsWith('yanyuan-draft-v1:' + encodeURIComponent(previous) + ':') ||
+                k.startsWith('yanyuan-packet-pending-v1:' + encodeURIComponent(previous) + ':') ||
                 k.startsWith('yanyuan-oral-draft-v1:' + encodeURIComponent(previous) + ':') ||
                 k === 'hezhi-worktabs-v1:' + encodeURIComponent(previous) ||
                 k === 'hezhi-ai-recovery-v1:' + encodeURIComponent(previous) ||

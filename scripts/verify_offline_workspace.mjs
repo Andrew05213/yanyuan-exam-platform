@@ -13,4 +13,8 @@ queue.reconcile('A');assert.equal(queue.write('p',op),true);
 store.setItem(queue.marker,'B');assert.equal(queue.read('p'),null);assert.equal(queue.write('p',op),false);queue.remove('p');assert.ok(store.getItem('hezhi-sync-v1:A:p'));
 queue.reconcile('B');assert.equal(store.getItem('hezhi-sync-v1:A:p'),null);
 const special='owner@example.invalid';queue.reconcile(special);const encoded=encodeURIComponent(special);for(const key of ['yanyuan-draft-v1:'+encoded+':p','yanyuan-oral-draft-v1:'+encoded+':o','hezhi-worktabs-v1:'+encoded,'hezhi-ai-recovery-v1:'+encoded,'hezhi:note:'+encoded+':n'])store.setItem(key,'private fixture');store.setItem('hezhi-shell-nav-v1','collapsed');queue.reconcile(null);assert.equal([...map.keys()].filter(k=>k.includes(encoded)).length,0);assert.equal(store.getItem('hezhi-shell-nav-v1'),'collapsed');
+queue.reconcile('writer');
+store.setItem('yanyuan-packet-pending-v1:writer:packet-001','private-paper');
+queue.reconcile('next');
+assert.equal(store.getItem('yanyuan-packet-pending-v1:writer:packet-001'),null);
 console.log('PASS: navigation-only offline fallback, no private cache interception, opt-in queue owner reconciliation.');

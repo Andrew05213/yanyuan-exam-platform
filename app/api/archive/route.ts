@@ -178,6 +178,10 @@ export async function POST(request: Request) {
     const bytes = JSON.stringify(payload)
     const written = kind === 'written-attempt'
     const tracked = written && payload.submission !== undefined
+    // Older clients still get a conflict when the revision has moved.
+    // An opted-in write is identified by (owner, kind, id, base revision)
+    // plus the exact stored payload and title, never by a client flag alone.
+    const replayable = tracked || (!written && body.retryMode === 'exact-v1')
     const conflict = (revision?: number) =>
       reply(
         { error: '另一处已更新此档案，请重新打开后再保存。当前内容仍在页面中，可先导出。', revision },
@@ -189,7 +193,7 @@ export async function POST(request: Request) {
       if (!row) return conflict()
       if (!owns(row.ownerId, owner)) return reply({ error: '档案不存在' }, 404)
       if (
-        tracked &&
+        replayable &&
         row.revision === expectedRevision + 1 &&
         row.kind === kind &&
         row.schoolId === schoolId &&

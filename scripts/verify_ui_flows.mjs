@@ -15,14 +15,14 @@ function setup(){
  const nodes=new Map();
  const screen={innerHTML:'',addEventListener(){}};nodes.set('#screen',screen);
  for(const id of ['#essay-save-button','#essay-status','#essay-original','#mistake-source-note','#hub-written-progress'])nodes.set(id,{value:'',textContent:'',disabled:false});
- const document={querySelector:s=>nodes.get(s)||null,querySelectorAll:()=>[],createElement:()=>({})};
+ const document={getElementById:id=>nodes.get('#'+id)||null,querySelector:s=>nodes.get(s)||null,querySelectorAll:()=>[],createElement:()=>({})};
  const ctx=vm.createContext({console,crypto,structuredClone,URL,Date,JSON,Number,Math,Set,Map,Object,Array,String,Error,Promise,
   document,bank,location:{hash:'#packet/test',href:'http://localhost:5188/index.html'},history:{replaceState(){}},currentView:'community',currentPaper:null,
   window:{addEventListener(){},scrollTo(){}},confirm:()=>true,setTimeout,clearTimeout,AbortController,
   escapeHTML:s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
   $:s=>document.querySelector(s),toast(){},navigate(){},pauseAll(){}});
  ctx.StudySession={current:()=>true,request:(...args)=>ctx.fetch(...args)};
- for(const file of ['study-scoring.js','hub-engine.js','workflows-engine.js','difficulty-engine.js','written-attempt.js','hub.js','ai-grading.js','workflow-app.js','difficulty-ui.js','mistakes.js','writing.js','community.js'])vm.runInContext(read('public/'+file),ctx);
+ for(const file of ['study-scoring.js','hub-engine.js','workflows-engine.js','difficulty-engine.js','written-attempt.js','packet-delivery.js','hub.js','ai-grading.js','workflow-app.js','difficulty-ui.js','mistakes.js','writing.js','community.js'])vm.runInContext(read('public/'+file),ctx);
  Object.assign(ctx,{HubEngine:ctx.window.HubEngine,WorkflowEngine:ctx.window.WorkflowEngine,DifficultyEngine:ctx.window.DifficultyEngine});
  const api=vm.runInContext('({Hub,WrittenAttempt,AIGrading,StudyFlow,TierStudio,MistakeUI,WritingUI,PublicApp,DifficultyEngine,WorkflowEngine})',ctx);
  const {Hub,StudyFlow,TierStudio}=api;Hub.data=schools;StudyFlow.data=workflows;TierStudio.data=difficulty;

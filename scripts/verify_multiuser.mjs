@@ -48,6 +48,19 @@ try{
  check((await call('/api/archive','A',{...record,expectedRevision:1})).status,200);
  check((await call('/api/archive','A',{...record,expectedRevision:1})).status,409);
  check((await call('/api/archive','B')).records.some(r=>r.id==='qa-A'),false);
+ const replay={...record,expectedRevision:1,retryMode:'exact-v1'};
+ const receipt=await call('/api/archive','A',replay);
+ check([receipt.status,receipt.replayed,receipt.record.revision],[200,true,2]);
+ check((await call('/api/archive','B',replay)).status,404);
+ for(const patch of [{title:'changed'},{schoolId:'thu'},{kind:'essay'},{expectedRevision:0},{payload:{...packet,changed:true}}]){
+  check((await call('/api/archive','A',{...replay,...patch})).status,409)
+ }
+ const preset={id:'qa-idempotent-preset',kind:'preset',schoolId:'pku',title:'Preset',payload:{schema:2,name:'Preset',config:{}},expectedRevision:0,retryMode:'exact-v1'};
+ const saved=await Promise.all([1,2,3].map(()=>call('/api/archive','A',preset)));
+ check(saved.map(x=>x.status).sort(),[200,200,201]);
+ check(saved.every(x=>x.record?.revision===1),true);
+ check(saved.filter(x=>x.replayed).length,2);
+
  check((await call('/api/archive')).status,401);
  const errors={id:'qa-error-A',kind:'error-set',schoolId:'pku',title:'A errors',expectedRevision:0,payload:{entries:[{sourceId:'A-only-error'}],packet}};
  check((await call('/api/archive','A',errors)).status,201);
