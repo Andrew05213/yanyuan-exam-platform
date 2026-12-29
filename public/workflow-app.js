@@ -4,7 +4,7 @@ const StudyFlow={
  e:s=>Hub.e(s),
  async request(url,body,options={}){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
-  try{const r=await StudySession.request(url,{...options,method:options.method||(body?'POST':'GET'),headers:options.headers||(body?{'Content-Type':'application/json'}:undefined),body:body?JSON.stringify(body):undefined,credentials:'same-origin',signal:controller.signal});if(!r.headers.get('content-type')?.includes('application/json'))throw Error('连接需要重新登录；请保留当前原稿或先导出。');const data=await r.json();if(!r.ok)throw Error(data.error||'操作尚未完成');return data;}catch(e){if(e.name==='AbortError')throw Error('响应超时，请保留当前内容后重试。');throw e;}finally{clearTimeout(timer);}
+  try{const r=await StudySession.request(url,{...options,method:options.method||(body?'POST':'GET'),headers:options.headers||(body?{'Content-Type':'application/json'}:undefined),body:body?JSON.stringify(body):undefined,credentials:'same-origin',signal:controller.signal});if(!r.headers.get('content-type')?.includes('application/json'))throw Error('连接需要重新登录；请保留当前原稿或先导出。');const data=await r.json();if(!r.ok)throw Object.assign(Error(data.error||'操作尚未完成'),{status:r.status});return data;}catch(e){if(e.name==='AbortError')throw Error('响应超时，请保留当前内容后重试。');throw e;}finally{clearTimeout(timer);}
  },
  init(data){
   this.data=data;
@@ -12,7 +12,7 @@ const StudyFlow={
   $('#screen').addEventListener('change',e=>this.change(e));
   $('#screen').addEventListener('input',e=>this.input(e));
   window.addEventListener('beforeunload',event=>{if(this.hasUnsavedWritten()){event.preventDefault();event.returnValue='';}});
-  MistakeUI.init();WritingUI.init();
+  MistakeUI.init();
  },
  hasUnsavedWritten(){return !!(document.querySelector('.flow-mixed-paper')&&Hub.packet?.kind==='written'&&Object.values(Hub.answers||{}).some(a=>String(a).trim())&&(!Hub.writtenMeta||this.writtenDirty||this.mixedSaveError));},
  renderGuestCorrections(){
@@ -140,11 +140,20 @@ const StudyFlow={
   if(action==='archive-more'){await this.loadArchive(false);return;}
   if(action==='submit-mixed')await this.submitMixed();if(action==='mixed-reference'&&(this.mixedResult||Hub.writtenMeta)){Hub.review=!Hub.review;if(Hub.review)Hub.writtenReferenceSeen=true;this.renderMixed();}
   if(action==='packet-errors')MistakeUI.fromPacket(Hub.packet);
-  if(action==='to-essay'){const q=Hub.packet.blocks.flatMap(b=>b.questions).find(q=>q.id===Number(b.dataset.questionId));WritingUI.fromQuestion(Hub.packet,q,Hub.answers[q.id]||'');}
-  await MistakeUI.click(action,b);await WritingUI.click(action,b);
+  if(action==='to-essay'){
+    const packet=Hub.packet,token=Hub.routeToken
+    const q=packet.blocks.flatMap(block=>block.questions).find(q=>q.id===Number(b.dataset.questionId))
+    if(!q||!PublicApp.session.authenticated)return
+    try{
+      await StudyResources.ready(['writingView'])
+      if(Hub.packet===packet&&Hub.routeToken===token&&StudySession.current())WritingUI.fromQuestion(packet,q,Hub.answers[q.id]||'')
+    }catch(e){if(token===Hub.routeToken)toast(e.message)}
+    return
+  }
+  await MistakeUI.click(action,b);if(typeof WritingUI!=='undefined')await WritingUI.click(action,b);
  },
- change(event){const el=event.target;if(el.id==='flow-archive-school'||el.id==='flow-archive-kind')this.loadArchive(true);this.answerInput(el);MistakeUI.change(event);WritingUI.change(event);},
- input(event){const el=event.target;if(el.id==='flow-archive-query'){clearTimeout(this.archiveSearchTimer);this.archiveSearchTimer=setTimeout(()=>this.loadArchive(true),300);};this.answerInput(el);MistakeUI.input(event);WritingUI.input(event);},
+ change(event){const el=event.target;if(el.id==='flow-archive-school'||el.id==='flow-archive-kind')this.loadArchive(true);this.answerInput(el);MistakeUI.change(event);if(typeof WritingUI!=='undefined')WritingUI.change(event);},
+ input(event){const el=event.target;if(el.id==='flow-archive-query'){clearTimeout(this.archiveSearchTimer);this.archiveSearchTimer=setTimeout(()=>this.loadArchive(true),300);};this.answerInput(el);MistakeUI.input(event);if(typeof WritingUI!=='undefined')WritingUI.input(event);},
  answerInput(el){
   if(el.hasAttribute('data-flow-answer')||el.hasAttribute('data-flow-multi')){const id=el.dataset.flowAnswer||el.dataset.flowMulti,value=el.hasAttribute('data-flow-multi')?Array.from(el.closest('.options').querySelectorAll('input:checked'),box=>box.value).sort().join(''):el.value;if(Hub.answers[id]===value)return;WrittenAttempt.edited();if(Hub.answers[id]!==value){delete this.aiGrades[id];el.closest?.('.flow-mixed-question')?.querySelector('.ai-grading-result')?.remove();}if(Hub.answers[id]!==value&&['writing','translation'].includes(Hub.packet.blocks.flatMap(b=>b.questions).find(q=>String(q.id)===id)?.kind))delete this.manualScores[id];Hub.answers[id]=value;this.mixedResult=null;this.mixedSaveError='';const count=document.querySelector(`[data-flow-wordcount="${id}"]`);if(count)count.textContent=WorkflowEngine.countWords(value)+' words';if($('#hub-written-progress'))$('#hub-written-progress').textContent=`已答 ${Object.values(Hub.answers).filter(a=>String(a).trim()).length}/${Hub.packet.count}`;if($('.flow-mixed-result'))$('.flow-mixed-result').remove();this.saveDraft();if(typeof ExamWorkspace!=='undefined')ExamWorkspace.updateCard();const manual=document.querySelector(`[data-flow-manual="${id}"]`);if(manual&&!Object.hasOwn(this.manualScores,id))manual.value='';}
   if(el.hasAttribute('data-flow-manual')){if(WrittenAttempt.current().pending){el.value=this.manualScores[el.dataset.flowManual]??'';toast('请先重试并确认上一次保存。');return;}const q=Hub.packet.blocks.flatMap(b=>b.questions).find(q=>String(q.id)===el.dataset.flowManual);if(!q)return;const v=el.value;if(v!==''&&(!Number.isFinite(Number(v))||Number(v)<0||Number(v)>q.points)){el.value=this.manualScores[q.id]??'';toast('自评得分须在本题分值范围内。');return;}if(v==='')delete this.manualScores[q.id];else this.manualScores[q.id]=v;WrittenAttempt.markChanged();this.saveDraft();this.mixedResult=null;this.mixedSaveError='';if($('.flow-mixed-result'))$('.flow-mixed-result').remove();}

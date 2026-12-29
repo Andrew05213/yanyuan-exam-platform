@@ -62,3 +62,276 @@
 .essay-checkpoint [hidden] {
   display: none !important;
 }
+
+.writing-workspace {
+  min-width: 0;
+  max-width: 1200px;
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+}
+.writing-workspace :is(button, select, summary, a, input, textarea):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+#screen .writing-header h1 {
+  font: 600 clamp(22px, 2.3vw, 30px) / 1.45 var(--serif);
+  margin: 0;
+  max-width: 47ch;
+}
+.writing-section,
+.writing-files .record-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+}
+.writing-workspace :is(h2, h3) {
+  font: 600 19px/1.5 var(--serif);
+  margin: 0;
+}
+.writing-workspace h3 {
+  font-size: 17px;
+}
+.writing-workspace p,
+.writing-workspace .hub-source-note,
+.writing-workspace .hub-form-note,
+.writing-workspace .text-link,
+.writing-workspace .writing-section span {
+  font-size: 14px;
+  line-height: 1.7;
+}
+.writing-header .toolbar {
+  margin: 0;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+}
+.writing-header .hub-form-note:empty {
+  display: none;
+}
+.writing-header .hub-form-note {
+  margin: 8px 0;
+}
+.writing-topics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+  margin: 10px 0 16px;
+}
+.writing-topics label,
+.writing-workspace .writing-details label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--muted-strong);
+  min-width: 0;
+}
+.writing-workspace .writing-details label {
+  margin: 8px 0;
+}
+.writing-workspace :is(select, input:not([type='file'], [type='checkbox']), textarea) {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  font: 16px/1.6 var(--sans);
+  background: var(--surface-raised);
+  color: var(--ink);
+}
+.writing-workspace .btn,
+.writing-workspace select {
+  min-height: 44px;
+}
+.writing-workspace .flow-essay-columns {
+  display: grid;
+  align-items: start;
+  gap: 18px;
+  grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+}
+.writing-workspace .flow-essay-columns:not(:has(.writing-material, #essay-pictures[open])) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.writing-workspace .writing-source,
+.writing-workspace .writing-answer {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+}
+.writing-material,
+.writing-answer,
+.writing-feedback,
+.writing-files,
+.writing-source > .writing-details {
+  padding: clamp(14px, 1.6vw, 22px);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.writing-source > .writing-details:not([open]) {
+  padding: 0 15px;
+}
+.writing-workspace .writing-source .flow-photo-panel {
+  position: static;
+  min-width: 0;
+}
+.writing-material p,
+.writing-material li {
+  font-size: 16px;
+  line-height: 1.85;
+  white-space: pre-wrap;
+  color: var(--ink-soft);
+}
+.writing-material .hub-source-note {
+  font-size: 13px;
+  color: var(--muted-strong);
+}
+.writing-workspace summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 11px 0;
+  line-height: 1.55;
+  font-weight: 500;
+  font-size: 15px;
+  color: var(--accent-deep);
+}
+.writing-workspace .writing-answer .writing-details {
+  border-block: 1px solid var(--line-soft);
+}
+.writing-workspace .writing-answer > label {
+  min-width: 0;
+  margin: 0;
+}
+.writing-workspace .writing-answer label.hub-check {
+  font-size: 15px;
+  line-height: 1.6;
+}
+.writing-answer .writing-label {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+}
+.writing-workspace #essay-original {
+  padding: 16px;
+  resize: vertical;
+  font-size: 18px;
+  line-height: 1.8;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+}
+.writing-workspace .writing-self textarea {
+  min-height: 70px;
+}
+.writing-workspace .writing-feedback,
+.writing-workspace .writing-files {
+  margin-top: 20px;
+}
+.writing-workspace .writing-feedback > h2 {
+  margin-bottom: 12px;
+}
+.writing-workspace .writing-files a {
+  color: var(--accent-deep);
+  text-underline-offset: 0.27em;
+}
+.writing-workspace .flow-photo-list:empty {
+  display: none;
+}
+.writing-workspace .record-detail {
+  min-width: 0;
+}
+.writing-workspace [hidden] {
+  display: none !important;
+}
+.writing-workspace .essay-page-tools {
+  flex-wrap: wrap;
+}
+.writing-workspace .flow-photo-list figcaption {
+  font-size: 14px;
+}
+.writing-workspace #essay-diff pre {
+  font-size: 15px;
+  line-height: 1.75;
+}
+.writing-workspace .essay-checkpoint {
+  margin-bottom: 12px;
+}
+.writing-workspace .writing-section .text-link {
+  min-height: 38px;
+}
+.writing-workspace .writing-self p {
+  color: var(--muted-strong);
+}
+@media (min-width: 961px) {
+  .writing-source {
+    position: sticky;
+    top: 82px;
+    max-height: calc(100vh - 104px);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
+@media (max-width: 960px) {
+  .writing-workspace .flow-essay-columns {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .writing-workspace .writing-source,
+  .writing-workspace .writing-answer {
+    gap: 10px;
+  }
+  .writing-header .writing-section {
+    align-items: center;
+  }
+  .writing-workspace .hub-form-pair {
+    grid-template-columns: 1fr;
+  }
+  .writing-workspace .writing-header .btn {
+    padding: 7px 12px;
+  }
+  .writing-header .toolbar {
+    gap: 5px 10px;
+  }
+  .writing-workspace .essay-checkpoint {
+    padding: 6px 10px;
+    margin: 8px 0;
+  }
+  .writing-workspace #essay-original {
+    font-size: 17px;
+    line-height: 1.75;
+    padding: 12px;
+  }
+  .writing-workspace .writing-source .writing-material {
+    max-height: 43vh;
+    overflow: auto;
+  }
+  .writing-workspace .essay-page-tools .btn {
+    font-size: 14px;
+  }
+}
+@media (max-width: 480px) {
+  .writing-header .writing-section {
+    gap: 4px;
+  }
+  .writing-workspace .essay-page-tools .btn {
+    padding: 6px;
+  }
+  .writing-workspace .writing-files .record-row {
+    align-items: flex-start;
+  }
+}
+@media print {
+  .writing-source,
+  .writing-workspace .writing-source .writing-material {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+  .writing-workspace .flow-essay-columns {
+    display: block;
+  }
+}

@@ -78,6 +78,8 @@ function openStudyDetail({ key, parts, target }) {
       Hub.page('mistakes', '错题分析与复习')
       MistakeUI.load(id)
       break
+    case 'writing':
+      return WritingWorkspace.topic(id, PublicApp.session.authenticated)
     case 'essay':
       Hub.page('writing', '作文与翻译')
       WritingUI.load(id)

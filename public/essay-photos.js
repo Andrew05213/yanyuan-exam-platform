@@ -282,7 +282,7 @@ const EssayPhotos = (() => {
     d.images = job.preview.images
     d.status = 'transcription-check'
     $('#essay-original').value = d.originalText
-    $('#essay-wordcount').textContent = WorkflowEngine.countWords(d.originalText) + ' words'
+    $('#essay-wordcount').textContent = WritingWorkspace.count(d.originalText)
     $('#essay-ocr-preview').hidden = true
     $('#essay-ocr-progress').textContent = '已应用识别结果，请对照原图核对。'
     run = null

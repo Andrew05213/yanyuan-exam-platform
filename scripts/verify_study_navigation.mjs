@@ -18,6 +18,8 @@ const links = [
   '#saved',
   '#mistakes',
   '#writing',
+  '#writing/writing-pku',
+  '#writing/written-en-zh-lab',
   '#community',
   '#standards',
   '#report',
