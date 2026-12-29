@@ -78,6 +78,49 @@ try{
  check((await call('/api/archive?id=qa-legacy','legacy-owner')).title,'Legacy');
  check((await call('/api/archive?id=qa-legacy')).status,401);
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1JcAAAAASUVORK5CYII=','base64');
+
+ // R2 and D1 must refer to the same immutable object, even under races.
+ const bucket=await mf.getR2Bucket('BUCKET')
+ for(const [pathName,prefix,bytes,table] of [
+    ['attachments','asset-',png,'attachments'],
+    ['oral-audio','oral-audio-',Buffer.from('OggS-isolated-fixture-001'),'oral_audio']
+ ]){
+    const id=prefix+crypto.randomUUID()
+    const origin='https://study.test/api/'+pathName
+    const send=(user='A',body=bytes,key=id,name='same.png')=>mf.dispatchFetch(origin,{method:'POST',body,headers:{...actor(user),'X-Hezhi-Upload-Id':key,'X-File-Name':name}})
+    const receipts=await Promise.all([1,2,3,4].map(()=>send()))
+    check(receipts.map(r=>r.status).sort(),[200,200,200,201])
+    const saved=await Promise.all(receipts.map(r=>r.json()))
+    check(saved.every(r=>r.id===id&&r.createdAt===saved[0].createdAt),true)
+    check(saved.filter(r=>r.replayed===true).length,3)
+    check((await send('B')).status,404)
+    check((await send('A',bytes,'wrong-id')).status,400)
+    const other=Buffer.from(bytes)
+    other[other.length-1]^=1
+    check((await send('A',other)).status,409)
+    if(pathName==='attachments')check((await send('A',bytes,id,'other.png')).status,409)
+    check((await send('A',Buffer.concat([bytes,Buffer.from('later')]))).status,409)
+    const row=await db.prepare('SELECT owner_id,object_key FROM '+table+' WHERE id=?').bind(id).first()
+    check(row.owner_id,'A')
+    const files=await bucket.list({prefix:(pathName==='attachments'?'essays/':'oral/')+id})
+    check(files.objects.map(o=>o.key),[row.object_key])
+    const response=await mf.dispatchFetch(origin+'?id='+id,{headers:actor('A')})
+    check(response.status,200)
+    check(Buffer.from(await response.arrayBuffer()),bytes)
+    if(pathName==='oral-audio'){
+       check((await mf.dispatchFetch(origin+'?id='+id,{method:'DELETE',headers:actor('A')})).status,200)
+       check((await send()).status,404)
+       check(await bucket.get(row.object_key),null)
+       const owner='quota-fixture'
+       await db.batch(Array.from({length:29},(_,i)=>db.prepare('INSERT INTO oral_audio(id,owner_id,object_key,mime,size,created_at) VALUES(?,?,?,?,?,?)')
+         .bind('quota-'+i,owner,'fixture/quota-'+i,'audio/ogg',4,new Date().toISOString())))
+       const contenders=await Promise.all([1,2,3].map(()=>send(owner,bytes,prefix+crypto.randomUUID())))
+       check(contenders.map(x=>x.status).sort(),[201,429,429])
+       const winner=await contenders.find(x=>x.status===201).json()
+       check((await send(owner,bytes,winner.id)).status,200)
+       check((await db.prepare('SELECT COUNT(*) AS n FROM oral_audio WHERE owner_id=?').bind(owner).first()).n,30)
+    }
+ }
  const imageRes=await mf.dispatchFetch('https://study.test/api/attachments',{method:'POST',headers:{...actor('A'),'Content-Type':'image/png','X-File-Name':'qa.png'},body:png});
  check(imageRes.status,201);const image=await imageRes.json();
  for(const [user,status] of [['A',200],['B',404],[null,401]])check((await mf.dispatchFetch('https://study.test/api/attachments?id='+image.id,{headers:actor(user)})).status,status);
