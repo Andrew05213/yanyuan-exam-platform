@@ -1,3 +1,4 @@
+import {additions,documents,documented,documentedTypes} from "./documented-links.ts";
 import {continuityEntities,continuityRelations,continuitySources} from "./reading-continuity.ts";
 import {connectionEntities,connectionRelations,connectionSources} from "./reading-connections.ts";
 import {regionalEntities,regionalRelations,regionalSources} from "./reading-regions.ts";
@@ -23,7 +24,7 @@ import {atlasAuthors,atlasPlaces,atlasEvents,atlasSources} from "./data.ts";
 import {transmissionEntities,transmissionRelations,transmissionRoutes,transmissionSources,comparisonNotes} from "./transmission-data.ts";
 import {catalogWorks,authorAliases,identityForMaterial,readerHref} from "./identity.ts";
 export type Kind="译本"|"版本"|"作家"|"作品"|"人物"|"地点"|"思想"|"事件"|"流派"|"机构";
-export type Entity={id:string;name:string;kind:Kind;alias:string;country:string;workId?:string;language?:string;genre?:string;region?:string;originalLanguage?:string;versionLanguage?:string};
+export type Entity={id:string;name:string;kind:Kind;alias:string;country:string;workId?:string;language?:string;genre?:string;region?:string;originalLanguage?:string;versionLanguage?:string;referenceOnly?:boolean};
 export type Source={id:string;title:string;publisher:string;editor:string;year:string;language:string;url:string;locator:string;note:string;origin?:string;version?:string;accessedAt?:string|null;license?:string;licenseUrl?:string};
 export type Relation={from:string;to:string;type:string;source:string;evidence:string;year?:number;status:string;locator?:string;referenceUrl?:string;review?:"source-checked"};
 export const entities:Entity[]=[];
@@ -156,6 +157,10 @@ if(shakuntala){shakuntala.language="sa";shakuntala.originalLanguage="sa";}
 for(const n of [...readingEntities,...expansionEntities,...regionalEntities,...connectionEntities,...continuityEntities])mergeCatalogEntity(n);
 relations.push(...readingRelations,...expansionRelations,...regionalRelations,...connectionRelations,...continuityRelations);
 sources.push(...readingSources,...expansionSources,...regionalSources,...connectionSources,...continuitySources);
+for(const n of additions)mergeCatalogEntity(n);
+relations.push(...documented);
+sources.push(...documents);
+Object.assign(definitions,documentedTypes);
 for(const n of entities)if(n.kind==="作品"&&n.language)n.originalLanguage??=n.language;
 
 export const domainEntity=(id:string)=>byId.get(id);

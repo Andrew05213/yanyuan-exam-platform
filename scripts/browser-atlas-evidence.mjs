@@ -18,6 +18,37 @@ export async function verifyAtlasEvidence({ base, send, js, until, screenshot, d
       deviceScaleFactor: 1,
       mobile: width === 390,
     })
+    await open('/literature#stars', "!!document.querySelector('[data-star-exchange]')")
+    await js("document.querySelector('[data-star-exchange]').click()")
+    await until("!!document.querySelector('[data-exchange-total]')&&location.search.includes('starView=exchange')")
+    await js(`(()=>{
+      const input=document.querySelector('[data-exchange-query]')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'草枕 长恨歌')
+      input.dispatchEvent(new Event('input',{bubbles:true}))
+    })()`)
+    await until("document.querySelector('[data-exchange-total]')?.textContent.includes(' 1 条')")
+    await js(`(()=>{
+      const type=document.querySelector('[data-exchange-type]')
+      type.value='引用'
+      type.dispatchEvent(new Event('change',{bubbles:true}))
+    })()`)
+    await until("new URLSearchParams(location.search).get('starType')==='引用'&&!!document.querySelector('[data-exchange-results] details')")
+    const loc = "document.querySelector('[data-exchange-results] [data-relation-locator]')?.textContent"
+    assert.match(await js(loc), /温泉水滑洗凝脂/)
+    await js("document.querySelector('[data-exchange-results] summary').click()")
+    await until("!!document.querySelector('[data-exchange-results] details[open]')")
+    assert.equal(await js('document.documentElement.scrollWidth<=innerWidth+1'),true)
+    await screenshot('exchange-evidence-'+width)
+    await js("document.querySelector('[data-exchange-path]').click()")
+    await until("!!document.querySelector('[data-relation-trace]')")
+    await js('history.back()')
+    await until(loc + "?.includes('温泉水滑洗凝脂')")
+    assert.equal(await js("document.querySelector('[data-exchange-query]').value"),'草枕 长恨歌')
+    await js("document.querySelector('[data-exchange-results] summary').click()")
+    await js("document.querySelector('[data-exchange-results] [data-relation-record]').click()")
+    await until("document.querySelector('[data-domain] [data-relation-locator]')?.textContent.includes('温泉水滑洗凝脂')")
+    console.log('PASS: Chinese/Japanese source search, citation, star path, Back and exact evidence at '+width)
+
     await open(
       '/literature?star=work%3Alu-xun-home&starTo=translation%3Aaozora%3A59433#stars',
       "!!document.querySelector('[data-relation-trace] [data-walk=back]')",

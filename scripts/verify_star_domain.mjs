@@ -1,3 +1,4 @@
+import {documented} from "../app/literature/atlas/documented-links.ts";
 import assert from "node:assert/strict";
 import {entities,relations,sources} from "../app/literature/atlas/network.ts";
 import {queryCatalogStars} from "../app/literature/atlas/star-domain.ts";
@@ -35,7 +36,8 @@ const home=path("work:lu-xun-home","edition:aozora:59433");
 assert.deepEqual(home.map(e=>e.type),["译自","版本收录"]);
 assert.equal(home[0].left.id,"translation:aozora:59433");
 assert.equal(home[0].citation.license,"CC BY 4.0（书目卡元数据）");
-assert.equal(query({stars:"local",id:"work:lu-xun-home"}).edges.filter(e=>e.type==="译自").length,2);
+assert.deepEqual(query({stars:"local",id:"work:lu-xun-home"}).edges.filter(e=>e.type==="译自").map(e=>e.from).sort(),
+ ["translation:aozora:42939","translation:aozora:59433",...documented.filter(e=>e.type==="译自"&&e.to==="work:lu-xun-home").map(e=>e.from)].sort());
 assert.equal(query({stars:"local",id:"work:poe-rue-morgue"}).edges.filter(e=>e.type==="译自"&&e.left.versionLanguage==="ja").length,2);
 assert.equal(query({stars:"local",id:"author:catalog:research_13"}).edges.filter(e=>e.to==="translation:aozora:2076").length,1);
 assert.equal(query({stars:"search",q:"岡倉天心"}).nodes[0].id,"author:okakura-kakuzo");
@@ -122,7 +124,7 @@ assert.ok(query({stars:"search",q:"拉丁美洲 十四行诗",kind:"作品",lang
 assert.ok(uniqueRelations.size>=7500,"7,500 distinct sourced relations");
 
 assert.ok(uniqueRelations.size>10000,"more than 10,000 unique sourced facts");
-for(const [lang,expected] of [["zh",138],["es",442]]){
+for(const [lang,expected] of [["zh",164],["es",442]]){
  assert.equal(entities.filter(n=>n.kind==="作品"&&n.originalLanguage===lang).length,expected,"original-language total including the sourced reading entries");
 }
 for(const [work,translation,edition,language] of [
@@ -187,15 +189,21 @@ const auxiliaryNodes=mainnetNodes.filter(node=>node.kind!=="作品");
 const auxiliaryEdges=mainnetEdges.filter(edge=>!["创作","传统署名"].includes(edge.type));
 assert.ok(auxiliaryNodes.length<entities.length/10);
 assert.ok(auxiliaryEdges.length<relations.length/10);
-assert.ok(overview.nodeCount<=1280);
-assert.ok(overview.edgeCount<=1380);
+const legacyEdges=mainnetEdges.filter(e=>!documented.includes(e));
+assert.equal(new Set(legacyEdges.flatMap(e=>[e.from,e.to])).size,1251);
+assert.equal(legacyEdges.length,1324);
+assert.equal(overview.edgeCount,1324+documented.length);
+assert.equal(overview.nodeCount,new Set(mainnetEdges.flatMap(e=>[e.from,e.to])).size);
 assert.ok(!overview.kinds.some(kind=>["版本","地点","机构"].includes(kind)));
 assert.ok(!overview.types.some(type=>["版本收录","数字化底本","底本出版","出版地","获奖","导读节点","主题对读"].includes(type)));
 assert.ok(mainnetNodes.every(n=>mainnetEdges.some(e=>e.from===n.id||e.to===n.id)));
 const sourcesById=new Map(sources.map(s=>[s.id,s]));
 assert.ok(mainnetEdges.every(e=>e.evidence&&sourcesById.get(e.source)?.url&&sourcesById.get(e.source)?.locator));
 assert.equal(main({stars:"search",q:"青空文库 2525"}).total,0);
-assert.equal(main({stars:"search",q:"新潮社"}).total,0);
+// Shinchosha appears in the titles of nine cited volumes, never as a publisher node.
+const imprints=main({stars:"search",q:"新潮社"});
+assert.equal(imprints.total,9);
+assert.ok(imprints.nodes.every(n=>n.kind==="作品"&&n.referenceOnly&&n.id.startsWith("work:ee-")));
 assert.throws(()=>local("edition:aozora:2525"));
 assert.throws(()=>closeness("work:poe-gold-bug","edition:aozora:2525"));
 const book=main({stars:"evidence",id:"translation:aozora:2525"});

@@ -1,5 +1,7 @@
 # 文学银河图 200 位作家与 600 部原作
 
+> 本页保留原始选读统计。后续增补与同一批 600 部原作的复算见[中日文学往来](literary-exchange.md)。
+
 从 #103 的正文连读版继续，直接在面向 `main` 的 #104 集成。统计可用 `node --experimental-strip-types scripts/report-literary-selection.mjs` 重跑。主网入口是 `/literature#stars`，完整资料仍从词条的「查看完整关系与书目」或「版本与书目证据」进入。
 
 | 验收口径 | #103 | #104 首次验收 | 正文连读收尾 |
