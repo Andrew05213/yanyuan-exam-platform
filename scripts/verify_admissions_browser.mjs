@@ -692,11 +692,47 @@ try{
   await until("document.querySelector('#today-continue')?.innerText.includes('本机草稿')");
   await js("window.confirm=window.__savedConfirm;document.querySelector('#today-continue').click()");
   await until("!!document.querySelector('.exam-mode-tools') && ExamWorkspace.index===1");
+  // Let the real Worker commit. Only the response to the browser goes missing.
+  await js(`(()=>{
+    const request=window.fetch;
+    window.fetch=async (path,init)=>{
+      const response=await request(path,init)
+      if(String(path)==='/api/archive' && init?.method==='POST' && response.status===201 &&
+         JSON.parse(init.body).kind==='written-attempt') {
+        window.fetch=request
+        window.__savedReceipt=(await response.json()).record
+        return Response.json({error:'模拟回执丢失'},{status:504})
+      }
+      return response
+    }
+  })()`)
   await js("(()=>{for(const q of Hub.packet.blocks.flatMap(b=>b.questions)){const input=document.querySelector('[data-flow-answer=\\\"'+q.id+'\\\"][value=\\\"'+q.answer+'\\\"]');if(input&&!input.checked)input.click();}document.querySelector('[data-flow=submit-mixed]').click()})()");
+  await until("!!window.__savedReceipt && !Hub.busy && StudyFlow.mixedSaveError.includes('模拟回执丢失')")
+  const savedReceipt=await js("window.__savedReceipt")
+  const submittedId=await js("Hub.packet.id")
+  assert.equal(await js("JSON.parse(localStorage.getItem(StudyFlow.draftKey(Hub.packet.id))).pending.meta.id"),savedReceipt.id)
+  reloadDialog=undefined;reloadDialogError=undefined
+  socket.addEventListener('message',onReloadDialog)
+  try{
+    await js("window.__examReload=true")
+    await send('Page.reload')
+    await until("!window.__examReload && typeof StudyFlow!=='undefined' && StudyFlow.mixedSaveError.includes('上次交卷')")
+    if(reloadDialog)await reloadDialog
+    if(reloadDialogError)throw reloadDialogError
+  }finally{socket.removeEventListener('message',onReloadDialog)}
+  assert.equal(await js("Hub.writtenMeta"),null)
+  await js("document.querySelector('[data-flow=submit-mixed]').click()")
   await until("!!Hub.writtenMeta && !Hub.busy && !!document.querySelector('.flow-mixed-result')");
   assert.ok(await js("document.querySelectorAll('.flow-mixed-paper .hub-reference').length>0"));
   await js("document.querySelector('[data-exam-action=wrong]').click()");
   assert.equal(await js("document.querySelector('#exam-empty').hidden"),false);
+  assert.deepEqual(await js("Hub.writtenMeta"),savedReceipt)
+  assert.equal(await js("localStorage.getItem(StudyFlow.draftKey(Hub.packet.id))"),null)
+  await js("document.querySelector('[data-flow=submit-mixed]').click()")
+  await until("!Hub.busy && !!Hub.writtenMeta")
+  const submitted=await db.prepare("SELECT id,revision FROM archive_records WHERE owner_id=? AND kind='written-attempt' AND json_extract(payload,'$.packet.id')=?").bind('browser-fixture',submittedId).all()
+  assert.deepEqual(submitted.results,[{id:savedReceipt.id,revision:1}])
+  console.log('PASS: lost submission receipt, page reload, explicit retry and repeated click keep one revision at width '+width)
   const attemptId=await js("Hub.writtenMeta.id");
   await js("window.__savedConfirm=window.confirm;window.confirm=()=>true;document.querySelector('[data-exam-action=redo]').click();window.confirm=window.__savedConfirm");
   assert.equal(await js("Object.keys(Hub.answers).length"),0);
@@ -716,6 +752,14 @@ try{
     assert.equal(await js("getComputedStyle(document.querySelector('#screen')).position"), 'fixed');
     await js("document.querySelector('[data-exam-action=focus]').click()");
     assert.equal(await js("!!document.querySelector('.exam-focus')"), false);
+    await js("document.querySelector('[data-hub=written-submit]').click()")
+    await until("!Hub.busy && Hub.writtenMeta?.revision===1")
+    const legacyReceipt=await js("Hub.writtenMeta")
+    await js("document.querySelector('[data-hub=written-submit]').click()")
+    await until("!Hub.busy")
+    assert.deepEqual(await js("Hub.writtenMeta"),legacyReceipt)
+    assert.equal(await js("localStorage.getItem(StudyFlow.draftKey(Hub.packet.id))"),null)
+
     await js("location.hash='#studio'");
     await until("!!document.querySelector('#tier-form')");
   }

@@ -14,10 +14,9 @@ const ExamWorkspace={
   this.paper=paper;this.routeHash=location.hash;this.mode=this.mode|| (this.isMobile()?'single':'split');
   if(!Hub.review){
    this.wrongOnly=false;
-   if(changedPacket&&!this.legacy&&PublicApp.session.authenticated){
+   if(changedPacket&&PublicApp.session.authenticated){
     try{
-     const draft=JSON.parse(localStorage.getItem(StudyFlow.draftKey(packet.id))||'null');
-     const position=this.items(packet).findIndex(q=>q.id===draft?.position);
+     const position=this.items(packet).findIndex(q=>q.id===WrittenAttempt.current(packet).position);
      if(position>=0)this.index=position;
     }catch{}
    }
@@ -64,7 +63,7 @@ const ExamWorkspace={
  remember(){if(!this.active())return;const reading=this.paper.querySelector('.flow-paper-section.exam-active-section > .reading');if(reading)this.positions.set(this.items(Hub.packet)[this.index]?.section,reading.scrollTop);},
  jumpFocus(){const q=this.paper.querySelector('.exam-active-question');if(!q)return;if(this.mode==='all')q.scrollIntoView({block:'start'});else{const first=q.querySelector('input:not([disabled]),textarea:not([disabled])');if(first)first.focus({preventScroll:true});}},
  step(delta){const list=this.visibleItems(Hub.packet,StudyFlow.mixedResult,this.wrongOnly),all=this.items(Hub.packet);const current=all[this.index],pos=list.findIndex(q=>q.id===current?.id),next=list[Math.min(list.length-1,Math.max(0,pos+delta))];if(!next)return;this.remember();this.index=all.findIndex(q=>q.id===next.id);this.apply();this.jumpFocus();this.savePosition();},
- savePosition(){if(!Hub.review&&!this.legacy&&StudyFlow.hasUnsavedWritten())StudyFlow.saveDraft();},
+ savePosition(){if(!Hub.review&&StudyFlow.hasUnsavedWritten())StudyFlow.saveDraft();},
  openCorrection(id){
   const target=this.items(Hub.packet).findIndex(q=>q.id===String(id));
   if(target<0||!this.active())return;
@@ -94,8 +93,8 @@ const ExamWorkspace={
   progress.max=Math.max(1,all.length);
   progress.value=answered;
   this.tools.querySelector('#exam-answered-count').textContent='已答 '+answered+' / '+all.length;
-  card.replaceChildren();for(const q of list){const b=document.createElement('button');b.type='button';b.className='exam-card-number';b.dataset.examJump=q.id;b.textContent=q.id;const answered=!!String(Hub.answers[q.id]||'').trim();b.classList.toggle('answered',answered);b.setAttribute('aria-label','第 '+q.id+' 题，'+(answered?'已答':'未答'));if(current?.id===q.id)b.setAttribute('aria-current','true');card.append(b);if(keep===q.id)b.focus();}this.tools.querySelector('#exam-draft-state').hidden=this.legacy;this.tools.querySelector('#exam-draft-state').textContent=Hub.writtenMeta&&!StudyFlow.writtenDirty?'本次作答已保存云端':this.draftState||(Hub.review?'解析已显示；请核对保存状态。':PublicApp.session.authenticated?'作答草稿仅保存于本设备，交卷后保存云端。':'访客作答仅在当前页面保留，可导出备份。');},
- draftSaved(ok){this.draftState=ok?'本机草稿已保存，尚未提交云端。':'本机草稿未保存，请及时交卷或导出。';this.updateCard();},
+  card.replaceChildren();for(const q of list){const b=document.createElement('button');b.type='button';b.className='exam-card-number';b.dataset.examJump=q.id;b.textContent=q.id;const answered=!!String(Hub.answers[q.id]||'').trim();b.classList.toggle('answered',answered);b.setAttribute('aria-label','第 '+q.id+' 题，'+(answered?'已答':'未答'));if(current?.id===q.id)b.setAttribute('aria-current','true');card.append(b);if(keep===q.id)b.focus();}WrittenAttempt.renderStatus(this.tools.querySelector('#exam-draft-state'));},
+ draftSaved(){this.updateCard();},
  allowNavigation(hash,changed=false){if(!this.active()||hash===this.routeHash||!StudyFlow.hasUnsavedWritten())return true;if(!confirm('本卷还有未提交或未保存的作答。确认离开？已保存的本机草稿可在本设备恢复。')){if(changed&&this.routeHash)history.replaceState(null,'',this.routeHash);return false;}Hub.pauseTimer();StudyFlow.saveDraft();return true;},
- redo(){if(!this.active()||Hub.busy||!Hub.review)return;if(!confirm('开始新的独立练习？此前已保存的成绩保留；当前未保存的内容将清空。'))return;Hub.pauseTimer();Hub.answers={};Hub.review=false;Hub.writtenMeta=null;Hub.writtenReferenceSeen=false;Hub.writtenTimer=null;StudyFlow.manualScores={};StudyFlow.aiGrades={};StudyFlow.mixedResult=null;StudyFlow.mixedSaveError='';StudyFlow.writtenDirty=false;StudyFlow.clearDraft(Hub.packet.id);this.index=0;this.wrongOnly=false;this.positions.clear();this.draftState='';StudyFlow.renderMixed();}
+ redo(){if(!this.active()||Hub.busy||!Hub.review)return;if(!confirm('开始新的独立练习？此前已保存的成绩保留；当前未保存的内容将清空。'))return;Hub.pauseTimer();Hub.answers={};Hub.review=false;Hub.writtenMeta=null;Hub.writtenReferenceSeen=false;Hub.writtenTimer=null;StudyFlow.manualScores={};StudyFlow.aiGrades={};StudyFlow.mixedResult=null;StudyFlow.mixedSaveError='';StudyFlow.writtenDirty=false;WrittenAttempt.redo();this.index=0;this.wrongOnly=false;this.positions.clear();this.draftState='';StudyFlow.renderMixed();}
 };
