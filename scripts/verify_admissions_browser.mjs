@@ -794,6 +794,44 @@ try{
    await until("!!document.querySelector('.flow-error-choice')")
    assert.equal(await js("location.hash"),'#mistake/'+parentID)
    console.log('PASS: isolated mistake set, reflection, reload, replay, immutable rounds and original responses at width '+width)
+   await js("location.hash='#mistakes'")
+   await until("!!document.querySelector('#mistake-records .review-row')&&!!MistakeUI.packet")
+   await js(`(()=>{
+     if(innerWidth<900){
+       document.querySelector('[data-jump-review=mistake-input]').click()
+       if(document.activeElement.id!=='mistake-input')throw Error('entry focus')
+     }
+     const question=MistakeUI.packet.blocks[0].questions[0]
+     const input=document.getElementById('mistake-input')
+     input.value=question.id+(question.answer==='B'?'A':'B')
+     input.dispatchEvent(new Event('input',{bubbles:true}))
+     document.getElementById('mistake-analyse').click()
+   })()`)
+   await until("location.hash.startsWith('#mistake/error-v2-')&&!!document.querySelector('.flow-error-choice')")
+   const manualGroup=await js("location.hash.split('/')[1]")
+   await js("document.querySelector('.back-link[href=\"#mistakes\"]').click()")
+   await until("!!document.getElementById('mistake-query')&&!!document.querySelector('#mistake-records .review-row')")
+   await js(`(()=>{
+      if(innerWidth<900){
+        document.querySelector('[data-jump-review=mistake-query]').click()
+        if(document.activeElement.id!=='mistake-query')throw Error('search focus')
+        if(!document.querySelector('[data-dock=practice][aria-current=page]'))throw Error('active section')
+      }
+      const field=document.getElementById('mistake-query')
+      field.value='错题 1'
+      field.dispatchEvent(new Event('input',{bubbles:true}))
+      document.getElementById('mistake-filter').requestSubmit()
+   })()`)
+   await until(`!!document.querySelector('#mistake-records a[href="#mistake/${manualGroup}/redo"]')`)
+   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true)
+   await screenshot('mistakes-'+width)
+   await js(`document.querySelector('#mistake-records a[href="#mistake/${manualGroup}/redo"]').click()`)
+   await until("!!document.querySelector('[data-redo-answer]')")
+   assert.equal(await js("!!document.querySelector('.flow-error-choice')"),false)
+   await js("document.querySelector('[data-flow=toggle-redo]').click()")
+   await until("!!document.querySelector('.flow-error-choice')")
+   assert.equal(await js("location.hash"),'#mistake/'+manualGroup)
+   console.log('PASS: manual entry from a real fixed paper, linked archive, search, blind redo and original at width '+width)
    const oralPath='#task/'+(width===390?'pku':'thu')+'/jp-mono/ja'
    await js("location.hash="+JSON.stringify(oralPath))
    await until("!!document.querySelector('#hub-answer') && !!document.querySelector('#hub-save-attempt')")

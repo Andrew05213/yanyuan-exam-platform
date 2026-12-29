@@ -16,13 +16,13 @@ function setup(){
  const screen={innerHTML:'',addEventListener(){}};nodes.set('#screen',screen);
  for(const id of ['#essay-save-button','#essay-status','#essay-original','#mistake-source-note','#hub-written-progress'])nodes.set(id,{value:'',textContent:'',disabled:false});
  const document={getElementById:id=>nodes.get('#'+id)||null,querySelector:s=>nodes.get(s)||null,querySelectorAll:()=>[],createElement:()=>({})};
- const ctx=vm.createContext({console,crypto,structuredClone,URL,Date,JSON,Number,Math,Set,Map,Object,Array,String,Error,Promise,
+ const ctx=vm.createContext({console,crypto,TextEncoder,structuredClone,URL,Date,JSON,Number,Math,Set,Map,Object,Array,String,Error,Promise,
   document,bank,location:{hash:'#packet/test',href:'http://localhost:5188/index.html'},history:{replaceState(){}},currentView:'community',currentPaper:null,
   window:{addEventListener(){},scrollTo(){}},confirm:()=>true,setTimeout,clearTimeout,AbortController,
   escapeHTML:s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
   $:s=>document.querySelector(s),toast(){},navigate(){},pauseAll(){}});
  ctx.StudySession={current:()=>true,request:(...args)=>ctx.fetch(...args)};
- for(const file of ['study-scoring.js','hub-engine.js','workflows-engine.js','difficulty-engine.js','written-attempt.js','packet-delivery.js','draft-slot.js','oral-clock.js','oral-attempt.js','oral-workspace.js','hub.js','ai-grading.js','workflow-app.js','difficulty-ui.js','mistakes.js','mistake-review.js','essay-draft.js','essay-photos.js','essay-review.js','writing-workspace.js','writing.js','community.js'])vm.runInContext(read('public/'+file),ctx);
+ for(const file of ['study-scoring.js','hub-engine.js','workflows-engine.js','difficulty-engine.js','written-attempt.js','packet-delivery.js','draft-slot.js','oral-clock.js','oral-attempt.js','oral-workspace.js','hub.js','ai-grading.js','workflow-app.js','difficulty-ui.js','mistakes.js','mistake-library.js','mistake-review.js','essay-draft.js','essay-photos.js','essay-review.js','writing-workspace.js','writing.js','community.js'])vm.runInContext(read('public/'+file),ctx);
  Object.assign(ctx,{HubEngine:ctx.window.HubEngine,WorkflowEngine:ctx.window.WorkflowEngine,DifficultyEngine:ctx.window.DifficultyEngine});
  const api=vm.runInContext('({Hub,WrittenAttempt,AIGrading,StudyFlow,TierStudio,MistakeUI,WritingUI,PublicApp,DifficultyEngine,WorkflowEngine})',ctx);
  const {Hub,StudyFlow,TierStudio}=api;Hub.data=schools;StudyFlow.data=workflows;TierStudio.data=difficulty;
@@ -98,7 +98,7 @@ for(const fail of [false,true]){
 // The background source list cannot reset the user's latest selection.
 {
  const f=setup(),d=deferred(),select={value:'base:'+bank.papers[0].id,options:[],append(o){this.options.push(o);}};
- f.nodes.set('#mistake-source',select);f.Hub.api=()=>d.promise;f.MistakeUI.fromLegacy=p=>({id:p.id,title:p.title,count:p.count});
+ f.PublicApp.session.authenticated=true;f.PublicApp.session.userId='A';f.nodes.set('#mistake-source',select);f.Hub.api=()=>d.promise;f.MistakeUI.fromLegacy=p=>({id:p.id,title:p.title,count:p.count});
  const loading=f.MistakeUI.loadSources('cloud:previous');await Promise.resolve();select.value='base:'+bank.papers[1].id;await f.MistakeUI.selectSource(select.value);
  d.resolve({records:[{id:'previous',title:'Previous',subtype:'written'}]});await loading;
  check(select.value,'base:'+bank.papers[1].id);check(f.MistakeUI.packet.id,bank.papers[1].id);
@@ -203,7 +203,7 @@ for(const fail of [false,true]){
 {
  const f=setup();f.PublicApp.session.authenticated=true;f.PublicApp.session.userId='A';const packet={id:'packet-test',schema:2,kind:'written',schoolId:'pku',title:'Exam',subject:'英语',count:5,blocks:[{title:'Part',text:'source',questions:[{id:1,kind:'mc',answer:'A',options:['a','b','c','d'],points:25,tag:'x'},{id:2,kind:'mc',answer:'B',options:['a','b','c','d'],points:25,tag:'x'},{id:3,kind:'mc',answer:'C',options:['a','b','c','d'],points:25,tag:'x'},{id:4,kind:'writing',points:25},{id:5,kind:'fill',accepted:['right'],points:25,tag:'grammar',stem:'Fill the blank',analysis:'Use right'}]}]};
  const record={id:'attempt-1',kind:'written-attempt',schoolId:'pku',payload:{packet,answers:{1:'B',2:'B',4:'draft',5:'wrong'}}};let saved=null,calls=0;
- f.Hub.api=async()=>{if(saved)return saved;throw Error('档案不存在');};f.Hub.store=async(kind,school,title,payload,meta)=>{calls++;saved={id:meta.id,payload};return saved;};
+ f.Hub.api=async()=>{if(saved)return saved;throw Error('档案不存在');};f.Hub.store=async(kind,school,title,payload,meta)=>{calls++;saved={id:meta.id,payload,kind,schoolId:school};return saved;};
  await f.MistakeUI.fromAttempt(record);check(calls,1);check(saved.payload.entries.length,2);check(saved.payload.entries[1].qid,5);check(saved.payload.entries[1].correct,'right');check(saved.payload.entries[0].qid,1);check(saved.payload.entries[0].selected,'B');check(saved.payload.sourceAttemptId,'attempt-1');check(saved.payload.entries[0].context.text,'source');f.Hub.paragraphs=s=>String(s);f.Hub.safeRich=s=>s;check(f.MistakeUI.redoHTML(saved.payload).includes('data-redo-answer="5"'),true);check(f.MistakeUI.markdown(saved.payload).includes('wrong'),true);
  await f.MistakeUI.fromAttempt(record);check(calls,1);check(f.Hub.busy,false);
 }
@@ -258,6 +258,96 @@ for(const fail of [false,true]){
  await review.reflect()
  await review.submit()
  check(sent.length,2)
+}
+// Identical hand-entered errors belong to separate accounts and editions; prior IDs keep working.
+{
+ const f=setup()
+ const ui=f.MistakeUI,rows=new Map()
+ Object.assign(f.PublicApp.session,{authenticated:true,userId:'A'})
+ const packet=ui.fromLegacy(bank.papers[0])
+ const q=packet.blocks[0].questions[0]
+ const wrong=q.answer==='B'?'A':'B'
+ const parsed=f.WorkflowEngine.parseErrors(q.id+wrong,packet)
+ const fingerprint=packet.id+'|'+JSON.stringify(parsed.entries.map(e=>[e.sourceId,e.selected]))
+ const payload={schema:1,fingerprint,packet,...parsed}
+ const oldId='error-'+ui.fingerprint(fingerprint)
+ let writes=0,drop=true
+ f.Hub.api=async path=>{
+    const id=path.slice(4)
+    const r=rows.get(id)
+    if(!r||r.ownerId!==f.PublicApp.session.userId)throw Object.assign(Error('档案不存在'),{status:404})
+    return r
+ }
+ f.Hub.store=async(kind,schoolId,title,payload,meta)=>{
+    check(rows.has(meta.id),false)
+    const row={kind,schoolId,title,payload,id:meta.id,ownerId:f.PublicApp.session.userId,revision:1}
+    rows.set(row.id,row)
+    writes++
+    if(drop){drop=false;throw Object.assign(Error('unknown'),{status:504})}
+    return row
+ }
+ const save=(p=payload)=>ui.persistGroup(p,'Review',ui.context())
+ const a=await save()
+ check(a.reused,true)
+ check((await save()).record.id,a.record.id)
+ f.PublicApp.session.userId='B'
+ const b=await save()
+ check(a.record.id===b.record.id,false)
+ check(writes,2)
+ const changed=structuredClone(payload)
+ changed.packet.sourceVersion='another-edition'
+ const c=await save(changed)
+ check(b.record.id===c.record.id,false)
+ check(writes,3)
+ f.PublicApp.session.userId='C'
+ rows.set(oldId,{...a.record,id:oldId,ownerId:'C'})
+ check((await save()).record.id,oldId)
+ check(writes,3)
+ const stale=ui.context()
+ f.PublicApp.session.userId='D'
+ check(await ui.persistGroup(payload,'Review',stale),undefined)
+ check(writes,3)
+}
+// Keep the 501st record even on duplicate pages, and ignore late or cross-account results.
+{
+ const f=setup(),ui=f.MistakeUI
+ Object.assign(f.PublicApp.session,{authenticated:true,userId:'A'})
+ const box={innerHTML:'',insertAdjacentHTML(_,html){this.innerHTML+=html}},label={},more={},query={value:''}
+ for(const [key,value] of Object.entries({records:box,'result-status':label,more,query}))f.nodes.set('#mistake-'+key,value)
+ const row=n=>({id:'id-'+n,title:'<item-'+n+'>',schoolId:'pku',createdAt:'2026-09-03T12:34:56Z'})
+ let calls=[]
+ const next={time:'2026-09-03T12:34:56.000Z',id:'id-499'}
+ f.Hub.api=async url=>{
+    calls.push(url)
+    return calls.length===1?{records:Array.from({length:500},(_,n)=>row(n)),next}:{records:[row(499),row(500)]}
+ }
+ await ui.search()
+ check(box.innerHTML.includes('<item-0>'),false)
+ check(box.innerHTML.includes('&lt;item-0&gt;'),true)
+ check((box.innerHTML.match(/review-row/g)||[]).length,12)
+ for(let n=0;n<42;n++)await more.onclick()
+ check(calls.length,2)
+ check(calls[1].includes('beforeId=id-499'),true)
+ check((box.innerHTML.match(/review-row/g)||[]).length,501)
+ check(box.innerHTML.includes('#mistake/id-500/redo'),true)
+ check(more.hidden,true)
+ const slow=deferred()
+ f.Hub.api=()=>slow.promise
+ const old=ui.search()
+ query.value='new & now'
+ f.Hub.api=async url=>{check(url.includes('&q=new%20%26%20now'),true);return {records:[row(601)]}}
+ await ui.search()
+ slow.resolve({records:[row(602)]})
+ await old
+ check(box.innerHTML.includes('id-601'),true)
+ check(box.innerHTML.includes('id-602'),false)
+ const stalled=deferred()
+ f.Hub.api=()=>stalled.promise
+ const pending=ui.search()
+ f.PublicApp.session.userId='B'
+ stalled.resolve({records:[row(603)]})
+ await pending
+ check(box.innerHTML.includes('id-603'),false)
 }
 // A mistake link opens the planner review queue without accepting arbitrary route data.
 {

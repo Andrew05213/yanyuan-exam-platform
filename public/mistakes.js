@@ -38,8 +38,7 @@ const MistakeUI = {
   },
   renderHome() {
     const selected = this.sourceKey || 'base:' + bank.papers[0].id
-    $('#screen').innerHTML =
-      `<div class="page-heading page-heading--split"><div><h1>错题库</h1><p>输入题号与错误选项，例如 3B、8D、12AC（多选或不定项），系统会定位原题与解析。</p></div></div><div class="mistake-workbench"><section class="hub-panel hub-form mistake-entry"><div class="form-block-head"><span class="form-step">01</span><h2>快速录入</h2></div><label>试卷来源<select id="mistake-source">${bank.papers.map((p) => `<option value="base:${p.id}" ${selected === 'base:' + p.id ? 'selected' : ''}>原有三科卷 · ${StudyFlow.e(p.title)}</option>`).join('')}${this.packet && this.sourceKey.startsWith('current:') ? `<option value="${StudyFlow.e(this.sourceKey)}" selected>当前卷 · ${StudyFlow.e(this.packet.title)}</option>` : ''}</select></label><div id="mistake-source-note" class="hub-form-note"></div><label class="hub-field">题号与所选错误选项<textarea id="mistake-input" rows="5" placeholder="3B、8D、12A"></textarea></label><button class="btn primary flow-wide" data-flow="analyse-errors" id="mistake-analyse">分析并归档</button><span class="hub-form-note" id="mistake-status" role="status"></span></section><section class="hub-panel mistake-archive"><div class="section-heading"><h2>错题档案</h2><button class="btn secondary" data-flow="search-errors">检索</button></div><label>知识点 / 关键词<input id="mistake-query" type="search" placeholder="虚拟语气、因果、复数"></label><div id="mistake-records"></div></section></div><div id="mistake-quick-results"></div><section class="hub-panel flow-space"><div class="section-top"><h2>作文与口语改进点</h2><button type="button" class="btn secondary" data-flow="refresh-subjective">刷新</button></div><p class="hub-form-note">从已保存的作文批改和口语复盘读取；这些是主观建议，不计入客观错题统计。</p><div id="subjective-review-list" role="status">正在读取复习建议…</div></section>`
+    MistakeLibrary.render(this, selected)
     const corrections = StudyFlow.corrections()
     if (corrections.length) {
       const recent = document.createElement('section')
@@ -101,32 +100,12 @@ const MistakeUI = {
     }
   },
   async loadSources(selected) {
-    const select = $('#mistake-source')
-    await this.selectSource(select.value)
-    const epoch = this.sourceEpoch
-    try {
-      const result = await Hub.api('?kind=packet')
-      if ($('#mistake-source') !== select) return
-      for (const record of result.records.filter((r) => r.subtype === 'written')) {
-        const option = document.createElement('option')
-        option.value = 'cloud:' + record.id
-        option.textContent = '云端卷 · ' + record.title
-        select.append(option)
-      }
-      if (
-        epoch === this.sourceEpoch &&
-        selected.startsWith('cloud:') &&
-        [...select.options].some((o) => o.value === selected)
-      ) {
-        select.value = selected
-        await this.selectSource(selected)
-      }
-    } catch (e) {
-      if ($('#mistake-source') === select && $('#mistake-source-note'))
-        $('#mistake-source-note').textContent = '云端卷暂未读入；原有三科卷仍可使用。'
-    }
+    return MistakeLibrary.loadSources(this, selected)
   },
   async selectSource(key) {
+    const token = Hub.routeToken,
+      owner = PublicApp.session.userId,
+      live = () => token === Hub.routeToken && owner === PublicApp.session.userId && StudySession.current()
     const epoch = ++this.sourceEpoch,
       current = this.packet
     this.packet = null
@@ -139,18 +118,19 @@ const MistakeUI = {
         packet = this.fromLegacy(p)
       } else if (key.startsWith('cloud:')) {
         const r = await Hub.api('?id=' + encodeURIComponent(key.slice(6)))
-        if (epoch !== this.sourceEpoch) return
+        if (epoch !== this.sourceEpoch || !live()) return
+        if (r.id !== key.slice(6) || r.kind !== 'packet') throw Error('请选择自己的训练卷。')
         Hub.validatePacket(r.payload)
         if (r.payload.kind !== 'written') throw Error('请选择笔试训练卷。')
         packet = r.payload
       } else if (key.startsWith('current:') && current) packet = current
       else throw Error('无效的试卷来源')
-      if (epoch !== this.sourceEpoch) return
+      if (epoch !== this.sourceEpoch || !live()) return
       this.packet = packet
       if ($('#mistake-source-note'))
         $('#mistake-source-note').textContent = packet.title + ' · ' + packet.count + '题'
     } catch (e) {
-      if (epoch !== this.sourceEpoch) return
+      if (epoch !== this.sourceEpoch || !live()) return
       this.packet = null
       if ($('#mistake-source-note')) $('#mistake-source-note').textContent = e.message
     }
@@ -168,6 +148,78 @@ const MistakeUI = {
       b = Math.imul(b ^ text.charCodeAt(i), 3266489909)
     }
     return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0')
+  },
+
+  context() {
+    const owner = PublicApp.session.userId,
+      token = Hub.routeToken
+    return {
+      owner,
+      live: () =>
+        !!owner &&
+        owner === PublicApp.session.userId &&
+        token === Hub.routeToken &&
+        PublicApp.session.authenticated &&
+        StudySession.current(),
+    }
+  },
+  identity(p) {
+    const { packet, entries } = p
+    return JSON.stringify([
+      p.fingerprint,
+      packet.id,
+      packet.sourceVersion,
+      packet.schoolId,
+      packet.subject,
+      p.sourceAttemptId || null,
+      entries.map((e) => [e.qid, e.sourceId, e.selected, e.correct, e.question, e.context || null]),
+    ])
+  },
+  async persistGroup(payload, title, { owner, live }) {
+    const key = this.identity(payload)
+    const same = (record) =>
+      record?.kind === 'error-set' &&
+      record.schoolId === payload.packet.schoolId &&
+      record.payload.fingerprint === payload.fingerprint &&
+      this.identity(record.payload) === key
+    const read = async (id) => {
+      if (!live()) return
+      try {
+        const result = await Hub.api('?id=' + encodeURIComponent(id))
+        if (live() && result?.id === id) return result
+      } catch (error) {
+        if (error.status !== 404 && error.message !== '档案不存在') throw error
+      }
+    }
+    // Earlier clients used a site-wide key. Never replace another user's group,
+    // silently attach a different edition, or migrate legacy records by rewriting.
+    const legacy = await read('error-' + this.fingerprint(payload.fingerprint))
+    if (same(legacy)) return { record: legacy, reused: true }
+    if (!live()) return
+    const digest = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(JSON.stringify([owner, key])),
+    )
+    const id =
+      'error-v2-' + Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, '0')).join('')
+    const previous = await read(id)
+    if (!live()) return
+    if (same(previous)) return { record: previous, reused: true }
+    if (previous) throw Error('云端编号与题目快照不一致。请先核对原记录。')
+    try {
+      const receipt = await Hub.store('error-set', payload.packet.schoolId, title, payload, {
+        id,
+        revision: 0,
+      })
+      if (receipt.id !== id) throw Error('错题回执不一致。')
+      return { record: { ...receipt, payload }, reused: false }
+    } catch (error) {
+      if (live() && (!error.status || [409, 502, 503, 504].includes(error.status))) {
+        const saved = await read(id)
+        if (same(saved)) return { record: saved, reused: true }
+      }
+      throw error
+    }
   },
   async fromAttempt(record) {
     if (Hub.busy || !record || record.kind !== 'written-attempt' || record.payload?.packet?.schema !== 2)
@@ -212,9 +264,8 @@ const MistakeUI = {
       },
       fingerprint =
         'attempt:' + record.id + '|' + JSON.stringify(entries.map((e) => [e.sourceId, e.selected]))
-    const id = 'error-' + this.fingerprint(fingerprint),
-      token = Hub.routeToken,
-      owner = PublicApp.session.userId
+    const context = this.context()
+    if (!context.live() || packet.schoolId !== record.schoolId) return
     const payload = {
       schema: 1,
       fingerprint,
@@ -229,58 +280,56 @@ const MistakeUI = {
     }
     Hub.busy = true
     try {
-      let existing = null
-      try {
-        existing = await Hub.api('?id=' + encodeURIComponent(id))
-      } catch (e) {
-        if (e.message !== '档案不存在') throw e
-      }
-      if (existing && existing.payload.fingerprint !== fingerprint) throw Error('档案编号冲突，请稍后重试。')
-      if (!existing)
-        await Hub.store('error-set', record.schoolId, (packet.title + ' · 错题复习').slice(0, 170), payload, {
-          id,
-          revision: 0,
-        })
-      if (Hub.routeToken === token && PublicApp.session.userId === owner) {
-        toast(existing ? '已打开此前归档的错题。' : '已归档已答错的客观题。')
-        location.hash = 'mistake/' + id
-      } else toast('错题已归档，可在错题库查看。')
-    } catch (e) {
-      toast('错题未归档：' + e.message)
+      const saved = await this.persistGroup(payload, (packet.title + ' · 错题复习').slice(0, 170), context)
+      if (!saved || !context.live()) return
+      toast(saved.reused ? '已打开此前归档的错题。' : '已归档已答错的客观题。')
+      location.hash = 'mistake/' + saved.record.id
+    } catch (error) {
+      if (context.live()) toast('错题未归档。' + error.message)
     } finally {
       Hub.busy = false
     }
   },
+
   async analyse() {
     if (Hub.busy) return
     if (!this.packet) {
       toast('请先选择试卷。')
       return
     }
+    const context = this.context(),
+      input = $('#mistake-input'),
+      status = $('#mistake-status'),
+      target = $('#mistake-quick-results'),
+      button = $('#mistake-analyse')
+    if (!context.live() || !input || !status || !target || !button) return
+    const epoch = this.sourceEpoch,
+      raw = input.value,
+      packet = this.packet
+    const live = () =>
+      context.live() && input === $('#mistake-input') && epoch === this.sourceEpoch && raw === input.value
     let parsed
+    target.innerHTML = ''
     try {
-      parsed = WorkflowEngine.parseErrors($('#mistake-input').value, this.packet)
-    } catch (e) {
-      $('#mistake-status').textContent = e.message
+      parsed = WorkflowEngine.parseErrors(raw, packet)
+    } catch (error) {
+      status.textContent = error.message
       return
     }
-    this.currentAnalysis = parsed
     if (!parsed.entries.length) {
-      $('#mistake-status').textContent =
-        `所报 ${parsed.reported} 题均与当前参考答案一致，未建立错题记录。其他 ${parsed.unreported} 题保持未记录。`
-      $('#mistake-quick-results').innerHTML = ''
+      status.textContent =
+        '所报 ' +
+        parsed.reported +
+        ' 题与参考答案一致，未建立错题记录。其他 ' +
+        parsed.unreported +
+        ' 题未记录。'
       return
     }
-    const fingerprint =
-      this.packet.id + '|' + JSON.stringify(parsed.entries.map((e) => [e.sourceId, e.selected]))
-    let id = 'error-' + this.fingerprint(fingerprint)
-    Hub.busy = true
-    $('#mistake-analyse').disabled = true
-    $('#mistake-status').textContent = '分析已完成，正在保存错题快照…'
+    const fingerprint = packet.id + '|' + JSON.stringify(parsed.entries.map((e) => [e.sourceId, e.selected]))
     const payload = {
       schema: 1,
       fingerprint,
-      packet: WorkflowEngine.clone(this.packet),
+      packet: WorkflowEngine.clone(packet),
       entries: parsed.entries,
       reported: parsed.reported,
       consistent: parsed.consistent,
@@ -288,55 +337,43 @@ const MistakeUI = {
       reportedAt: new Date().toISOString(),
       reflection: '',
     }
+    const tags = [...new Set(parsed.entries.map((e) => e.question.tag).filter(Boolean))].join(' / ')
+    const title = [packet.title, tags, '错题 ' + parsed.entries.map((e) => e.qid).join(',')]
+      .filter(Boolean)
+      .join(' · ')
+      .slice(0, 170)
+    Hub.busy = true
+    button.disabled = true
+    status.textContent = '正在核对历史记录并保存题目快照…'
     try {
-      let existing = null
-      try {
-        existing = await Hub.api('?id=' + id)
-      } catch (e) {
-        if (e.message !== '档案不存在') throw e
+      const saved = await this.persistGroup(payload, title, context)
+      if (!saved || !context.live() || input !== $('#mistake-input')) return
+      if (!live()) {
+        status.textContent = '上一组已归档，当前输入已保留。'
+        this.search()
+        return
       }
-      if (existing && existing.payload.fingerprint === fingerprint) {
-        this.record = existing
-        toast('已打开同一组错题，首次记录保留。')
-      } else {
-        if (existing) id = Hub.id('error')
-        const tags = [...new Set(parsed.entries.map((e) => e.question.tag))].join(' / ')
-        const title = (
-          this.packet.title +
-          ' · ' +
-          tags +
-          ' · 错题 ' +
-          parsed.entries.map((e) => e.qid).join(',')
-        ).slice(0, 170)
-        const meta = await Hub.store('error-set', this.packet.schoolId, title, payload, { id, revision: 0 })
-        this.record = { ...meta, payload }
-        toast('错题分析与原卷快照已归档。')
-      }
+      this.record = saved.record
+      toast(saved.reused ? '已打开同一组错题，首次记录保留。' : '错题分析与原卷快照已归档。')
       location.hash = 'mistake/' + this.record.id
-    } catch (e) {
-      $('#mistake-status').textContent = '云端尚未保存：' + e.message
-      $('#mistake-quick-results').innerHTML = this.analysisHTML(payload, false)
-      this.unsavedPayload = payload
+    } catch (error) {
+      if (!context.live() || input !== $('#mistake-input')) return
+      status.textContent = '上一组未确认。' + error.message
+      if (!live()) return
+      target.innerHTML =
+        '<button class="btn secondary" id="error-local-file">导出未确认的题目与解析</button>' +
+        this.analysisHTML(payload, false)
+      $('#error-local-file').onclick = () => {
+        if (context.live())
+          Hub.download('未确认的错题.json', JSON.stringify(payload, null, 2), 'application/json')
+      }
     } finally {
       Hub.busy = false
-      if ($('#mistake-analyse')) $('#mistake-analyse').disabled = false
+      if (context.live() && button === $('#mistake-analyse')) button.disabled = false
     }
   },
   async search() {
-    const box = $('#mistake-records')
-    if (!box) return
-    box.innerHTML = '<div class="hub-form-note">正在读取错题档案…</div>'
-    try {
-      const query = $('#mistake-query')?.value.trim() || '',
-        result = await Hub.api('?kind=error-set' + (query ? '&q=' + encodeURIComponent(query) : ''))
-      if (!$('#mistake-records')) return
-      $('#mistake-records').innerHTML = result.records.length
-        ? `<div class="record-list">${result.records.map((r) => `<article class="record-row"><span class="hub-record-kind">错题</span><div class="record-detail"><h3>${StudyFlow.e(r.title)}</h3><p>${StudyFlow.e(Hub.schoolById(r.schoolId)?.short || '')} · ${Hub.dateText(r.createdAt, true)}</p></div><a class="btn secondary" href="#mistake/${StudyFlow.e(r.id)}">打开 ↗</a></article>`).join('')}</div>`
-        : '<div class="hub-empty">尚无匹配的错题；可以先录入一组题号与选项。</div>'
-    } catch (e) {
-      if ($('#mistake-records'))
-        $('#mistake-records').innerHTML = `<div class="notice">${StudyFlow.e(e.message)}</div>`
-    }
+    return MistakeLibrary.search(this)
   },
   async load(id, retry = false) {
     const token = ++Hub.routeToken,
