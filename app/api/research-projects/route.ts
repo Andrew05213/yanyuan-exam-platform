@@ -1,3 +1,4 @@
+import {archivedReport} from '../../../lib/research-projects/report-store';
 import {quoteChoices} from '../../../lib/research-projects/proof';
 import {creationId,projectReceipt,sameReceipt,type ProjectReceipt} from '../../../lib/research-projects/receipt';
 import {checkArchive,benchChange,benchView,options,sourceResolver,ref,kinds,projectGraph,type Kind} from '../../../lib/research-projects/workbench';
@@ -84,14 +85,16 @@ export async function GET(request:Request){
     const {id:actor}=principal(request),db=storage(),params=new URL(request.url).searchParams;
     const requested=params.get('id');
     if(requested){
-      const {project,updatedAt}=await loadProject(db,actor,safeId(requested));
-      const mode=params.get('mode');
+      const id=safeId(requested),mode=params.get('mode');
       if(mode){
-        if(project.ownerId!==actor)throw missing();
+        if(mode!=='bench-report'){
+          const owned=await db.prepare("SELECT 1 FROM research_projects WHERE id=? AND owner_id=? AND status IN ('active','archived')").bind(id,actor).first();
+          if(!owned)throw missing();
+        }
         if(mode==='bench-search'){
           const kind=params.get('kind') as Kind;
           if(!kinds.includes(kind))throw bad();
-          return json({items:await options(db,actor,kind,params.get('q')??'',project.id)});
+          return json({items:await options(db,actor,kind,params.get('q')??'',id)});
         }
         if(mode==='bench-source'){
           let pointer;try{pointer=ref(JSON.parse(params.get('source')??''));}catch{throw bad();}
@@ -99,7 +102,7 @@ export async function GET(request:Request){
           return json({...found,text:found.text.slice(0,2400)});
         }
         if(mode==='bench-report'){
-          const archived=project.workbench?.reports.find(r=>r.id===params.get('report'));
+          const archived=(await archivedReport(db,actor,params.get('report')??'',id))?.archive;
           if(!archived)throw missing();
           const format=params.get('format')
           if(!format)return json(archived)
@@ -112,6 +115,7 @@ export async function GET(request:Request){
         }
         throw bad();
       }
+      const {project,updatedAt}=await loadProject(db,actor,id);
       if(!role(project,actor))return json({project:summary(project,actor,updatedAt),notes:[]});
       const offset=Number(params.get('noteOffset')??0),search=params.get('noteQuery')?.trim()??'';
       if(!Number.isSafeInteger(offset)||offset<0||offset>100000||search.length>120)throw bad();

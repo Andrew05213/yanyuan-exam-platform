@@ -139,7 +139,7 @@ export async function checkArchive(db: Db, owner: string, archive: Archived) {
       if (ptr.kind === 'report') {
         const parent = await archivedReport(db, owner, ptr.id)
         if (!parent) throw unavailable()
-        await check(parent, path)
+        await check(parent.archive, path)
       }
       checked.add(key)
     }

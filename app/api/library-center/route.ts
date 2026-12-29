@@ -1,3 +1,4 @@
+import {withReportCatalog} from '../../../lib/research-projects/report-store';
 import {storage} from "../../../db/store";
 import {AccessError,fail,principal,privateHeaders} from "../../../lib/user-access";
 import {readLibrary} from "../../../lib/references/store";
@@ -20,8 +21,8 @@ const queries={
  notes:`SELECT id,title,COALESCE(tags,'') AS detail,'note' AS kind,work_id AS parent,updated_at AS stamp FROM entries WHERE user_id=? AND folder='active'`,
  analyses:`SELECT a.id,json_extract(t.metadata,'$.title') AS title,a.kind AS detail,'analysis' AS kind,NULL AS parent,a.created_at AS stamp
  FROM dh_analyses a JOIN dh_text_versions t ON t.user_id=a.user_id AND t.text_id=a.text_id AND t.revision=a.revision WHERE a.user_id=?`,
- reports:`SELECT json_extract(r.value,'$.id') AS id,json_extract(r.value,'$.report.title') AS title,json_extract(p.payload,'$.title') AS detail,'report' AS kind,p.id AS parent,json_extract(r.value,'$.at') AS stamp
- FROM research_projects p,json_each(p.payload,'$.workbench.reports') r WHERE p.owner_id=?`,
+ reports:(catalog:string)=>`SELECT r.report_id AS id,r.title,json_extract(p.payload,'$.title') AS detail,'report' AS kind,p.id AS parent,r.saved_at AS stamp
+ FROM ${catalog} r JOIN research_projects p ON p.id=r.project_id AND p.owner_id=r.owner_id WHERE r.owner_id=?`,
  training:`SELECT id,title,school_id AS detail,'packet' AS kind,NULL AS parent,updated_at AS stamp FROM archive_records WHERE owner_id=? AND kind='packet'
  UNION ALL SELECT id,json_extract(payload,'$.title'),subject||' · '||difficulty,'question',NULL,updated_at FROM question_bank WHERE owner_id=?
  UNION ALL SELECT id,title,subject,'material',NULL,updated_at FROM community_materials WHERE owner_id=? AND active=1`,
@@ -74,7 +75,8 @@ export async function GET(request:Request){try{
   items=items.filter(item=>norm(item.title+" "+item.detail).includes(norm(q))).sort((a,b)=>a.title.localeCompare(b.title,"zh-CN")||a.id.localeCompare(b.id)).slice(offset,offset+page+1);
  }else{
   const args=Array(category==="files"?4:category==="training"?3:1).fill(owner);
-  const rows=await db.prepare("SELECT id,title,detail,kind,parent FROM ("+queries[category]+") WHERE instr(lower(COALESCE(title,'')||' '||COALESCE(detail,'')),lower(?))>0 OR ?='' ORDER BY stamp DESC,kind,id LIMIT ? OFFSET ?").bind(...args,q,q,page+1,offset).all<Row>();
+  const search=(query:string)=>db.prepare("SELECT id,title,detail,kind,parent FROM ("+query+") WHERE instr(lower(COALESCE(title,'')||' '||COALESCE(detail,'')),lower(?))>0 OR ?='' ORDER BY stamp DESC,kind,id LIMIT ? OFFSET ?").bind(...args,q,q,page+1,offset).all<Row>();
+  const rows=category==='reports'?await withReportCatalog(catalog=>search(queries.reports(catalog))):await search(queries[category]);
   items=rows.results.map(row=>({id:row.id,title:row.title||"未命名资料",detail:row.detail||"",href:href(row)}));
  }
  return Response.json({items:items.slice(0,page),next:items.length>page&&offset+page<=10000?offset+page:null},{headers:privateHeaders});

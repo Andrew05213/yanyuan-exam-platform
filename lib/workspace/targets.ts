@@ -4,6 +4,8 @@ import {domainEntity,relations,withEvidence} from "../../app/literature/atlas/ne
 import {entityHref,identityForMaterial,readerHref} from "../../app/literature/atlas/identity";
 import {AccessError,principal} from "../user-access";
 import {readLibrary} from "../references/store";
+import {projectsUsingSource} from '../research-projects/source-links';
+import type {Pointer} from '../research-projects/model';
 import {membershipScope,scopeArgs} from "../research-projects/visibility";
 
 export const kinds=["work","entity","document","note","reference","project","attempt"] as const;
@@ -88,10 +90,21 @@ export async function related(db:Db,user:User,target:Target,base:Base,resolve:Re
   }));
   if(target.kind!=="entity")add("文学知识关系",[{title:domain.name,href:entityHref(domain.id)}]);
  }
+ const pointer:Pointer|null=target.kind==="document"?{kind:"text",id:target.id,revision:target.revision}:
+  target.kind==="note"||target.kind==="reference"?{kind:target.kind,id:target.id}:null;
+ async function linkedProjects(){
+  const [direct,entities]=await Promise.all([
+   pointer?projectsUsingSource(db,user.id,pointer):[],
+   domain?projectsUsingSource(db,user.id,{kind:"entity",id:domain.id}):[],
+  ]);
+  const projectIds=Array.from(new Set([...(base.projects??[]),...direct,...entities]));
+  return db.prepare("SELECT p.id,json_extract(p.payload,'$.title') AS title FROM research_projects p WHERE p.owner_id=? AND p.status IN ('active','archived') AND (p.id IN (SELECT value FROM json_each(?)) OR EXISTS(SELECT 1 FROM json_each(p.payload,'$.links') l JOIN entries n ON n.user_id=p.owner_id AND n.id=json_extract(l.value,'$.noteId') AND n.folder='active' WHERE (?<>'' AND n.work_id=?) OR n.id=?)) ORDER BY p.updated_at DESC,p.id LIMIT 6")
+   .bind(user.id,JSON.stringify(projectIds),material??"",material??"",target.kind==="note"?target.id:"").all<{id:string;title:string}>();
+ }
  const [notes,analyses,projects]=await Promise.all([
   db.prepare("SELECT id,title FROM entries WHERE user_id=? AND folder='active' AND id<>? AND ((?<>'' AND work_id=?) OR id IN (SELECT value FROM json_each(?))) ORDER BY updated_at DESC,id LIMIT 6").bind(user.id,target.kind==="note"?target.id:"",material??"",material??"",JSON.stringify(base.notes??[])).all<{id:string;title:string}>(),
   db.prepare("SELECT a.id,a.kind,json_extract(v.metadata,'$.title') AS title FROM dh_analyses a JOIN dh_text_versions v ON a.user_id=v.user_id AND a.text_id=v.text_id AND a.revision=v.revision WHERE a.user_id=? AND a.kind IN ('statistics','literary-review','comparison') AND ((?<>'' AND json_extract(v.metadata,'$.domainEntity')=?) OR (a.text_id=? AND a.revision=?)) ORDER BY a.created_at DESC,a.id LIMIT 6").bind(user.id,domain?.id??"",domain?.id??"",target.kind==="document"?target.id:"",target.revision).all<{id:string;title:string;kind:string}>(),
-  db.prepare("SELECT p.id,json_extract(p.payload,'$.title') AS title FROM research_projects p WHERE p.owner_id=? AND ((?<>'' AND ? IN (SELECT value FROM json_each(p.payload,'$.workbench.entities'))) OR p.id IN (SELECT value FROM json_each(?)) OR EXISTS(SELECT 1 FROM json_each(p.payload,'$.links') l JOIN entries n ON n.user_id=p.owner_id AND n.id=json_extract(l.value,'$.noteId') AND n.folder='active' WHERE (?<>'' AND n.work_id=?) OR n.id=?)) ORDER BY p.updated_at DESC,p.id LIMIT 6").bind(user.id,domain?.id??"",domain?.id??"",JSON.stringify(base.projects??[]),material??"",material??"",target.kind==="note"?target.id:"").all<{id:string;title:string}>()
+  linkedProjects(),
  ]);
  add("阅读笔记",notes.results.map(n=>({title:n.title,href:noteHref(n.id)})));
  add("文本分析",analyses.results.map(a=>({title:a.title,href:"/humanities?"+new URLSearchParams({run:a.id}),detail:a.kind==="statistics"?"词频与关键词":a.kind==="comparison"?"跨语言比较":"个人解读"})));

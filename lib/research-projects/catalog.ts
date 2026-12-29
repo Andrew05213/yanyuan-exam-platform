@@ -1,6 +1,7 @@
 import { entities } from '../../app/literature/atlas/network'
 import { humanitiesGraph } from '../humanities/graph-source'
 import { readLibrary } from '../references/store'
+import { searchReports } from './report-store'
 import { str, type Db, type Kind } from './model'
 
 export async function options(db: Db, owner: string, kind: Kind, query: string, projectId: string) {
@@ -18,14 +19,7 @@ export async function options(db: Db, owner: string, kind: Kind, query: string, 
         .slice(0, 30)
         .map((r) => ({ id: r.id, title: r.title }))
     case 'report':
-      return (
-        await db
-          .prepare(
-            "SELECT json_extract(r.value,'$.id') AS id,json_extract(r.value,'$.report.title') AS title FROM research_projects p,json_each(p.payload,'$.workbench.reports') r WHERE p.owner_id=? AND p.status!='deleted' AND instr(lower(json_extract(r.value,'$.report.title')),?)>0 ORDER BY json_extract(r.value,'$.at') DESC,id LIMIT 30",
-          )
-          .bind(owner, term)
-          .all()
-      ).results
+      return searchReports(db, owner, term)
     case 'note':
       return (
         await db

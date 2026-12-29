@@ -131,6 +131,29 @@ try{
   assert.equal((await call('B',reportQuery)).status,404);
   const catalog=await call('A',query+'&mode=bench-search&kind=report&q='+encodeURIComponent('雪国'));
   assert.deepEqual(catalog.data.items,[{id:rid,title:'雪国的季节线索'}]);
+  const indexRow=await db.prepare('SELECT owner_id,source_count FROM research_project_reports WHERE project_id=? AND report_id=?').bind(pid,rid).first()
+  assert.deepEqual(indexRow,{owner_id:'A',source_count:1})
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM research_project_evidence WHERE owner_id='A' AND project_id=? AND source_id='note_A'").bind(pid).first()).n,2)
+  assert.equal((await call('A','?id='+child+'&mode=bench-report&report='+rid)).status,404)
+  async function crossModule(path, actor) {
+    const response=await mf.dispatchFetch('https://study.test/api/'+path,{headers:{'oai-authenticated-user-id':actor}})
+    assert.match(response.headers.get('cache-control'),/no-store/)
+    return {status:response.status,body:await response.json()}
+  }
+  const related=await crossModule('workspace?kind=note&id=note_A','A')
+  assert.equal(related.status,200,JSON.stringify(related.body))
+  assert.ok(related.body.groups.some(group=>group.links.some(link=>link.href.includes(pid))))
+  assert.doesNotMatch(JSON.stringify(related.body),/PRIVATE_BODY_/)
+  assert.equal((await crossModule('workspace?kind=note&id=note_A','B')).status,404)
+  for(const path of ['library-center?category=reports','integration']){
+    const response=await crossModule(path,'A')
+    assert.equal(response.status,200,JSON.stringify(response.body))
+    assert.ok(JSON.stringify(response.body).includes(rid))
+    assert.doesNotMatch(JSON.stringify(response.body),/PRIVATE_BODY_/)
+    const hidden=await crossModule(path,'B')
+    assert.equal(hidden.status,200)
+    assert.ok(!JSON.stringify(hidden.body).includes(rid))
+  }
   const reusable=await call('A',query+'&mode=bench-source&source='+encodeURIComponent(JSON.stringify({kind:'report',id:rid})));
   assert.equal(reusable.status,200);assert.match(reusable.data.href,/openReport=/);
 
