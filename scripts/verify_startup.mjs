@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
+import { entryBytes, entryOrder } from './prepare-study-entry.mjs'
+import { buildHome } from './prepare-today.mjs'
 const read = (name) => readFileSync(new URL('../public/' + name, import.meta.url), 'utf8')
 const source = read('app.js').replace(/boot\(\);\s*$/, '')
 const html = read('index.html')
@@ -14,6 +16,25 @@ for (const [, name, version] of (html + '\n' + source).matchAll(/["']([\w.-]+)\?
 for (const [, name] of html.matchAll(/(?:src|href)="([\w.-]+\.(?:js|css))\?v=[^"]+"/g))
   assert.ok(versions.has(name), 'non-content version for ' + name)
 assert.doesNotMatch(html, /<link [^>]*rel="preload"[^>]*\.json/)
+// The browser run measures all resource bodies. This separate static check
+// reserves room for the page's session and personal agenda data.
+const eagerHtml = html.replace(/<template data-study-style="[^"]+">.*?<\/template>/g, '')
+const styles = [...eagerHtml.matchAll(/<link rel="stylesheet" href="([^"?]+\.css)\?v=([a-f0-9]{12})">/g)]
+assert.deepEqual(styles.map(([, file]) => file), [
+  'study-entry/base.css', 'study-entry/responsive.css', 'study-planner.css',
+  'workspace-shell.css', 'work-tabs.css', 'workspace-design.css', 'global-search.css', 'study-home.css',
+])
+const byteLength = (name) => readFileSync(new URL('../public/' + name, import.meta.url)).length
+const styleBytes = styles.reduce((total, [, name, hash]) => {
+  const bytes = name.startsWith('study-entry/') ? entryBytes(name) : Buffer.from(read(name))
+  assert.equal(createHash('sha256').update(bytes).digest('hex').slice(0, 12), hash, name)
+  return total + bytes.length
+}, 0)
+const scriptBytes = entryOrder.reduce((sum, name) => sum + entryBytes(name).length, buildHome().length)
+const staticBytes = scriptBytes + styleBytes + byteLength('assets/mark.svg') + byteLength('assets/hokusai-ejiri.webp')
+assert.ok(entryOrder.length + 1 <= 10)
+assert.ok(staticBytes <= 780000, 'Leave at least 20 KB for Today data: ' + staticBytes)
+console.log('Today static bytes', { scriptBytes, styleBytes, staticBytes })
 const manifest = ['bank', 'schools', 'workflows', 'difficulty', 'exam-standards'].map(
   (name) => name + '.json',
 )

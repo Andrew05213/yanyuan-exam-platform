@@ -14,7 +14,20 @@ export const researchProjects = sqliteTable('research_projects', {
   status:text('status').notNull(),
   revision:integer('revision').notNull(),
   updatedAt:text('updated_at').notNull(),
-}, t=>[index('research_projects_owner_idx').on(t.ownerId,t.updatedAt)]);
+}, t => [
+  index('research_projects_owner_idx').on(t.ownerId, t.updatedAt),
+  index('research_projects_shared').on(t.id).where(
+    sql`${t.status}='active' AND CASE WHEN json_valid(${t.payload}) THEN json_array_length(${t.payload},'$.members')>0 ELSE 0 END`,
+  ),
+])
+
+export const researchProjectDirectory = sqliteTable('research_project_directory', {
+  projectId: text('project_id').primaryKey().notNull().references(() => researchProjects.id, { onDelete: 'cascade' }),
+  ownerId: text('owner_id').notNull(),
+  revision: integer('revision').notNull(),
+  title: text('title'),
+  question: text('question'),
+})
 
 // Rebuildable projections. The payload above is the sole project and report original.
 export const researchIndexState = sqliteTable('research_index_state', {

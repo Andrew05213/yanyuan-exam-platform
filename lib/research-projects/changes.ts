@@ -10,6 +10,7 @@ export async function benchChange(
   p: Project,
   b: Record<string, unknown>,
   origin: string,
+  reportCount = p.workbench?.reports.length ?? 0,
 ): Promise<Bench> {
   if (p.status !== 'active') throw new AccessError('请恢复项目后编辑。', 409)
   const state = p.workbench ?? blank()
@@ -93,7 +94,7 @@ export async function benchChange(
       }
     case 'bench-archive': {
       const snapshot = await createReport(db, p, owner, origin)
-      if (state.reports.length >= 10) throw invalid('每个项目最多保存 10 个报告版本。')
+      if (reportCount >= 10) throw invalid('每个项目最多保存 10 个报告版本。')
       const archive = { ...snapshot, id: crypto.randomUUID(), at: new Date().toISOString() }
       const reviewed = await checkArchive(db, owner, archive)
       return { ...state, reports: [{ ...archive, report: reviewed }, ...state.reports] }

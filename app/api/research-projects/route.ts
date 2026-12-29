@@ -6,7 +6,9 @@ import {docx,markdown,printHtml} from '../../../lib/research-results/core.mjs';
 import {storage} from '../../../db/store';
 import {AccessError,fail,principal,privateHeaders,readLimitedText,sameOrigin} from '../../../lib/user-access';
 import {noteId} from '../../literature/notes';
-import {membershipScope,scopeArgs} from '../../../lib/research-projects/visibility';
+import {eligiblePair,pairArgs} from '../../../lib/research-projects/visibility';
+import {projectDirectory} from '../../../lib/research-projects/directory';
+import {readProject,writeProject,type StoredProject as Project} from '../../../lib/research-projects/project-store';
 import {
   addMilestone,createProject,invite,linkPrivateNote,respond,revoke,role,setMilestone,
   transition,unlinkPrivateNote,updateProject,viewProject,
@@ -18,17 +20,12 @@ const missing=()=>new AccessError('研究项目不存在或无法访问。',404)
 const stale=()=>new AccessError('项目已更新，请重新读取后重试。',409);
 const bad=()=>new AccessError('请检查项目字段。',400);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-type Member={userId:string;state:string;key:string};
-type Project={id:string;ownerId:string;title:string;question:string;description:string;status:string;revision:number;
-  createdWith?:ProjectReceipt;lastWrite?:ProjectReceipt;workbench?:Awaited<ReturnType<typeof benchChange>>;members:Member[];milestones:{id:string;title:string;done:boolean}[];links:{ownerId:string;noteId:string}[]};
-type Row={payload:string;updatedAt:string};
 type Note={id:string;title:string};
 type LinkedNote=Note&{folder:string};
 type Store=ReturnType<typeof storage>;
 
 // Visibility is scoped in the database, including invitations and current membership.
 const safeId=(value:unknown)=>{if(typeof value!=='string'||!uuid.test(value))throw missing();return value;};
-const readProject=(row:Row)=>JSON.parse(row.payload) as Project;
 
 async function notes(db:Store,actor:string,offset:number,search:string){
   const rows=(await db.prepare("SELECT id,title FROM entries WHERE user_id=? AND folder='active'"+
@@ -54,20 +51,14 @@ async function detail(project:Project,actor:string,db:Store){
     ...(view.role==='owner'?{members:project.members.map(m=>({id:m.key,state:m.state}))}:{})};
 }
 
-async function loadProject(db:Store,actor:string,id:string){
-  const row=await db.prepare("SELECT p.payload,p.updated_at AS updatedAt FROM research_projects p WHERE p.id=? AND ("+membershipScope+")")
-    .bind(id,...scopeArgs(actor)).first<Row>();
+async function loadProject(db:Store,actor:string,id:string,mode:'metadata'|'edit'|'detail'='metadata'){
+  const row=await readProject(db,actor,id,mode);
   if(!row)throw missing();
-  return {project:readProject(row),updatedAt:row.updatedAt};
+  return row;
 }
 
 async function allowedPair(db:Store,a:string,b:string,write=false){
-  return !!await db.prepare("SELECT 1 FROM research_memberships a JOIN research_memberships b"+
-    " ON b.user_id=? AND b.state='active' AND b.role IN ('member','moderator')"+
-    " WHERE a.user_id=? AND a.state='active' AND a.role IN ('member','moderator')"+
-    " AND (?=0 OR a.mute_until IS NULL OR a.mute_until<=?)"+
-    " AND NOT EXISTS(SELECT 1 FROM research_blocks WHERE (blocker_id=a.user_id AND blocked_id=b.user_id) OR (blocker_id=b.user_id AND blocked_id=a.user_id))")
-    .bind(b,a,write?1:0,new Date().toISOString()).first();
+  return !!await db.prepare(eligiblePair).bind(...pairArgs(a,b,write)).first();
 }
 
 function failure(error:unknown){
@@ -115,22 +106,19 @@ export async function GET(request:Request){
         }
         throw bad();
       }
-      const {project,updatedAt}=await loadProject(db,actor,id);
+      const {project,updatedAt,reports}=await loadProject(db,actor,id,'detail');
       if(!role(project,actor))return json({project:summary(project,actor,updatedAt),notes:[]});
       const offset=Number(params.get('noteOffset')??0),search=params.get('noteQuery')?.trim()??'';
       if(!Number.isSafeInteger(offset)||offset<0||offset>100000||search.length>120)throw bad();
       const [projectDetail,picker]=await Promise.all([detail(project,actor,db),notes(db,actor,offset,search)]);
-      return json({project:projectDetail,...picker,...(project.ownerId===actor?{workbench:await benchView(db,project,actor),projectGraph:projectGraph(project.id)}:{})});
+      return json({project:projectDetail,...picker,...(project.ownerId===actor?{workbench:await benchView(db,project,actor,reports),projectGraph:projectGraph(project.id)}:{})});
     }
     const offset=Number(params.get('offset')??0);
     const search=params.get('q')?.trim()??'';
     if(!Number.isSafeInteger(offset)||offset<0||offset>10000||search.length>120)throw bad();
-    const rows=(await db.prepare("SELECT json_remove(p.payload,'$.workbench') AS payload,p.updated_at AS updatedAt FROM research_projects p WHERE ("+membershipScope+
-      ") AND (?='' OR instr(lower(json_extract(p.payload,'$.title')),lower(?))>0)"+
-      " ORDER BY p.updated_at DESC,p.id LIMIT 51 OFFSET ?").bind(...scopeArgs(actor),search,search,offset).all<Row>()).results;
+    const directory=await projectDirectory(db,actor,search,offset);
     const member=await db.prepare("SELECT id FROM research_memberships WHERE user_id=? AND state='active' AND role IN ('member','moderator')").bind(actor).first<{id:string}>();
-    return json({projects:rows.slice(0,50).map(r=>summary(readProject(r),actor,r.updatedAt)),
-      next:rows.length>50?offset+50:null,collaborationCode:member?.id??null});
+    return json({...directory,collaborationCode:member?.id??null});
   }catch(error){return failure(error);}
 }
 
@@ -152,10 +140,11 @@ export async function POST(request:Request){
         .bind(p.id,actor,JSON.stringify(p),p.status,p.revision,now,actor).run();
       if(!created.meta.changes){
         if(stamp){
-          const row=await db.prepare('SELECT payload,updated_at AS updatedAt FROM research_projects WHERE id=? AND owner_id=?').bind(p.id,actor).first<Row>()
-          if(row){
-            const initial=readProject(row)
-            if(sameReceipt(initial.createdWith,stamp))return json({id:initial.id,revision:initial.revision,replayed:true})
+          const initial=await db.prepare("SELECT revision,json_extract(payload,'$.createdWith.key') AS key,"+
+            "json_extract(payload,'$.createdWith.payload') AS payload FROM research_projects WHERE id=? AND owner_id=?")
+            .bind(p.id,actor).first<ProjectReceipt & {revision:number}>()
+          if(initial){
+            if(sameReceipt(initial,stamp))return json({id:p.id,revision:initial.revision,replayed:true})
             throw stale()
           }
         }
@@ -163,7 +152,8 @@ export async function POST(request:Request){
       }
       return json({id:p.id,...(stamp?{revision:1,replayed:false}:{})},201);
     }
-    const id=safeId(body.id),{project:p}=await loadProject(db,actor,id);
+    const id=safeId(body.id),editing=typeof body.action==='string'&&body.action.startsWith('bench-');
+    const {project:p,reportCount}=await loadProject(db,actor,id,editing?'edit':'metadata');
     const expected=body.revision;
     if(!Number.isSafeInteger(expected))throw stale()
     const replay=(current:Project)=>current.revision===expected+1&&sameReceipt(current.lastWrite,stamp)
@@ -225,23 +215,22 @@ export async function POST(request:Request){
       case 'unlink':
         next=unlinkPrivateNote(p,actor,expected,body.noteId);break;
       default:
-        if(typeof body.action!=='string'||!body.action.startsWith('bench-'))throw bad();
+        if(!editing)throw bad();
         if(!isOwner)throw missing();
-        const workbench=await benchChange(db,p,body,new URL(request.url).origin);
+        const workbench=await benchChange(db,p,body,new URL(request.url).origin,reportCount);
         next={...p,workbench,revision:p.revision+1};
         const sourceCount=new Set([...(workbench.materials??[]),...workbench.review.map(r=>r.source),...workbench.hypotheses.flatMap(h=>h.evidence.flatMap(e=>e.reading?[e.source,e.reading.source]:[e.source]))].map(r=>JSON.stringify(r))).size;
         if(sourceCount>30)throw new AccessError('每个项目最多可核对 30 份不同来源。',409);
-        if(new TextEncoder().encode(JSON.stringify(next)).length>850000)throw new AccessError('项目容量已满。',409);
         break;
     }
     if(stamp)next.lastWrite=stamp
     else delete next.lastWrite
-    const result=await db.prepare('UPDATE research_projects AS p SET payload=?,status=?,revision=?,updated_at=? WHERE p.id=? AND p.revision=? AND ('+membershipScope+')')
-      .bind(JSON.stringify(next),next.status,next.revision,now,id,expected,...scopeArgs(actor)).run();
-    if(!result.meta.changes){
-      if(stamp){
+    if(!await writeProject(db,actor,p,next,now)){
+      if(stamp||editing){
         const {project:current}=await loadProject(db,actor,id)
         if(replay(current))return json({ok:true,id,revision:current.revision,replayed:true})
+        if(editing&&current.ownerId===actor&&current.revision===expected)
+          throw new AccessError('项目容量已满。',409)
       }
       throw stale()
     }

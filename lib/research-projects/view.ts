@@ -3,6 +3,7 @@ import { AccessError } from '../user-access'
 import { blank, type Db, type Pointer, type Project } from './model'
 import { checkedSpan, evidenceHref, quoteChoices, type Mark, type QuoteSource } from './proof'
 import { sourceResolver } from './sources'
+import type { ReportSummary } from './project-store'
 
 export const projectGraph = (id: string) =>
   '/?kgFocus=' + encodeURIComponent('project:' + JSON.stringify([id])) + '#knowledge-graph'
@@ -13,7 +14,7 @@ function sourceMetadata(source: QuoteSource): Omit<QuoteSource, 'text'> {
   return { title, citation, href, version, canQuote, ai, offset, digest, revision }
 }
 
-export async function benchView(db: Db, p: Project, owner: string) {
+export async function benchView(db: Db, p: Project, owner: string, reports?: ReportSummary[]) {
   const bench = p.workbench ?? blank(),
     pointers = new Map<string, Pointer>()
   for (const pointer of bench.materials ?? []) pointers.set(JSON.stringify(pointer), pointer)
@@ -78,7 +79,7 @@ export async function benchView(db: Db, p: Project, owner: string) {
     }),
     bench: {
       ...bench,
-      reports: bench.reports.map(({ id, at, report, manifest }) => ({
+      reports: reports ?? bench.reports.map(({ id, at, report, manifest }) => ({
         id,
         at,
         report: { title: report.title },

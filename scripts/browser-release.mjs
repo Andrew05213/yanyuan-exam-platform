@@ -71,7 +71,7 @@ export async function verifyRelease({ base, send, js, until, screenshot, db }) {
     for (const value of Object.values(timings))
       assert.ok(value === null || (Number.isFinite(value) && value >= 0))
     // Stable byte budgets on the actual routed pages. Timings are observational.
-    const budget = { today: 960000, editions: 1120000, versions: 1200000, editor: 1200000 }[route]
+    const budget = { today: 800000, editions: 1120000, versions: 1200000, editor: 900000 }[route]
     if (route === 'today') assert.ok(timings.scripts <= 10, 'Too many startup scripts: '+timings.scripts)
     assert.ok(timings.resources > 0 && timings.decodedBytes > 0)
     assert.ok(timings.decodedBytes <= budget, route + ' decoded ' + timings.decodedBytes + ' > ' + budget)
