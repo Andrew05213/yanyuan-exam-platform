@@ -22,7 +22,7 @@ function setup(){
   escapeHTML:s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
   $:s=>document.querySelector(s),toast(){},navigate(){},pauseAll(){}});
  ctx.StudySession={current:()=>true,request:(...args)=>ctx.fetch(...args)};
- for(const file of ['study-scoring.js','hub-engine.js','workflows-engine.js','difficulty-engine.js','written-attempt.js','packet-delivery.js','draft-slot.js','oral-clock.js','oral-attempt.js','oral-workspace.js','hub.js','ai-grading.js','workflow-app.js','difficulty-ui.js','mistakes.js','essay-draft.js','essay-photos.js','essay-review.js','writing-workspace.js','writing.js','community.js'])vm.runInContext(read('public/'+file),ctx);
+ for(const file of ['study-scoring.js','hub-engine.js','workflows-engine.js','difficulty-engine.js','written-attempt.js','packet-delivery.js','draft-slot.js','oral-clock.js','oral-attempt.js','oral-workspace.js','hub.js','ai-grading.js','workflow-app.js','difficulty-ui.js','mistakes.js','mistake-review.js','essay-draft.js','essay-photos.js','essay-review.js','writing-workspace.js','writing.js','community.js'])vm.runInContext(read('public/'+file),ctx);
  Object.assign(ctx,{HubEngine:ctx.window.HubEngine,WorkflowEngine:ctx.window.WorkflowEngine,DifficultyEngine:ctx.window.DifficultyEngine});
  const api=vm.runInContext('({Hub,WrittenAttempt,AIGrading,StudyFlow,TierStudio,MistakeUI,WritingUI,PublicApp,DifficultyEngine,WorkflowEngine})',ctx);
  const {Hub,StudyFlow,TierStudio}=api;Hub.data=schools;StudyFlow.data=workflows;TierStudio.data=difficulty;
@@ -206,6 +206,58 @@ for(const fail of [false,true]){
  f.Hub.api=async()=>{if(saved)return saved;throw Error('档案不存在');};f.Hub.store=async(kind,school,title,payload,meta)=>{calls++;saved={id:meta.id,payload};return saved;};
  await f.MistakeUI.fromAttempt(record);check(calls,1);check(saved.payload.entries.length,2);check(saved.payload.entries[1].qid,5);check(saved.payload.entries[1].correct,'right');check(saved.payload.entries[0].qid,1);check(saved.payload.entries[0].selected,'B');check(saved.payload.sourceAttemptId,'attempt-1');check(saved.payload.entries[0].context.text,'source');f.Hub.paragraphs=s=>String(s);f.Hub.safeRich=s=>s;check(f.MistakeUI.redoHTML(saved.payload).includes('data-redo-answer="5"'),true);check(f.MistakeUI.markdown(saved.payload).includes('wrong'),true);
  await f.MistakeUI.fromAttempt(record);check(calls,1);check(f.Hub.busy,false);
+}
+// A reflection follows its original version, never overwrites a different remote note, and
+// remains exportable while an earlier round awaits a receipt. No old page can replay after logout.
+{
+ const f=setup()
+ const storage=new Map(),disk={getItem:key=>storage.get(key)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}
+ Object.assign(f.ctx,{localStorage:disk,sessionStorage:disk})
+ const review=vm.runInContext('MistakeReview',f.ctx),ui=f.MistakeUI
+ const parent={id:'error-set-practice',kind:'error-set',revision:1,schoolId:'pku',title:'Group',payload:{packet:{subject:'英语',title:'Practice'},entries:[{qid:1,correct:'A',question:{id:1,kind:'mc',answer:'A'}}],reflection:''}}
+ Object.assign(f.PublicApp.session,{userId:'A',authenticated:true})
+ const note={value:'My notes'},status={textContent:''}
+ f.nodes.set('#mistake-reflection',note)
+ f.nodes.set('#mistake-reflection-status',status)
+ const key='hz-review-v1:A:'+parent.id
+ check(review.attach(ui,parent,true),true)
+ review.note(note.value)
+ check(JSON.parse(storage.get(key)).revision,1)
+ const latest={...parent,revision:2,payload:{...parent.payload,reflection:'Elsewhere'}}
+ check(review.attach(ui,latest,true),true)
+ let sent=[]
+ f.Hub.store=async(...args)=>{sent.push(args);return {id:args[4].id,revision:args[4].revision+1}}
+ await review.reflect()
+ check(sent.length,0)
+ check(review.reflection(),'My notes')
+ review.reconcile()
+ await review.reflect()
+ check(sent.length,1)
+ check(sent[0][4].revision,2)
+ check(ui.record.revision,3)
+ check(ui.record.payload.reflection,note.value)
+ check(storage.has(key),false)
+ ui.redoAnswers[1]='B'
+ const save=deferred()
+ f.Hub.store=async(...args)=>{sent.push(args);return save.promise}
+ const request=review.submit()
+ check(JSON.parse(storage.get(key)).pending.payload.answers[1],'B')
+ ui.redoAnswers[1]='A'
+ review.checkpoint()
+ save.resolve({id:sent[1][4].id,revision:1})
+ await request
+ check(ui.redoAnswers[1],'A')
+ check(JSON.parse(storage.get(key)).pending,null)
+ check(JSON.parse(storage.get(key)).answers[1],'A')
+ storage.set(key,'{"version":9}')
+ review.attach(ui,ui.record,true)
+ review.note('blocked')
+ check(storage.get(key),'{"version":9}')
+ f.PublicApp.session.userId='B'
+ check(review.reflection(),'')
+ await review.reflect()
+ await review.submit()
+ check(sent.length,2)
 }
 // A mistake link opens the planner review queue without accepting arbitrary route data.
 {

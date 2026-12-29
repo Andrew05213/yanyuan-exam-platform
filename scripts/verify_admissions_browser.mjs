@@ -718,6 +718,82 @@ try{
    await until("!Hub.busy&&WritingUI.record?.payload.selfReview?.notes==='核对限定词'&&!WritingUI.dirty")
    assert.equal(await js("!WritingUI.record.payload.firstReview&&!WritingUI.record.payload.latestReview"),true)
    console.log('PASS: versioned manual critique exact replay, locked text, 22 prompts, saved translation with independent reflection at width '+width)
+   await js(`(()=>{
+     const q1={id:1,kind:'multiple',stem:'选择两项',answer:'AC',options:['甲','乙','丙','丁'],tag:'练习',analysis:'甲和丙。',points:10}
+     const q2={id:7,kind:'fill',stem:'变量名称',accepted:['x'],tag:'练习',analysis:'小写。',points:10}
+     const q3={id:8,kind:'order',stem:'依次排列',accepted:['BCA'],paragraphs:{A:'三',B:'一',C:'二'},tag:'练习',analysis:'排序。',points:10}
+     const entries=[q1,q2,q3].map((question,i)=>({qid:question.id,question,selected:['B','X','ABC'][i],correct:question.answer||question.accepted[0]}))
+     const payload={schema:1,entries,reported:3,unreported:0,packet:{schoolId:'pku',title:'错题复习',subject:'数学',count:3},reflection:''}
+     void Hub.store('error-set','pku','训练记录',payload).then(meta=>{window.__parent=meta.id;location.hash='mistake/'+meta.id+'/redo'})
+   })()`)
+   await until("!!window.__parent&&!!document.querySelector('[data-redo-answer]')")
+   const parentID=await js('window.__parent')
+   assert.equal(await js("!!document.querySelector('.flow-error-choice')"),false)
+   await js(`(()=>{
+     const set=(el,val)=>{el.value=val;el.dispatchEvent(new Event('input',{bubbles:true}))}
+     for(const ch of ['C','A'])document.querySelector('[data-redo-answer][value='+ch+']').click()
+     set(document.querySelector('input[data-redo-answer="7"]'),'X')
+     set(document.getElementById('mistake-reflection'),'核对大小写')
+   })()`)
+   assert.equal(await js("document.getElementById('review-progress').textContent"),'2 / 3 题已答')
+   await send('Page.reload')
+   await until("!window.__parent&&document.getElementById('mistake-reflection')?.value==='核对大小写'")
+   assert.equal(await js('MistakeUI.redoAnswers[1]'), 'AC')
+   assert.equal(await js('MistakeUI.redoAnswers[7]'), 'X')
+   await js("void Hub.api('?id='+MistakeUI.record.id).then(row=>Hub.store(row.kind,row.schoolId,row.title,{...row.payload,reflection:'另一设备的复盘'},row)).then(meta=>window.__other=meta)")
+   await until("window.__other?.revision===2")
+   await js("document.querySelector('[data-flow=save-error-reflection]').click()")
+   await until("document.querySelector('#review-compare:not([hidden]) blockquote')?.textContent==='另一设备的复盘'")
+   assert.equal(await js("document.getElementById('mistake-reflection').value"),'核对大小写')
+   await js("document.querySelector('[data-flow=review-compare]').click()")
+   await until("document.getElementById('review-compare').hidden")
+   await js("document.querySelector('[data-flow=save-error-reflection]').click()")
+   await until("MistakeUI.record.revision===3&&document.getElementById('mistake-reflection-status').textContent.includes('已保存')")
+   await js(`(()=>{
+     const post=window.fetch
+     window.fetch=async(url,opts)=>{
+       const res=await post(url,opts)
+       if(String(url)==='/api/archive'&&opts?.method==='POST'&&res.status===201&&JSON.parse(opts.body).kind==='review-attempt'){
+          window.__round=(await res.json()).record.id
+          window.fetch=post
+          return Response.json({error:'复习回执丢失'},{status:504})
+       }
+       return res
+     }
+     document.querySelector('[data-flow=submit-redo]').click()
+   })()`)
+   await until("!!window.__round&&!Hub.busy&&document.querySelector('[data-flow=submit-redo]').textContent.includes('重试')")
+   const firstRound=await js('window.__round')
+   await send('Page.reload')
+   await until("!window.__round&&document.querySelector('[data-flow=submit-redo]')?.textContent.includes('重试')")
+   await js("document.querySelector('[data-flow=submit-redo]').click()")
+   await until("!!document.querySelector('.review-summary')")
+   assert.equal(await js("location.hash"),'#attempt/'+firstRound)
+   assert.equal(await js("document.querySelector('.review-summary').textContent"),'答对 1 · 答错 1 · 未答 1')
+   assert.equal(await js("!!document.querySelector('[data-redo-answer]')"),false)
+   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true)
+   await screenshot('review-'+width)
+   await js("document.querySelector('.review-sheet a.primary').click()")
+   await until("!!document.querySelector('[data-redo-answer]')")
+   assert.equal(await js("document.getElementById('review-progress').textContent"),'0 / 3 题已答')
+   assert.equal(await js("document.getElementById('mistake-reflection').value"),'核对大小写')
+   await js(`(()=>{
+     const el=document.querySelector('[data-redo-answer="8"]')
+     el.value='BCA'
+     el.dispatchEvent(new Event('input',{bubbles:true}))
+     document.querySelector('[data-flow=submit-redo]').click()
+   })()`)
+   await until("!!document.querySelector('.review-summary')")
+   assert.notEqual(await js("location.hash"),'#attempt/'+firstRound)
+   assert.equal(await js("document.querySelector('.review-summary').textContent"),'答对 1 · 答错 0 · 未答 2')
+   await js(`void Promise.all(['${parentID}','${firstRound}',location.hash.split('/')[1]].map(id=>Hub.api('?id='+id))).then(rows=>window.__rounds=rows)`)
+   await until("window.__rounds?.length===3")
+   assert.deepEqual(await js("window.__rounds.map(r=>r.revision)"),[3,1,1])
+   assert.deepEqual(await js("window.__rounds.map(r=>r.payload.answers||r.payload.entries.map(x=>x.selected))"),[['B','X','ABC'],{1:'AC',7:'X'},{8:'BCA'}])
+   await js("document.querySelector('.review-sheet a.secondary').click()")
+   await until("!!document.querySelector('.flow-error-choice')")
+   assert.equal(await js("location.hash"),'#mistake/'+parentID)
+   console.log('PASS: isolated mistake set, reflection, reload, replay, immutable rounds and original responses at width '+width)
    const oralPath='#task/'+(width===390?'pku':'thu')+'/jp-mono/ja'
    await js("location.hash="+JSON.stringify(oralPath))
    await until("!!document.querySelector('#hub-answer') && !!document.querySelector('#hub-save-attempt')")
