@@ -1,0 +1,64 @@
+#essay-local-photos,
+#essay-ocr-preview {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 14px;
+  margin: 14px 0;
+}
+.essay-film {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.essay-film figure {
+  margin: 0;
+  max-width: 126px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.essay-film img {
+  width: 100%;
+  height: 116px;
+  object-fit: contain;
+  background: var(--surface-raised);
+}
+.essay-film figcaption {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted-strong);
+}
+#essay-ocr-output {
+  padding: 12px;
+  width: 100%;
+  border: 1px solid var(--line);
+  font-size: 16px;
+  line-height: 1.7;
+}
+.essay-checkpoint {
+  margin: 10px 0 15px;
+  padding: 12px 16px;
+  border-left: 3px solid var(--green);
+  background: var(--green-soft);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.essay-checkpoint p {
+  margin: 0;
+}
+.essay-checkpoint details {
+  width: 100%;
+}
+.essay-checkpoint pre {
+  max-height: 300px;
+  overflow: auto;
+}
+#essay-ocr-preview[hidden],
+#essay-local-photos[hidden],
+.essay-checkpoint [hidden] {
+  display: none !important;
+}

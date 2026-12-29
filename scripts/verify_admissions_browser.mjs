@@ -599,6 +599,67 @@ try{
    assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true)
    await screenshot('essay-'+width)
    console.log('PASS: offline essay snapshot, edit, reload, exact retry, revised text and confirmation at width '+width)
+   // Render a synthetic printed page in the browser. The on-device worker
+   // must not overwrite edits made while it is running.
+   await js(`(()=>{
+     const canvas=document.createElement('canvas')
+     canvas.width=1050;canvas.height=240
+     const ctx=canvas.getContext('2d')
+     ctx.fillStyle='white';ctx.fillRect(0,0,1050,240)
+     ctx.fillStyle='black';ctx.font='54px sans-serif'
+     ctx.fillText('Daily writing practice.',38,96)
+     ctx.fillText('Check the original text.',38,173)
+     const post=window.fetch
+     window.__photoPosts=[]
+     window.fetch=async(url,opts)=>{
+       if(String(url)!=='/api/attachments'||opts?.method!=='POST')return post(url,opts)
+       window.__photoPosts.push(new Headers(opts.headers).get('X-Hezhi-Upload-Id'))
+       const response=await post(url,opts)
+       if(response.status===201&&window.__photoPosts.length===1){
+          window.__photoCreated=await response.json()
+          return Response.json({error:'模拟图片回执丢失'},{status:504})
+       }
+       window.fetch=post
+       return response
+     }
+     canvas.toBlob(file=>{
+       const input=document.getElementById('essay-photo-files'),data=new DataTransfer()
+       data.items.add(new File([file],'writing.png',{type:'image/png'}))
+       input.files=data.files
+       input.dispatchEvent(new Event('change',{bubbles:true}))
+     },'image/png')
+   })()`)
+   await until("!!document.querySelector('#essay-local-photos img')?.naturalWidth")
+   assert.deepEqual(await js('window.__photoPosts'),[])
+   await js("document.querySelector('[data-flow=essay-send]').click()")
+   await until("!!window.__photoCreated&&!WritingUI.uploading&&!!document.querySelector('[data-flow=essay-send]')")
+   assert.equal(await js('WritingUI.draft.images.length'),0)
+   await js("document.querySelector('[data-flow=essay-send]').click()")
+   await until("WritingUI.draft.images.length===1&&!WritingUI.uploading&&!!document.getElementById('essay-page-image')?.naturalWidth")
+   assert.equal(await js("window.__photoPosts[0]===window.__photoPosts[1]&&window.__photoPosts[1]===WritingUI.draft.images[0].id&&window.__photoPosts.length===2"),true)
+   assert.equal(await js('WritingUI.draft.textConfirmed'),false)
+   await js(`(()=>{
+     document.getElementById('essay-ocr-button').click()
+     const answer=document.getElementById('essay-original')
+     answer.value+=' Manual.'
+     answer.dispatchEvent(new Event('input',{bubbles:true}))
+   })()`)
+   await until("!WritingUI.ocrRunning && !document.getElementById('essay-ocr-preview').hidden",600)
+   assert.equal(await js("document.getElementById('essay-original').value.endsWith(' Manual.')"),true)
+   assert.match(await js("document.getElementById('essay-ocr-output').value"),/practice|original/i)
+   await js('document.getElementById("essay-ocr-preview").scrollIntoView({block:"center",behavior:"instant"})')
+   await screenshot('essay-ocr-'+width)
+   await js("window.confirm=()=>true;document.querySelector('[data-flow=essay-ocr-use]').click()")
+   await until("WritingUI.draft.images[0].ocrLines?.length>0 && !document.getElementById('essay-original').value.endsWith(' Manual.')")
+   await js("document.querySelector('[data-flow=restore-transcription]').click()")
+   assert.equal(await js("WritingUI.draft.originalText.endsWith(' Manual.')&&!WritingUI.draft.textConfirmed"),true)
+   await js("document.getElementById('essay-confirm').click();document.getElementById('essay-save-button').click()")
+   await until("!Hub.busy&&WritingUI.record?.revision===3&&!WritingUI.dirty")
+   await js("window.__essayPhotoReload=true")
+   await send('Page.reload')
+   await until("!window.__essayPhotoReload&&!!document.getElementById('essay-page-image')?.naturalWidth&&WritingUI.draft.originalText.endsWith(' Manual.')")
+   assert.equal(await js("!!WritingUI.draft.images[0].ocrLines?.length&&document.documentElement.scrollWidth<=innerWidth+1"),true)
+   console.log('PASS: staged photo, lost attachment receipt, isolated local OCR, manual edit preserved, reversion and reload at width '+width)
    const oralPath='#task/'+(width===390?'pku':'thu')+'/jp-mono/ja'
    await js("location.hash="+JSON.stringify(oralPath))
    await until("!!document.querySelector('#hub-answer') && !!document.querySelector('#hub-save-attempt')")

@@ -144,7 +144,13 @@ const EssayDraft = (() => {
     if (status) status.textContent = [detail(ui), s.slot.warning].filter(Boolean).join(' ')
     const label = $('#essay-save-button')
     if (label) {
-      label.disabled = !!(s.conflict || s.saving || ui.uploading || ui.ocrRunning)
+      label.disabled = !!(
+        s.conflict ||
+        s.saving ||
+        ui.uploading ||
+        ui.ocrRunning ||
+        (typeof EssayPhotos !== 'undefined' && EssayPhotos.blocked())
+      )
       label.textContent = s.saving
         ? '正在保存…'
         : s.pending
@@ -262,6 +268,10 @@ const EssayDraft = (() => {
   }
   async function save(ui) {
     if (!active() || Hub.busy) return
+    if (typeof EssayPhotos !== 'undefined' && EssayPhotos.blocked()) {
+      toast('请先确认或取消照片和识别结果。')
+      return
+    }
     if (ui.uploading || ui.ocrRunning) {
       toast('请等待照片保存或识别结束。')
       return
