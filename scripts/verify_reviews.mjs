@@ -24,3 +24,19 @@ assert.deepEqual(corrected.transcriptionHistory[0].firstReview,partial);
 assert.throws(()=>validateStudyPayload('essay',{...corrected,transcriptionHistory:[]},unconfirmed),/历史/);
 assert.throws(()=>validateStudyPayload('essay',{...original,textConfirmed:false},original),/尚未核对/);
 console.log('PASS: provisional OCR correction preserves old review and rejects lost history or unverified full score.');
+
+const {appendEssayReview,verifyEssayEdit}=await import('../lib/study-contracts.ts')
+verifyEssayEdit(corrected,unconfirmed)
+verifyEssayEdit(original,original)
+assert.throws(()=>verifyEssayEdit({...original,reviews:[partial]},original),/历史/)
+let history={...original,reviews:[review]}
+for(let i=1;i<45;i++)history=appendEssayReview(history,{...review,summary:String(i)})
+assert.equal(history.reviews.length,45)
+assert.equal(history.firstReview,review)
+assert.equal(history.reviews[1].summary,'1')
+assert.equal(history.latestReview.summary,'44')
+assert.throws(()=>appendEssayReview(history,{...review,summary:'稿'.repeat(330000)}),/容量/)
+assert.equal(history.reviews.length,45)
+console.log('PASS: 45 complete reviews retained, oversized append refused without deleting older assessments.')
+assert.throws(()=>verifyEssayEdit({...original,textConfirmed:'false'},original),/核对状态/)
+assert.throws(()=>verifyEssayEdit({originalText:'[辨认不清]',images:[],textConfirmed:true}),/辨认不清/)

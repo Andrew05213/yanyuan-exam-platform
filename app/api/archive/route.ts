@@ -14,7 +14,7 @@ import { checkPrivateReferences } from '../../../lib/study-store'
 import { and, desc, eq, like, lt, or, sql } from 'drizzle-orm'
 import { getDb } from '../../../db/index'
 import { archiveRecords, oralAudio } from '../../../db/schema'
-import { textHash, validateStudyPayload } from '../../../lib/study-contracts'
+import { textHash, validateStudyPayload, verifyEssayEdit } from '../../../lib/study-contracts'
 
 export const dynamic = 'force-dynamic'
 const kinds = new Set([
@@ -226,6 +226,7 @@ export async function POST(request: Request) {
       if (tracked) verifyWrittenScore(payload)
       await checkPrivateReferences(kind, payload, user)
       validateStudyPayload(kind, payload, previous)
+      if (kind === 'essay') verifyEssayEdit(payload, previous)
     } catch (error) {
       return reply({ error: (error as Error).message }, 400)
     }
