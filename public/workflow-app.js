@@ -154,22 +154,25 @@ draftKey(id){return 'yanyuan-draft-v1:'+encodeURIComponent(PublicApp.session.use
 latestDraft(latestPacket){
  if(!PublicApp.session.authenticated||!PublicApp.session.userId)return null;
  const prefix=this.draftKey('');
+ const seen=new Set();
  let latest=null;
- try{
-  for(let i=0;i<localStorage.length;i++){
-   const key=localStorage.key(i),id=key?.startsWith(prefix)?key.slice(prefix.length):'';
-   if(!/^[A-Za-z0-9_-]{1,100}$/.test(id))continue;
-   let data;
-   try{data=JSON.parse(localStorage.getItem(key)||'null');}catch{continue;}
-   if(!data?.answers||Array.isArray(data.answers)||typeof data.answers!=='object')continue;
-   const answered=Object.values(data.answers).filter(a=>typeof a==='string'&&a.trim()).length;
-   if(!answered||(data.cloudSaved!==true&&id!==latestPacket?.id))continue;
-   if(!latest||Number(data.updatedAt||0)>latest.updatedAt){
-    latest={id,answered,count:data.count,title:data.title||latestPacket?.title,updatedAt:Number(data.updatedAt||0)};
-   }
+ const read=(storage,suffix)=>{
+  for(let i=0;i<storage.length;i++){
+   const key=storage.key(i)
+   if(!key?.startsWith(prefix)||!key.endsWith(suffix))continue
+   const id=key.slice(prefix.length,key.length-suffix.length)
+   if(!/^[A-Za-z0-9_-]{1,100}$/.test(id)||seen.has(id))continue
+   // Match WrittenAttempt.restore: a fork in this tab supersedes the shared copy.
+   seen.add(id)
+   let raw
+   try{raw=JSON.parse(storage.getItem(key)||'null')}catch{continue}
+   const summary=StudyAgenda.summarizeLocal(id,raw,latestPacket,Hub.packet?.id)
+   if(summary)latest=StudyAgenda.preferred(latest,{...summary,conflict:!!suffix})
   }
- }catch{}
- return latest;
+ }
+ try{read(sessionStorage,':conflict')}catch{}
+ try{read(localStorage,'')}catch{}
+ return latest
 },
 saveDraft(){return WrittenAttempt.persist();},
 restoreDraft(packet){WrittenAttempt.restore(packet);},

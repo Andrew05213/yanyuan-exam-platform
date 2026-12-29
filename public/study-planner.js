@@ -14,7 +14,11 @@ const StudyPlanner={
   try{const data=await this.request(null,date,ctrl.signal);if(run!==this.serial||!root.isConnected)return;
    this.data=data;this.manual=data.plan.tasks.filter(t=>t.kind==='manual'&&t.status==='planned'&&t.actualMinutes===null&&!t.note).map(t=>({...t}));if(data.version===null)this.manual=data.preferences.routines.filter(r=>r.days.includes((new Date(data.date+'T00:00:00Z').getUTCDay()+6)%7)).map(r=>({...r,id:'manual-'+r.id}));this.selected=new Set(data.version===null?data.candidates.filter(t=>data.preferences.allowedKinds.includes(t.kind)&&(!t.due||t.due<=data.date)).map(t=>t.id):data.plan.tasks.filter(t=>t.kind!=='manual').map(t=>t.id).filter(id=>data.candidates.some(s=>s.id===id)));
    this.preview=null;this.render();
-  }catch(err){if(run!==this.serial||ctrl.signal.aborted||!root.isConnected)return;root.innerHTML='<div class="today-panel"><p class="sp-error">'+escapeHTML(err.message||'读取失败')+'</p><button class="btn secondary" type="button" data-sp-retry>重试</button></div>';root.querySelector('[data-sp-retry]').onclick=()=>this.load(date);}
+  }catch(err){if(run!==this.serial||ctrl.signal.aborted||!root.isConnected)return;if(typeof Today!=='undefined'&&date===Today.date){
+   const day=document.getElementById('learn-day')
+   if(day)day.innerHTML='<h2>今日安排</h2><p>计划暂时无法读取。其他训练仍可使用。</p><button class="learn-jump" type="button" data-learn-jump="study-planner-root">前往重试 ↘</button>'
+  }
+  root.innerHTML='<div class="today-panel"><p class="sp-error">'+escapeHTML(err.message||'读取失败')+'</p><button class="btn secondary" type="button" data-sp-retry>重试</button></div>';root.querySelector('[data-sp-retry]').onclick=()=>this.load(date);}
  },
  openSuggestion(suggestion,date=this.data?.today){
   if(!this.data||this.busy){toast('请等待今日计划加载后再试。');return;}
@@ -48,6 +52,7 @@ const StudyPlanner={
  stat(s){return '<div class="sp-grid">'+[['任务完成',s.done+' / '+s.total],['完成率',s.completion===null?'—':Math.round(s.completion*100)+'%'],['计划 / 休息',s.plannedMinutes+' / '+s.breakMinutes+' 分'],['实际记录用时',s.actualMinutes===null?'未记录':s.actualMinutes+' 分']].map(([k,v])=>'<div class="sp-stat"><strong>'+this.e(v)+'</strong><small>'+k+'</small></div>').join('')+'</div>';},
  render(){
   const d=this.data,root=this.root;if(!d||!root)return;const e=s=>this.e(s),p=d.plan;
+  if(typeof Today!=='undefined'&&root.isConnected)Today.plan(d);
   const dayStats=d.week.find(x=>x.date===d.date)||{done:0,total:0,completion:null,plannedMinutes:0,breakMinutes:0,actualMinutes:null};
   const tracks=[...new Set([...p.tasks,...d.candidates].map(t=>t.track))];
   root.innerHTML='<section class="today-panel study-planner"><header class="sp-heading"><div><p>STUDY WORKSPACE · 双线学习</p><h2>每日任务与复盘</h2></div><div class="sp-inline"><label>日期 <input type="date" data-sp-date value="'+e(d.date)+'"></label><button type="button" class="btn secondary" data-sp-today>今天</button></div></header><div class="sp-week">'+d.week.map((w,i)=>'<button type="button" data-sp-day="'+e(w.date)+'" aria-current="'+(w.date===d.date)+'"><span>'+['一','二','三','四','五','六','日'][i]+'</span><strong>'+e(w.date.slice(5))+'</strong><small>'+(w.saved?w.done+'/'+w.total:'—')+'</small></button>').join('')+'</div>'+this.stat(dayStats)+'<div class="sp-progress" role="progressbar" aria-label="每日完成率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round((dayStats.completion??0)*100)+'"><span style="width:'+Math.round((dayStats.completion??0)*100)+'%"></span></div><p class="sp-note">计划用时不是实际用时。完成率仅按计划任务计算，未记录不记为零；不强制补做或延长学习。</p><div class="sp-tabs">'+[['tasks','任务面板'],['week','周完成率'],['settings','长期计划'],['review','待复习与薄弱项'],['reflection','学习记录与复盘']].map(([k,v])=>'<button type="button" class="btn secondary" data-sp-tab="'+k+'" aria-pressed="'+(this.tab===k)+'">'+v+'</button>').join('')+'</div><p role="status" data-sp-message></p><div data-sp-body></div></section>';

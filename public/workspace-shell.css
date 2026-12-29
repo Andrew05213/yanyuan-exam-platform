@@ -110,81 +110,9 @@ dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto
  .sidebar, .workspace-search { transition: none; }
 }
 
-/* Homepage dashboard */
-.today-home { --dashboard-gold: #8d682f; display: grid; gap: 18px; }
-.dashboard-opening { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; }
-.dashboard-hero {
- display: grid; align-content: center; justify-items: start; gap: 12px;
- min-height: 248px; padding: clamp(20px, 3.2vw, 40px);
- background: linear-gradient(90deg, #0c1c31e0 8%, #0c1c3160 58%, #0c1c3126), #14263d url('/assets/dashboard-temple.webp') center right/cover;
- border-radius: 12px; color: #fff8e8;
-}
-.dashboard-hero h1 { font: 650 clamp(27px, 3.05vw, 44px)/1.26 var(--serif); margin: 0; color: #fff1cf; }
-.dashboard-hero p { margin: 0; color: #fff8eb; }
-.dashboard-search {
- display: flex; align-items: center; justify-content: space-between; gap: 8px;
- width: min(100%, 390px); min-height: 44px; padding: 7px 8px 7px 14px;
- border: 1px solid #e1d0b0; border-radius: 24px; color: #26354b; background: #fffaf0;
- font: inherit; text-align: start;
-}
-.dashboard-search span:last-child { display: grid; place-items: center; min-width: 30px; min-height: 30px; border-radius: 50%; background: #8d682f; color: #fff; }
-.dashboard-card { min-width: 0; padding: 13px 15px; border: 1px solid #e7dfd1; border-radius: 10px; background: #faf7f0; }
-.dashboard-card h2, .dashboard-explore h2 {
- margin: 0 0 12px; padding-inline-start: 9px; border-inline-start: 3px solid #b79252;
- font: 650 18px/1.22 var(--serif);
-}
-.dashboard-graph h2 a { display: flex; justify-content: space-between; gap: 6px; }
-.dashboard-orbit {
- position: relative; display: grid; place-items: center;
- grid-template: repeat(3, minmax(44px, 1fr))/repeat(3, minmax(0, 1fr));
- min-height: 170px; gap: 3px;
-}
-.dashboard-orbit::before { position: absolute; content: ""; width: 68%; height: 80%; border: 1px dashed #bea374; border-radius: 50%; pointer-events: none; }
-.dashboard-orbit a {
- position: relative; min-width: 0; min-height: 44px; display: grid; place-items: center; text-align: center;
- padding: 4px 6px; border: 1px solid #dfd2bc; border-radius: 20px; color: #26354b; background: #fffaf0; font-size: 12px;
-}
-.dashboard-orbit a:hover, .dashboard-card a:hover { text-decoration: underline; }
-.dashboard-orbit .dashboard-orbit-center { grid-area: 2/2; min-height: 60px; background: #203449; border-color: #203449; color: #fff3d8; font-weight: 650; }
-.dashboard-orbit a:nth-child(2) { grid-area: 1/1; }
-.dashboard-orbit a:nth-child(3) { grid-area: 1/3; }
-.dashboard-orbit a:nth-child(4) { grid-area: 3/1; }
-.dashboard-orbit a:nth-child(5) { grid-area: 3/3; }
-.dashboard-disciplines { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
-.dashboard-disciplines a {
- display: grid; align-items: end; min-height: 70px; padding: 7px 8px; border-radius: 6px;
- color: #fff9ea; background: linear-gradient(135deg,#34465b,#172b43); text-align: center; font: 650 15px var(--serif);
-}
-.dashboard-disciplines .dashboard-literature { background: linear-gradient(#0c1c3130,#0c1c31d0), #172b43 url('/assets/dashboard-temple.webp') right center/cover; }
-.dashboard-disciplines .dashboard-japan,
-.dashboard-feature-image { background: linear-gradient(#0c1c3126,#0c1c31ad), #172b43 url('/assets/sansui-study.webp') center/cover; }
-.dashboard-actions { display: grid; align-items: start; grid-template-columns: 1.15fr 1fr 1fr; gap: 12px; }
-.dashboard-actions a {
- display: grid; gap: 3px; min-height: 44px; padding: 8px 0; border-top: 1px solid #e7dfd1; overflow-wrap: anywhere;
-}
-.dashboard-actions a > span, .dashboard-feature span > span { font-size: 12px; color: var(--muted); }
-.dashboard-actions .dashboard-feature { grid-template-columns: 65px minmax(0, 1fr); gap: 12px; }
-.dashboard-feature-image { min-height: 80px; border-radius: 6px; }
-.dashboard-feature strong, .dashboard-feature span > span { display: block; }
-.dashboard-actions .dashboard-stat { grid-template-columns: minmax(0,1fr) auto; align-items: center; }
-.dashboard-stat > span { font-weight: 700; color: var(--dashboard-gold); }
-@media (max-width: 1100px) { .dashboard-opening { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); } }
-@media (max-width: 720px) {
- .dashboard-opening { display: contents; }
- .dashboard-hero { order: 0; }
- .dashboard-explore { order: 1; }
- .dashboard-actions { order: 2; grid-template-columns: minmax(0, 1fr); }
- .dashboard-graph { order: 3; }
- #today-personal { order: 4; }
- .dashboard-hero { min-height: 218px; }
- .dashboard-disciplines { grid-template-columns: repeat(3,minmax(0,1fr)); }
- .dashboard-disciplines a { min-height: 54px; }
- .dashboard-orbit { max-width: 340px; margin: 0 auto; }
-}
-
 .shell-context-open .today-columns { grid-template-columns: minmax(0, 1fr); }
 @media print {
- .shell-control, .shell-context, .dashboard-search { display: none !important; }
+ .shell-control, .shell-context, .learn-head .learn-jump { display: none !important; }
  .shell-context-open .workspace { display: block; }
 }
 
@@ -266,12 +194,8 @@ dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto
 .academic-shell,.academic-main {background-color:#f1ede4}
 .topbar {border-top:4px solid #294a67}
 
-.dashboard-hero {position:relative;overflow:hidden;isolation:isolate;background-color:#f5f1e7}
-.dashboard-hero::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#fbf8f0 0%,#fbf8f0ed 47%,#fbf8f055 100%),url('/assets/hokusai-great-wave.jpg') right 40% / auto 100% no-repeat;pointer-events:none}
-.dashboard-hero h1,.dashboard-hero p {color:#173b55}
 .ukiyo-credit {font-size:12px;color:#536170;margin:4px 0 16px}
 .ukiyo-credit a {color:#294a67}
-@media(max-width:900px){.dashboard-hero::before{background:linear-gradient(90deg,#fbf8f0f5 0%,#fbf8f0d9 62%,#fbf8f080 100%),url('/assets/hokusai-great-wave.jpg') right center / auto 100% no-repeat}}
 
 .section-navigation {display:flex;gap:6px;overflow-x:auto;margin:0 0 20px;border-bottom:1px solid #d6cebe}
 .section-navigation a {display:block;flex:0 0 auto;padding:10px 14px;color:#294a67;text-decoration:none;min-height:44px}

@@ -6,6 +6,8 @@ import {fileURLToPath} from 'node:url';
 const suites=[
  'prepare-study-scoring.mjs',
  'prepare-study-navigation.mjs',
+ 'prepare-study-agenda.mjs',
+ 'verify_study_agenda.mjs',
  'verify_study_navigation.mjs',
  'verify_study_features_loader.mjs',
  'verify_study_scoring.mjs',
