@@ -1,6 +1,6 @@
 'use strict';
 const StudyFlow={
- data:null,currentConfig:null,previewed:null,presetMeta:null,presets:[],manualScores:{},aiGrades:{},writtenDirty:false,mixedResult:null,mixedSaveError:'',renderedPacketId:null,archiveRecords:[],
+ data:null,manualScores:{},aiGrades:{},writtenDirty:false,mixedResult:null,mixedSaveError:'',renderedPacketId:null,archiveRecords:[],
  e:s=>Hub.e(s),
  async request(url,body,options={}){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
@@ -8,13 +8,6 @@ const StudyFlow={
  },
  init(data){
   this.data=data;
-  this.baseStudio=Hub.renderStudio.bind(Hub);Hub.renderStudio=()=>this.renderStudio();
-  this.basePacket=Hub.renderPacket.bind(Hub);Hub.renderPacket=()=>Hub.packet?.schema===2?this.renderMixed():this.basePacket();
-  this.baseValidate=Hub.validatePacket.bind(Hub);Hub.validatePacket=p=>p?.schema===2?WorkflowEngine.validatePacket(p):this.baseValidate(p);
-  this.baseMarkdown=Hub.packetMarkdown.bind(Hub);Hub.packetMarkdown=()=>Hub.packet?.schema===2?this.packetMarkdown(Hub.packet):this.baseMarkdown();
-  this.baseRoute=Hub.route.bind(Hub);Hub.route=hash=>this.route(hash)||this.baseRoute(hash);
-  this.baseRender=Hub.render.bind(Hub);Hub.render=view=>view==='mistakes'?MistakeUI.renderHome():view==='writing'?WritingUI.renderHome():view==='saved'?this.renderArchive():this.baseRender(view);
-  $('#screen').addEventListener('submit',e=>{if(e.target.id==='flow-studio'){e.preventDefault();this.previewConfig();}});
   $('#screen').addEventListener('click',e=>this.click(e));
   $('#screen').addEventListener('change',e=>this.change(e));
   $('#screen').addEventListener('input',e=>this.input(e));
@@ -22,50 +15,6 @@ const StudyFlow={
   MistakeUI.init();WritingUI.init();
  },
  hasUnsavedWritten(){return !!(document.querySelector('.flow-mixed-paper')&&Hub.packet?.kind==='written'&&Object.values(Hub.answers||{}).some(a=>String(a).trim())&&(!Hub.writtenMeta||this.writtenDirty||this.mixedSaveError));},
- route(hash){
-  const review=hash.match(/^attempt\/([A-Za-z0-9_-]{1,100})\/q\/(\d+)$/);
-  if(review){Hub.page('saved','练习复盘');Hub.loadAttempt(review[1]);return true;}
-  if(hash.startsWith('mistake/')){Hub.page('mistakes','错题分析与复习');MistakeUI.load(hash.slice(8));return true;}
-  if(hash.startsWith('essay/')){Hub.page('writing','作文与翻译');WritingUI.load(hash.slice(6));return true;}
-  if(hash.startsWith('preset/')){Hub.page('studio','个人预设');this.loadPreset(hash.slice(7),true);return true;}
-  return false;
- },
- tabs(active){return `<div class="flow-tabs"><button type="button" class="${active==='advanced'?'active':''}" data-flow="advanced-studio">六校英语定制</button><button type="button" class="${active==='base'?'active':''}" data-flow="base-studio">其他笔试 / 口试</button></div>`;},
- renderStudio(){
-  if(!this.currentConfig||this.currentConfig.schoolId!==Hub.school)this.currentConfig=WorkflowEngine.clone(this.data.profiles[Hub.school]);const c=this.currentConfig;
-  $('#screen').innerHTML=`<div class="page-heading"><h1>组卷工作台</h1><p>选学校、调用预设，再用一句话调整。先核对本次配置，再生成试卷。</p></div>${this.tabs('advanced')}<form id="flow-studio"><div class="flow-studio-columns"><section class="hub-panel hub-form"><div class="hub-form-head"><span class="hub-step">01</span><h2>学校与个人预设</h2></div><div class="hub-form-pair"><label>学校<select id="flow-school" name="schoolId">${Hub.schoolOptions(c.schoolId)}</select></label><label>个人预设<select id="flow-preset"><option value="default">学校默认训练配置</option></select></label></div><p class="hub-form-note" id="flow-school-focus">${this.e(this.data.profiles[c.schoolId].focus)}</p><div class="hub-form-pair"><label>训练层级<select name="level"><option ${c.level==='基础'?'selected':''}>基础</option><option ${c.level==='进阶'?'selected':''}>进阶</option><option ${c.level==='挑战'?'selected':''}>挑战</option></select></label><label>限时（分钟）<input name="minutes" type="number" min="5" max="240" value="${c.minutes}" required></label></div><fieldset class="flow-topic-field"><legend>阅读与完形材料主题</legend>${Object.entries(this.data.topics).map(([id,label])=>`<label><input type="checkbox" name="topics" value="${id}" ${c.topics.includes(id)?'checked':''}>${this.e(label)}</label>`).join('')}</fieldset><div class="hub-form-head flow-space"><span class="hub-step">02</span><h2>题型与数量</h2></div><div class="flow-count-grid">${WorkflowEngine.fields.map(f=>`<label>${this.e(WorkflowEngine.fieldLabels[f])}<input name="${f}" type="number" min="0" max="${{readingCount:6,mcCount:50,fillCount:30,clozeCount:3,orderCount:2,translationCount:2,writingCount:1}[f]}" value="${c[f]}" required></label>`).join('')}</div><div class="flow-dedup"><label><input name="excludeAttempted" type="checkbox" ${c.excludeAttempted?'checked':''}>排除云端已练题</label><label><input name="excludeGenerated" type="checkbox" ${c.excludeGenerated?'checked':''}>排除已生成题</label><label><input name="excludeMaterials" type="checkbox" ${c.excludeMaterials?'checked':''}>排除已生成篇章</label></div><p class="hub-form-note">已练题按实际作答或报错记录判定；未报错、未作答的题不会推定为已完成。去重数量不足时会提示。</p></section><aside class="flow-studio-aside"><section class="hub-panel"><div class="hub-form-head"><span class="hub-step">03</span><h2>本次一句话调整</h2></div><label class="hub-field">今天想怎么练<textarea id="flow-adjustment" rows="5" placeholder="例如：阅读2篇、语法填空20题、不要作文、45分钟、不重复"></textarea></label><div class="flow-chips"><button type="button" data-flow-request="阅读2篇、语法填空20题、不要作文、45分钟、不重复">45分钟专项</button><button type="button" data-flow-request="难一点、阅读3篇、不要翻译、60分钟">精读加强</button><button type="button" data-flow-request="允许重复、阅读1篇、选择题10题、不要作文、30分钟">半小时复习</button></div><label class="hub-field">本次训练卷名称<input id="flow-title" maxlength="120" value="${this.e(c.name||'')}" placeholder="可自定义名称"></label><button class="btn primary flow-wide" type="submit" id="flow-preview-button">预览本次配置 ↗</button><div id="flow-preview-status" class="hub-form-note" role="status"></div></section><section class="hub-panel flow-space"><span class="hub-kicker">保存为自己的训练方式</span><label class="hub-field">预设名称<input id="flow-preset-name" maxlength="80" placeholder="如：巴院周末综合 / 北大阅读加强"></label><button type="button" class="btn secondary flow-wide" data-flow="save-preset">保存为新的个人预设</button><p class="hub-form-note">保存学校、题型比例、主题、层级、限时与去重条件。以后可一键复用。</p></section></aside></div><section id="flow-preview" class="hub-panel flow-space" hidden></section></form><div class="archive-note">${this.e(this.data.generationNote)}<br>“一句话调整”支持页面示例中的数量、层级、主题和去重短句；未识别内容会明确显示，需在设置中处理。</div>`;
-  this.previewed=null;this.loadPresetList(c.schoolId);
- },
- readConfig(){
-  const fd=new FormData($('#flow-studio')),c={schoolId:fd.get('schoolId'),name:$('#flow-title').value.trim(),level:fd.get('level'),minutes:Number(fd.get('minutes')),topics:fd.getAll('topics')};
-  for(const f of WorkflowEngine.fields)c[f]=Number(fd.get(f));for(const f of ['excludeAttempted','excludeGenerated','excludeMaterials'])c[f]=fd.has(f);return c;
- },
- async loadPresetList(schoolId){
-  try{const result=await Hub.api('?kind=preset&schoolId='+schoolId);if(!$('#flow-preset')||$('#flow-school').value!==schoolId)return;this.presets=result.records;$('#flow-preset').innerHTML='<option value="default">学校默认训练配置</option>'+result.records.map(r=>`<option value="${this.e(r.id)}">${this.e(r.title)}</option>`).join('');if(this.presetMeta&&result.records.some(r=>r.id===this.presetMeta.id))$('#flow-preset').value=this.presetMeta.id;}catch(e){if($('#flow-preview-status'))$('#flow-preview-status').textContent='个人预设暂未读入：'+e.message;}
- },
- async loadPreset(id,route=false){
-  try{const r=await Hub.api('?id='+encodeURIComponent(id));if(r.kind!=='preset')throw Error('这不是个人预设');this.currentConfig=WorkflowEngine.clone(r.payload.config);this.presetMeta=r;Hub.school=r.schoolId;if(route)navigate('studio');else this.renderStudio();toast('已载入个人预设。');}catch(e){toast(e.message);}
- },
- async previewConfig(){
-  if(Hub.busy)return;const button=$('#flow-preview-button');button.disabled=true;$('#flow-preview-status').textContent='正在核对题库与去重条件…';
-  try{
-   const base=this.readConfig(),parsed=WorkflowEngine.parseAdjustment($('#flow-adjustment').value,base);WorkflowEngine.validateConfig(parsed.config);
-   const state=(parsed.config.excludeAttempted||parsed.config.excludeGenerated||parsed.config.excludeMaterials)?await this.request('/api/study-state'):{};
-   const preview=WorkflowEngine.preview({bank,hub:Hub.data,data:this.data,config:parsed.config,state});
-   this.previewed={...preview,state,adjustment:$('#flow-adjustment').value,applied:parsed.applied,unhandled:parsed.unhandled};this.currentConfig=parsed.config;
-   const shortage=WorkflowEngine.fields.filter(f=>parsed.config[f]>preview.available[f]);
-   $('#flow-preview').hidden=false;$('#flow-preview').innerHTML=`<div class="section-top"><div><span class="hub-kicker">本次配置，请先核对</span><h2>${this.e(Hub.schoolLabel(Hub.schoolById(parsed.config.schoolId)))} · ${this.e(parsed.config.name)}</h2><p>${this.e(parsed.config.level)} · ${parsed.config.minutes} 分钟 · 参考总分100</p></div><span class="hub-cloud-state">训练模板</span></div><div class="flow-config-table"><table><thead><tr><th>题型</th><th>本次需要</th><th>当前可用</th></tr></thead><tbody>${WorkflowEngine.fields.map(f=>`<tr><td>${this.e(WorkflowEngine.fieldLabels[f])}</td><td>${parsed.config[f]}</td><td class="${parsed.config[f]>preview.available[f]?'flow-warning':''}">${preview.available[f]}</td></tr>`).join('')}</tbody></table></div><p class="hub-form-note">材料主题：${parsed.config.topics.map(t=>this.e(this.data.topics[t])).join(' / ')}。${parsed.applied.length?'已应用：'+this.e(parsed.applied.join('；'))+'。':''}</p>${parsed.unhandled?`<div class="notice">尚未自动处理：${this.e(parsed.unhandled)}。请先在设置中处理，重新预览；或勾选下方确认，仅按已显示配置生成。</div><label class="hub-check"><input id="flow-ack-unhandled" type="checkbox">我已核对，按以上配置生成</label>`:''}${shortage.length?'<div class="notice">题库数量不足，请减少相应题量、放宽主题或层级，或明确允许重复后重新预览。系统没有自动关闭去重。</div>':''}<button type="button" class="btn primary" data-flow="generate-reviewed" ${shortage.length?'disabled':''}>确认配置并生成训练卷 ↗</button><span class="hub-form-note" id="flow-generate-status"></span>`;
-   $('#flow-preview-status').textContent='配置已展开，可核对后生成。';$('#flow-preview').scrollIntoView({behavior:'smooth',block:'start'});
-  }catch(e){$('#flow-preview-status').textContent=e.message;toast(e.message);}finally{button.disabled=false;}
- },
- async generateReviewed(){
-  const p=this.previewed;if(!p){toast('请先预览当前配置。');return;}if(p.unhandled&&!$('#flow-ack-unhandled')?.checked){toast('请先核对尚未自动处理的要求。');return;}
-  try{const packet=WorkflowEngine.makePacket({bank,hub:Hub.data,data:this.data,config:p.config,state:p.state});packet.adjustment=p.adjustment;packet.adjustmentApplied=p.applied;packet.unhandledAdjustment=p.unhandled;await Hub.createPacket(packet);}catch(e){$('#flow-generate-status').textContent=e.message;toast(e.message);}
- },
- async savePreset(){
-  const name=$('#flow-preset-name').value.trim();if(!name){toast('请先填写预设名称。');return;}
-  try{const parsed=WorkflowEngine.parseAdjustment($('#flow-adjustment').value,this.readConfig());WorkflowEngine.validateConfig(parsed.config);const meta=await Hub.store('preset',parsed.config.schoolId,name,{schema:1,name,config:parsed.config,savedAt:new Date().toISOString()},null);this.presetMeta=meta;await this.loadPresetList(parsed.config.schoolId);toast('个人预设已保存云端。');}catch(e){toast(e.message);}
- },
  renderGuestCorrections(){
   const p=Hub.packet,reviewed=p?.kind==='written'&&p.id===this.renderedPacketId&&this.mixedResult;
   const missed=reviewed?this.mixedResult.details.filter(q=>['待订正','未答'].includes(q.status)):[];
@@ -80,6 +29,8 @@ const StudyFlow={
   Hub.restoreWrittenTimer();
   if(typeof ExamWorkspace!=='undefined')ExamWorkspace.attach();
   if(typeof ExamTouch!=='undefined')ExamTouch.attach();
+  ExamEditor.attach();
+  QualityUI.decorate();
   if(WrittenAttempt.current().pending)document.querySelectorAll('.flow-mixed-paper [data-flow-manual]').forEach(el=>el.disabled=true);
  },
  blockHTML(block,index,review){
@@ -183,21 +134,17 @@ const StudyFlow={
  filterArchive(){const s=$('#flow-archive-school').value,k=$('#flow-archive-kind').value,q=$('#flow-archive-query').value.trim().toLowerCase(),records=this.archiveRecords.filter(r=>(s==='all'||s===r.schoolId)&&(k==='all'||k===r.kind));$('#flow-archive-results').innerHTML=records.length?`<div class="record-list">${records.map((r,i)=>`<article class="record-row"><span class="record-index">${String(i+1).padStart(2,'0')}</span><span class="hub-record-kind">${this.kindNames()[r.kind]||'档案'}</span><div class="record-detail"><h3>${this.e(r.title)}</h3><p>${this.e(Hub.schoolById(r.schoolId)?.short||'旧版三科')} · ${Hub.dateText(r.updatedAt,true)} · v${r.revision}</p></div><a class="btn secondary" href="${this.e(this.recordLink(r))}">打开</a></article>`).join('')}</div>`:'<div class="empty-state"><span class="empty-mark">▤</span><h2>还没有匹配的档案</h2><p>保存一份训练卷、错题或作文后，可以在这里继续查看。</p></div>';},
  async copy(text){try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(text);else{const area=document.createElement('textarea');area.value=text;document.body.append(area);area.select();if(!document.execCommand('copy'))throw Error('copy');area.remove();}toast('已复制。');return true;}catch{toast('当前浏览器未能自动复制，请选中页面中的文本复制。');return false;}},
  async click(event){
-  const chip=event.target.closest('[data-flow-request]');if(chip){$('#flow-adjustment').value=chip.dataset.flowRequest;this.invalidatePreview();return;}
   const b=event.target.closest('[data-flow]');if(!b)return;const action=b.dataset.flow;
   if(action==='archive-attempt-errors'){if(Hub.busy||!Hub.writtenMeta?.id||this.writtenDirty)return;try{const token=Hub.routeToken,owner=PublicApp.session.userId,record=await Hub.api('?id='+encodeURIComponent(Hub.writtenMeta.id));if(Hub.routeToken===token&&PublicApp.session.userId===owner)await MistakeUI.fromAttempt(record);}catch(e){toast('无法读取已保存作答：'+e.message);}return;}
   if(action==='retry-question'){this.retryQuestion(b);return;}
   if(action==='archive-more'){await this.loadArchive(false);return;}
-  if(action==='advanced-studio'){this.renderStudio();return;}if(action==='base-studio'){this.baseStudio();$('#screen').insertAdjacentHTML('afterbegin',this.tabs('base'));return;}
-  if(action==='generate-reviewed')await this.generateReviewed();if(action==='save-preset')await this.savePreset();
   if(action==='submit-mixed')await this.submitMixed();if(action==='mixed-reference'&&(this.mixedResult||Hub.writtenMeta)){Hub.review=!Hub.review;if(Hub.review)Hub.writtenReferenceSeen=true;this.renderMixed();}
   if(action==='packet-errors')MistakeUI.fromPacket(Hub.packet);
   if(action==='to-essay'){const q=Hub.packet.blocks.flatMap(b=>b.questions).find(q=>q.id===Number(b.dataset.questionId));WritingUI.fromQuestion(Hub.packet,q,Hub.answers[q.id]||'');}
   await MistakeUI.click(action,b);await WritingUI.click(action,b);
  },
- invalidatePreview(){this.previewed=null;if($('#flow-preview'))$('#flow-preview').hidden=true;if($('#flow-preview-status'))$('#flow-preview-status').textContent='配置已修改，请重新预览。';},
- change(event){const el=event.target;if(el.id==='flow-school'){this.currentConfig=WorkflowEngine.clone(this.data.profiles[el.value]);Hub.school=el.value;this.presetMeta=null;this.renderStudio();return;}if(el.id==='flow-preset'){if(el.value==='default'){this.currentConfig=WorkflowEngine.clone(this.data.profiles[Hub.school]);this.presetMeta=null;this.renderStudio();}else this.loadPreset(el.value);return;}if(el.closest('#flow-studio')&&el.id!=='flow-ack-unhandled')this.invalidatePreview();if(el.id==='flow-archive-school'||el.id==='flow-archive-kind')this.loadArchive(true);this.answerInput(el);MistakeUI.change(event);WritingUI.change(event);},
- input(event){const el=event.target;if(el.closest('#flow-studio')&&el.id!=='flow-ack-unhandled')this.invalidatePreview();if(el.id==='flow-archive-query'){clearTimeout(this.archiveSearchTimer);this.archiveSearchTimer=setTimeout(()=>this.loadArchive(true),300);};this.answerInput(el);MistakeUI.input(event);WritingUI.input(event);},
+ change(event){const el=event.target;if(el.id==='flow-archive-school'||el.id==='flow-archive-kind')this.loadArchive(true);this.answerInput(el);MistakeUI.change(event);WritingUI.change(event);},
+ input(event){const el=event.target;if(el.id==='flow-archive-query'){clearTimeout(this.archiveSearchTimer);this.archiveSearchTimer=setTimeout(()=>this.loadArchive(true),300);};this.answerInput(el);MistakeUI.input(event);WritingUI.input(event);},
  answerInput(el){
   if(el.hasAttribute('data-flow-answer')||el.hasAttribute('data-flow-multi')){const id=el.dataset.flowAnswer||el.dataset.flowMulti,value=el.hasAttribute('data-flow-multi')?Array.from(el.closest('.options').querySelectorAll('input:checked'),box=>box.value).sort().join(''):el.value;if(Hub.answers[id]===value)return;WrittenAttempt.edited();if(Hub.answers[id]!==value){delete this.aiGrades[id];el.closest?.('.flow-mixed-question')?.querySelector('.ai-grading-result')?.remove();}if(Hub.answers[id]!==value&&['writing','translation'].includes(Hub.packet.blocks.flatMap(b=>b.questions).find(q=>String(q.id)===id)?.kind))delete this.manualScores[id];Hub.answers[id]=value;this.mixedResult=null;this.mixedSaveError='';const count=document.querySelector(`[data-flow-wordcount="${id}"]`);if(count)count.textContent=WorkflowEngine.countWords(value)+' words';if($('#hub-written-progress'))$('#hub-written-progress').textContent=`已答 ${Object.values(Hub.answers).filter(a=>String(a).trim()).length}/${Hub.packet.count}`;if($('.flow-mixed-result'))$('.flow-mixed-result').remove();this.saveDraft();if(typeof ExamWorkspace!=='undefined')ExamWorkspace.updateCard();const manual=document.querySelector(`[data-flow-manual="${id}"]`);if(manual&&!Object.hasOwn(this.manualScores,id))manual.value='';}
   if(el.hasAttribute('data-flow-manual')){if(WrittenAttempt.current().pending){el.value=this.manualScores[el.dataset.flowManual]??'';toast('请先重试并确认上一次保存。');return;}const q=Hub.packet.blocks.flatMap(b=>b.questions).find(q=>String(q.id)===el.dataset.flowManual);if(!q)return;const v=el.value;if(v!==''&&(!Number.isFinite(Number(v))||Number(v)<0||Number(v)>q.points)){el.value=this.manualScores[q.id]??'';toast('自评得分须在本题分值范围内。');return;}if(v==='')delete this.manualScores[q.id];else this.manualScores[q.id]=v;WrittenAttempt.markChanged();this.saveDraft();this.mixedResult=null;this.mixedSaveError='';if($('.flow-mixed-result'))$('.flow-mixed-result').remove();}

@@ -155,7 +155,12 @@ for(const fail of [false,true]){
  const f=setup();f.Hub.renderSchools();check((f.screen.innerHTML.match(/class="hub-school-card"/g)||[]).length,10);
  check(f.screen.innerHTML.includes('ONE SPACE'),false);check(f.screen.innerHTML.includes('资料与招生参考'),true);
  f.TierStudio.updateStocks=()=>{};f.TierStudio.loadPresets=()=>{};
- for(const school of schools.schools)for(const subject of school.subjects){f.Hub.school=school.id;f.TierStudio.reset(subject,school.id);f.TierStudio.render();check(f.screen.innerHTML.includes('id="tier-form"'),true);check(f.screen.innerHTML.includes('data-tier-field="count"'),true);check((f.screen.innerHTML.match(/<details\b/g)||[]).length,(f.screen.innerHTML.match(/<\/details>/g)||[]).length);}
+ const attachments=[];
+ f.ctx.AIStudio={attach:()=>attachments.push('questions')};
+ f.PublicApp.guestStudio=()=>attachments.push('guest');
+ f.ctx.ExamStandards={decorateStudio:()=>attachments.push('standards')};
+ f.ctx.SchoolTracks={decorateStudio:()=>attachments.push('language')};
+ for(const school of schools.schools)for(const subject of school.subjects){f.Hub.school=school.id;f.TierStudio.reset(subject,school.id);f.TierStudio.render();check(attachments.splice(0),['questions','guest','standards','language']);check(f.screen.innerHTML.includes('id="tier-form"'),true);check(f.screen.innerHTML.includes('data-tier-field="count"'),true);check((f.screen.innerHTML.match(/<details\b/g)||[]).length,(f.screen.innerHTML.match(/<\/details>/g)||[]).length);}
 }
 
 {

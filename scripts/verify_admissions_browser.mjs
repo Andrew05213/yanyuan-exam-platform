@@ -205,6 +205,34 @@ try{
  await until("!!document.querySelector('[data-action=export]')");
  assert.equal(await js("StudySession.current() && PublicApp.session.authenticated"),true);
  console.log('PASS: account switch blocks old API requests, hides stale records and reopens a verified workspace.');
+ async function verifyStudyLinks(){
+  for(const width of [390,1280]){
+   await send('Emulation.setDeviceMetricsOverride',{width,height:860,deviceScaleFactor:1,mobile:width===390});
+   await js("location.hash='#school/thu'");
+   await until("!!document.querySelector('[data-hub=school-studio]') && !!document.querySelector('.school-language-filter')");
+   assert.equal(await js("document.querySelectorAll('#screen a[href=\"#exam-standard/thu\"]').length"),1);
+   await js("document.querySelector('[data-hub=school-studio]').click()");
+   await until("!!document.querySelector('#tier-preset-name') && document.querySelector('#tier-school').value==='thu'");
+   const name='Preset '+width;
+   await js("document.querySelector('#tier-preset-name').value="+JSON.stringify(name)+";document.querySelector('#tier-minutes').value='47';document.querySelector('[data-tier-action=save-preset]').click()");
+   await until("!TierStudio.busy && !!TierStudio.activePresetId && document.querySelector('#tier-preset')?.selectedOptions[0]?.textContent==="+JSON.stringify(name));
+   assert.match(await js("document.querySelector('#tier-preset option').textContent"),/专项训练/);
+   const bookmark=await js("TierStudio.activePresetId");
+   const sections=await js("TierStudio.config.rows");
+   await js("document.querySelector('#tier-minutes').value='38';document.querySelector('#tier-minutes').dispatchEvent(new Event('input',{bubbles:true}));location.hash='#saved'");
+   const link="document.querySelector('#flow-archive-results a[href=\"#preset/"+bookmark+"\"]')";
+   await until('!!'+link);
+   await js(link+'.click()');
+   await until("location.hash==='#studio' && document.querySelector('#tier-minutes')?.value==='47' && document.querySelector('#tier-preset')?.value==="+JSON.stringify(bookmark));
+   assert.deepEqual(await js("TierStudio.config.rows"),sections);
+   await js("history.back()");
+   await until("location.hash==='#saved' && !!document.querySelector('#flow-archive-results')");
+   await js("location.hash='#task/missing/no-such-item'");
+   await until("document.getElementById('screen').textContent.includes('没有找到这份学习资料')");
+   console.log('PASS: school → specialist studio → preset → archive → restored configuration → browser Back and missing task at width '+width);
+  }
+ }
+ await verifyStudyLinks();
  if(!process.argv.includes('--guest-only')){
  // Local lab observations, not production Core Web Vitals.
  await send('Page.addScriptToEvaluateOnNewDocument',{source:`window.__qaVitals={lcp:null,cls:null};for(const type of ['largest-contentful-paint','layout-shift']){try{if(!PerformanceObserver.supportedEntryTypes.includes(type))continue;if(type==='layout-shift')window.__qaVitals.cls=0;new PerformanceObserver(list=>{for(const e of list.getEntries()){if(type==='largest-contentful-paint')window.__qaVitals.lcp=e.startTime;else if(!e.hadRecentInput)window.__qaVitals.cls+=e.value;}}).observe({type,buffered:true});}catch{}}`});

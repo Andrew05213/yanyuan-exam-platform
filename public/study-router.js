@@ -1,0 +1,144 @@
+'use strict'
+function openStudyDestination(hash, push) {
+  if (!StudySession.current()) return
+  const destination = StudyRoutes.resolve(hash, PublicApp.session, Hub.packet?.id)
+  const next = '#' + destination.target
+  if (!ExamWorkspace.allowNavigation(next, !push)) return
+  WorkTabs.before(next)
+  Today.leave()
+  KnowledgeGraph.leave()
+  References.leave()
+  DeepResearch.leave()
+  ResearchResults.leave()
+  ExamImports.leave()
+  Hub.leave()
+  if (push && location.hash !== next) history.pushState(null, '', next)
+  presentStudyDestination(destination)
+}
+
+function presentStudyDestination(destination) {
+  const { key: view, deep, gate } = destination
+  if (deep) {
+    if (gate) {
+      Hub.page('saved', '学习档案')
+      PublicApp.gate()
+    } else if (!openStudyDetail(destination)) {
+      Hub.page('today', '学习资料')
+      Hub.errorPage('请检查链接，或从对应栏目重新打开。', '没有找到这份学习资料')
+    }
+  } else {
+    if (currentPaper) pauseAll()
+    currentPaper = null
+    currentView = view
+    showAnswers = false
+    wrongOnly = false
+    const parent = ['report', 'feedback'].includes(view) ? 'saved' : view
+    document.querySelectorAll('[data-view]').forEach((el) => {
+      el.classList.toggle('active', el.dataset.view === parent)
+      el.setAttribute('aria-current', el.dataset.view === view ? 'page' : 'false')
+    })
+    setBreadcrumb(parent, names[view])
+    if (gate) PublicApp.gate(names[view])
+    else renderStudyView(view)
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }
+  WorkTabs.after()
+}
+
+function openStudyDetail({ key, parts, target }) {
+  const id = parts[1]
+  switch (key) {
+    case 'paper':
+      if (!allPapers().some((p) => p.id === id)) return false
+      openPaper(id)
+      break
+    case 'material':
+      Hub.page('community', id === 'new' ? '发布资料' : '共享资料')
+      if (id === 'new') PublicApp.form()
+      else PublicApp.detail(id)
+      break
+    case 'exam-standard':
+      if (!Object.hasOwn(ExamStandards.data.schools, id)) return false
+      Hub.page('schools', '考试标准')
+      ExamStandards.render(id)
+      break
+    case 'mistake':
+      Hub.page('mistakes', '错题分析与复习')
+      MistakeUI.load(id)
+      break
+    case 'essay':
+      Hub.page('writing', '作文与翻译')
+      WritingUI.load(id)
+      break
+    case 'preset':
+      Hub.page('studio', '个人预设')
+      TierStudio.loadPreset(id, true)
+      break
+    case 'attempt':
+      Hub.page('saved', '练习复盘')
+      Hub.loadAttempt(id)
+      break
+    case 'school':
+    case 'task':
+    case 'packet':
+    case 'run':
+      return Hub.route(target)
+    default:
+      return false
+  }
+  return true
+}
+
+function renderStudyView(view) {
+  if (view === 'today') return Today.render()
+  const member = PublicApp.session.authenticated
+  switch (view) {
+    case 'admissions':
+      return Admissions.render()
+    case 'library-center':
+    case 'task-center':
+      return LibraryCenter.render(view)
+    case 'projects':
+      return ResearchProjects.render()
+    case 'knowledge-graph':
+      return KnowledgeGraph.render()
+    case 'references':
+      return References.render()
+    case 'deep-research':
+      return DeepResearch.render()
+    case 'research-results':
+      return ResearchResults.render()
+    case 'exam-imports':
+      return ExamImports.render()
+    case 'community':
+      return PublicApp.render()
+    case 'schools':
+      return Hub.renderSchools()
+    case 'oral':
+      return Hub.renderOralBank()
+    case 'studio':
+      return TierStudio.render()
+    case 'writing':
+      return member ? WritingUI.renderHome() : WritingUI.renderGuest()
+    case 'mistakes':
+      return member ? MistakeUI.renderHome() : StudyFlow.renderGuestCorrections()
+    case 'saved':
+      return StudyFlow.renderArchive()
+    case 'standards':
+      return QualityUI.standards()
+    case 'report':
+      return QualityUI.report()
+    case 'feedback':
+      return QualityUI.feedback()
+    case 'library':
+      return renderLibrary()
+    case 'sources':
+      return renderSources()
+    case 'blueprint':
+      return renderBlueprint()
+    case 'records':
+      return renderRecords()
+    default:
+      throw Error('没有注册此学习页面。')
+  }
+}

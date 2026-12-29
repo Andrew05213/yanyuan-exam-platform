@@ -1,0 +1,88 @@
+// The hash is the compatibility boundary for bookmarks, study tabs, and
+// handoffs from literature. Data requirements belong to destinations.
+export type Resource = 'bank' | 'schools' | 'workflows' | 'difficulty' | 'standards' | 'catalog'
+type Page = { path: string; data: Resource[]; private?: boolean }
+const studio: Resource[] = ['schools', 'bank', 'workflows', 'difficulty', 'standards', 'catalog']
+const attempts: Resource[] = ['schools', 'workflows']
+export const pages: Record<string, Page> = Object.create(null)
+
+function register(names: string[], data: Resource[] = [], personal = false) {
+  for (const path of names) {
+    if (Object.hasOwn(pages, path)) throw Error('Duplicate route ' + path)
+    pages[path] = { path, data, private: personal }
+  }
+}
+register([
+  'today',
+  'admissions',
+  'library-center',
+  'task-center',
+  'projects',
+  'knowledge-graph',
+  'references',
+  'deep-research',
+  'research-results',
+])
+register(['schools', 'oral', 'task'], ['schools'])
+register(['school'], ['schools', 'standards'])
+register(['standards'], ['schools', 'standards'])
+register(['exam-standard'], ['schools', 'standards', 'difficulty', 'catalog'])
+register(['studio'], studio)
+register(['preset'], studio, true)
+register(['community', 'material'], ['schools', 'difficulty', 'catalog'])
+register(['exam-imports'], ['difficulty', 'catalog'], true)
+register(['library', 'sources', 'blueprint', 'records', 'paper'], ['bank'])
+register(['mistakes'], ['workflows', 'schools', 'bank'])
+register(['mistake'], ['workflows', 'schools', 'bank'], true)
+register(['writing'], ['schools', 'workflows'])
+register(['essay'], ['schools', 'workflows'], true)
+register(['packet', 'run'], attempts)
+register(['attempt'], attempts, true)
+register(['saved'], ['schools', 'bank'], true)
+register(['feedback'], ['schools'], true)
+register(['report'], [], true)
+
+type Session = { authenticated: boolean }
+export function resolve(raw: string, session: Session, currentPacket?: string) {
+  const target = raw.replace(/^#/, '') || 'today'
+  const parts = target.split('/')
+  const key = parts[0]
+  const page = pages[key]
+  const deep = [
+    'packet',
+    'run',
+    'attempt',
+    'mistake',
+    'essay',
+    'preset',
+    'material',
+    'exam-standard',
+    'task',
+    'paper',
+    'school',
+  ].includes(key)
+  const length =
+    key === 'run' || key === 'task' ? 3 : key === 'attempt' && parts.length === 4 ? 4 : deep ? 2 : 1
+  if (
+    !page ||
+    parts.length !== length ||
+    parts.slice(1).some((p) => !/^[a-zA-Z0-9_-]{1,100}$/.test(p)) ||
+    (length === 4 && (parts[2] !== 'q' || !/^\d{1,6}$/.test(parts[3]))) ||
+    (key === 'run' && !/^\d{1,4}$/.test(parts[2]))
+  )
+    return {
+      key: 'today',
+      target: 'today',
+      parts: ['today'],
+      deep: false,
+      gate: false,
+      data: [] as Resource[],
+      unknown: true,
+    }
+  const owned =
+    page.private ||
+    (key === 'material' && parts[1] === 'new') ||
+    ((key === 'packet' || key === 'run') && parts[1] !== currentPacket)
+  const gate = !!owned && !session.authenticated
+  return { key, target, parts, deep, gate, data: gate ? [] : page.data, unknown: false }
+}

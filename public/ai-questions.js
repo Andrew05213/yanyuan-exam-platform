@@ -1,6 +1,5 @@
 /* AI 专题出题 + 个人题库（组卷工作台扩展）
- * Loaded after difficulty-ui.js, before app.js. Wraps TierStudio.init/render so
- * the feature lives inside the existing 组卷 page without forking its logic.
+ * TierStudio explicitly initializes this optional section and attaches it after rendering.
  * All model calls go to /api/ai-questions on the server; the API key never
  * reaches the browser. Generated items are only kept after the user confirms,
  * then stored through /api/question-bank (owner-scoped D1 rows). */
@@ -939,17 +938,4 @@ const AIStudio = {
   },
 };
 
-(function install() {
-  if (typeof TierStudio === 'undefined') return;
-  const baseInit = TierStudio.init.bind(TierStudio);
-  TierStudio.init = function (data) {
-    baseInit(data);
-    AIStudio.init(data);
-  };
-  const baseRender = TierStudio.render.bind(TierStudio);
-  TierStudio.render = function () {
-    baseRender();
-    AIStudio.attach();
-  };
-  window.AIStudio = AIStudio;
-})();
+if(typeof window!=='undefined')window.AIStudio=AIStudio;

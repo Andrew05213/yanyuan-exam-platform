@@ -34,13 +34,11 @@ const SchoolTracks={
   if(choices.length)count.value=String(choices.includes(old)?old:choices.at(-1));
   const note=document.querySelector("#hub-pool-info");if(note)note.textContent="当前目标语种、题型与层级可用 "+available+" 项；国别题为本站原创训练，不代表正式校测要求。";
  },
+ decorateStudioFields(){document.querySelector('#school-studio-language')?.remove();document.querySelector('#hub-dynamic-fields')?.insertAdjacentHTML('beforebegin','<div id="school-studio-language">'+this.selector(Hub.school)+(Hub.schoolById(Hub.school).examStandardStatus==='pending'?this.pendingNote():'')+'</div>');},
+ decorateOralFields(){const type=document.querySelector('#hub-type')?.value,pool=HubEngine.oralPool(Hub.data,Hub.school,this.language(Hub.school));const note=document.querySelector('#hub-pool-info');if(note)note.textContent=type==='session'?HubEngine.oralRecipe(Hub.data,Hub.school,this.language(Hub.school)).map(t=>Hub.data.types[t]||'目标语种国别（待补充）').join(' → ')+'；各抽一项。':'当前语种有 '+pool.filter(q=>q.type===type).length+' 项，筛选层级后可能减少。';this.syncOralCount();},
+ decorateOralBank(){document.querySelector('#screen .page-heading')?.insertAdjacentHTML('afterend',this.selector(Hub.school));},
  init(){
   try{const saved=JSON.parse(localStorage.getItem('yanyuan-language:'+encodeURIComponent(PublicApp.session.userId||'guest'))||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))this.choices=saved;}catch{}
-  const school=Hub.renderSchool.bind(Hub);Hub.renderSchool=s=>{school(s);this.decorateSchool(s);};
-  const oral=Hub.renderOralBank.bind(Hub);Hub.renderOralBank=()=>{oral();document.querySelector('#screen .page-heading')?.insertAdjacentHTML('afterend',this.selector(Hub.school));};
-  const studio=TierStudio.render.bind(TierStudio);TierStudio.render=()=>{studio();this.decorateStudio();};
-  const fields=Hub.studioFields.bind(Hub);Hub.studioFields=()=>{fields();document.querySelector('#school-studio-language')?.remove();document.querySelector('#hub-dynamic-fields')?.insertAdjacentHTML('beforebegin','<div id="school-studio-language">'+this.selector(Hub.school)+(Hub.schoolById(Hub.school).examStandardStatus==='pending'?this.pendingNote():'')+'</div>');};
-  const recipe=Hub.oralFields.bind(Hub);Hub.oralFields=()=>{recipe();const type=document.querySelector('#hub-type')?.value,pool=HubEngine.oralPool(Hub.data,Hub.school,this.language(Hub.school));const note=document.querySelector('#hub-pool-info');if(note)note.textContent=type==='session'?HubEngine.oralRecipe(Hub.data,Hub.school,this.language(Hub.school)).map(t=>Hub.data.types[t]||'目标语种国别（待补充）').join(' → ')+'；各抽一项。':'当前语种有 '+pool.filter(q=>q.type===type).length+' 项，筛选层级后可能减少。';this.syncOralCount();};
   document.querySelector('#screen').addEventListener('change',event=>{
    const el=event.target;if(el.name==='level'&&document.querySelector('#hub-type')){Hub.oralFields();return;}if(el.id==='hub-oral-school'){Hub.renderOralBank();return;}if(!el.dataset.schoolLanguage)return;
    const id=el.dataset.schoolLanguage;if(!Hub.schoolById(id).languageIds.includes(el.value))return;this.choices[id]=el.value;

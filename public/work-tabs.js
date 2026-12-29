@@ -2,7 +2,9 @@
 // Route tabs, not independent DOM instances. Do not persist note bodies, answers, or model payloads.
 const WorkTabs={
  root:null,tabs:[],current:'#today',states:new Map(),owner:null,serial:0,max:8,
- valid(hash){return typeof hash==='string'&&(/^#(?:today|schools|studio|oral|writing|saved|mistakes|library|sources|blueprint|records|standards|admissions|projects|knowledge-graph|references|deep-research|research-results|exam-imports|community|report|feedback)$/.test(hash)||/^#(?:packet|attempt|paper|school|essay|mistake|preset)\/[a-zA-Z0-9_-]{1,100}$/.test(hash)||/^#(?:task|run)\/[a-zA-Z0-9_-]{1,100}\/[a-zA-Z0-9_-]{1,100}$/.test(hash));},
+ valid(hash){
+   return typeof hash==='string' && hash.startsWith('#') && hash.length>1 && !StudyRoutes.resolve(hash,{authenticated:true}).unknown;
+ },
  key(){return this.owner?'hezhi-worktabs-v1:'+encodeURIComponent(this.owner):null;},
  label(hash){const path=hash.slice(1).split('/');return ({packet:'训练卷',attempt:'作答复盘',paper:'模拟卷',school:'学校专区',essay:'作文档案',mistake:'错题复习',preset:'个人预设',task:'口试任务',run:'组合口试',report:'学习报告',feedback:'反馈'})[path[0]]||names[path[0]]||'工作区';},
  init(){if(this.root)return;this.root=document.getElementById('work-tabs');if(!this.root)return;this.owner=PublicApp.session.authenticated?PublicApp.session.userId:null;this.current=this.valid(location.hash)?location.hash:'#today';const key=this.key();if(key)try{const list=JSON.parse(sessionStorage.getItem(key)||'[]');if(Array.isArray(list))this.tabs=[...new Set(list.filter(x=>this.valid(x)))].slice(0,this.max);}catch{}this.tabs=this.tabs.length?this.tabs:['#today'];this.draw();},

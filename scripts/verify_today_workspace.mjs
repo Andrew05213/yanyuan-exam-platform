@@ -179,9 +179,9 @@ try{
  upstream.assertNoPendingInterceptors();
  console.log('PASS: Study Chief revision safety, private statement, study events, cron and deduplication, explicit model approval and conservative budget.');
  console.log('PASS: Study Chief evidence, private paging, first and repeat separation, dated priorities and no private content leakage.');
- const html=read('public/index.html'),app=read('public/app.js'),study=read('app/literature/study.tsx'),gateway=read('lan/gateway.mjs');
+ const html=read('public/index.html'),app=read('public/app.js')+read('public/study-router.js'),study=read('app/literature/study.tsx'),gateway=read('lan/gateway.mjs');
  assert.match(html,/data-view="today"/);assert.match(html,/today\.js\?v=[a-f0-9]{12}/);assert.match(html,/href="\/reading-notes"/);
- assert.match(html,/academic-mobile-dock/);assert.match(app,/view==='today'/);assert.ok(study.includes('location.replace("/reading-notes"'));assert.match(gateway,/'\/api\/today'/);
+ assert.match(html,/academic-mobile-dock/);assert.match(app,/view\s*===\s*'today'/);assert.ok(study.includes('location.replace("/reading-notes"'));assert.match(gateway,/'\/api\/today'/);
  const ctx=vm.createContext({escapeHTML:s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),encodeURIComponent});
  vm.runInContext(read('public/workflow-app.js'),ctx);
  vm.runInContext(read('public/today.js'),ctx);ctx.fixture={...a.body,due:[{id:'note_test',title:'<script>bad</script>',reviewOn:today}]};

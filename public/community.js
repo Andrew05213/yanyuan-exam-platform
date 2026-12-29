@@ -13,35 +13,6 @@ const PublicApp={
   this.session=sessionSnapshot;KEY='yanyuan-v2:'+(this.session.authenticated?this.session.userId:'guest');
   try{if(this.session.legacyOwner&&!localStorage.getItem(KEY)){const old=localStorage.getItem('yanyuan-archive-v1');if(old)localStorage.setItem(KEY,old);}}catch{storageAvailable=false;}
   this.account();
-  const render=Hub.render.bind(Hub),route=Hub.route.bind(Hub);
-  Hub.render=view=>{
-   if(view==='community'){this.render();return;}
-   if(!this.session.authenticated){
-    if(view==='writing'){WritingUI.renderGuest();return;}
-    if(view==='mistakes'){StudyFlow.renderGuestCorrections();return;}
-    if(view==='saved'){this.gate(names[view]);return;}
-   }
-   render(view);
-   if(view==='studio')this.guestStudio();
-  };
-  Hub.route=hash=>{
-   if(hash==='material/new'){Hub.page('community','发布资料');this.form();return true;}
-   if(hash.startsWith('material/')){Hub.page('community','共享资料');this.detail(hash.slice(9));return true;}
-   const privatePath=/^(mistake|essay|preset|attempt)\//.test(hash)||hash.startsWith('packet/')&&Hub.packet?.id!==hash.slice(7)||hash.startsWith('run/')&&Hub.packet?.id!==hash.split('/')[1];
-   if(privatePath&&!this.session.authenticated){Hub.page('saved','学习档案');this.gate();return true;}
-   const result=route(hash);
-   return result;
-  };
-  const packetTools=Hub.packetTools.bind(Hub);
-  Hub.packetTools=()=>packetTools()+(!this.session.authenticated?'<div class="notice">当前试卷未保存，请先导出再登录。'+this.loginLink('登录并使用私人资料库')+'</div>':'');
-  const oldPresets=TierStudio.loadPresets.bind(TierStudio);
-  TierStudio.loadPresets=()=>this.session.authenticated?oldPresets():Promise.resolve();
-  const oldSavePreset=TierStudio.savePreset.bind(TierStudio);
-  TierStudio.savePreset=()=>{if(!this.session.authenticated){toast('请先点击右上角登录，再保存个人预设。');return;}return oldSavePreset();};
-  const oldRender=TierStudio.render.bind(TierStudio);
-  TierStudio.render=()=>{if(!this.session.authenticated&&TierStudio.config)for(const k of ['excludeAttempted','excludeGenerated','excludeMaterials'])TierStudio.config[k]=false;oldRender();this.guestStudio();};
-  const oldState=TierStudio.state.bind(TierStudio);
-  TierStudio.state=c=>this.session.authenticated?oldState(c):Promise.resolve({});
   document.querySelector('#screen').addEventListener('click',event=>this.click(event));
   document.querySelector('#screen').addEventListener('change',event=>this.change(event));
   document.querySelector('#screen').addEventListener('submit',event=>{if(event.target.id==='community-form'){event.preventDefault();this.publish(event.target);}});
@@ -95,6 +66,7 @@ const PublicApp={
   const t=++this.token,routeToken=Hub.routeToken;$('#screen').innerHTML='<div class="loading">正在读取资料…</div>';
   try{const {material:m}=await StudyFlow.request('/api/materials?id='+encodeURIComponent(id)+(this.mine.has(id)?'&mine=1':''));if(t!==this.token||routeToken!==Hub.routeToken)return;this.editing=m;
    $('#screen').innerHTML='<a class="back-link" href="#community">← 返回共享资料</a><div class="page-heading"><h1>'+this.e(m.title)+'</h1><p>分享者：'+this.e(m.authorAlias)+' · '+(m.active?'公开分享':'已撤下')+' · v'+m.revision+'</p></div><div class="notice">分级依据（上传者自标，未审核）：'+this.e(m.reason)+'</div><div class="toolbar">'+(this.mine.has(id)?'<button class="btn secondary" data-community="edit">编辑 / 重新发布</button>'+(m.active?'<button class="btn secondary" data-community="withdraw">撤下共享资料</button>':''):'')+''+(!this.mine.has(id)&&this.session.authenticated?'<button class="btn secondary" data-community="report">举报资料</button><button class="btn secondary" data-community="block">屏蔽分享者</button>':'')+'<a class="btn primary" href="#studio">去组卷 ↗</a></div><section class="hub-panel"><h2>材料正文</h2>'+Hub.paragraphs(m.text||'正文见附件。')+'<div class="hub-source-note">出处：'+this.e(m.source)+(m.sourceUrl?' <a href="'+this.e(m.sourceUrl)+'" target="_blank" rel="noopener">来源链接 ↗</a>':'')+'<br>分享依据：'+this.e({original:'原创',permission:'已获公开分享许可','public-domain':'公有领域'}[m.rights]||m.rights)+'</div><div class="toolbar">'+m.fileIds.map((f,i)=>'<a class="btn secondary" href="/api/material-files?id='+encodeURIComponent(f)+'" download>下载附件 '+(i+1)+' ↧</a>').join('')+'</div></section><div class="flow-space">'+m.questions.map((q,i)=>'<article class="hub-panel flow-space"><h3>'+(i+1)+'. '+this.e(q.stem)+'</h3>'+((q.options||[]).map((o,j)=>'<p>'+'ABCD'[j]+'. '+this.e(o)+'</p>').join(''))+(q.paragraphs?Hub.paragraphs(Object.entries(q.paragraphs).map(([a,p])=>a+'. '+p).join('\n\n')):'')+Hub.paragraphs(q.text||'')+'<details><summary>参考答案与解析</summary><p>'+this.e(q.answer||q.accepted?.join(' / ')||'主观题待实际批改')+'</p>'+Hub.paragraphs(q.analysis)+' '+Hub.paragraphs(q.reference||'')+'</details></article>').join('')+'</div>';
+   if(typeof QualityUI!=='undefined')QualityUI.decorateMaterial(id);
   }catch(e){if(t===this.token&&routeToken===Hub.routeToken)Hub.errorPage(e.message,'资料无法读取');}
  },
  form(material=null){

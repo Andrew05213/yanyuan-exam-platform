@@ -3,15 +3,12 @@ const QualityUI={
  context:null,feedbackRows:[],cursor:null,loading:false,
  init(){
   Object.assign(names,{standards:'考试标准',report:'学习报告',feedback:'我的反馈'});
-  const render=Hub.render.bind(Hub);Hub.render=v=>{if(v==='standards')return this.standards();if(v==='report')return this.report();if(v==='feedback')return this.feedback();return render(v);};
-  const paper=renderPaper;renderPaper=()=>{paper();this.decorate();};
-  for(const [obj,name] of [[Hub,'renderPacket'],[StudyFlow,'renderMixed']]){const original=obj[name].bind(obj);obj[name]=(...args)=>{const result=original(...args);this.decorate();return result;};}
-  if(PublicApp.detail){const detail=PublicApp.detail.bind(PublicApp);PublicApp.detail=async id=>{await detail(id);const m=PublicApp.editing;if(!PublicApp.session.authenticated||location.hash!=='#material/'+id||m?.id!==id)return;this.context={source:'material',sourceId:id,packet:{title:m.title}};document.querySelectorAll('article.hub-panel.flow-space').forEach((el,i)=>{const q=m.questions[i];if(!q)return;const b=document.createElement('button');b.type='button';b.className='text-link';b.dataset.quality='question-form';b.dataset.question=String(q.id??i+1);b.textContent='反馈本题问题';el.append(b);});};}
   $('#screen').addEventListener('click',e=>this.click(e));$('#screen').addEventListener('submit',e=>{if(e.target.id==='quality-form'){e.preventDefault();this.save(e.target);}});
  },
  e:s=>Hub.e(s),
  standards(){const e=this.e;$('#screen').innerHTML='<div class="page-heading"><h1>考试标准</h1><p>明确已知题型、待确认信息和题库缺口。专项训练的题量与考试整卷分别说明。</p></div><div class="hub-task-grid">'+Hub.data.schools.map(s=>'<article class="hub-panel"><h2>'+e(s.name)+'</h2><p>'+e(s.track)+'</p><a class="btn secondary" href="'+(ExamStandards.data.schools[s.id]?'#exam-standard/'+s.id:'#school/'+s.id)+'">'+(ExamStandards.data.schools[s.id]?'查看已录入标准':'查看要求与待确认信息')+'</a></article>').join('')+'</div>';},
 
+ decorateMaterial(id){const m=PublicApp.editing;if(!PublicApp.session.authenticated||location.hash!=='#material/'+id||m?.id!==id)return;this.context={source:'material',sourceId:id,packet:{title:m.title}};document.querySelectorAll('article.hub-panel.flow-space').forEach((el,i)=>{const q=m.questions[i];if(!q)return;const b=document.createElement('button');b.type='button';b.className='text-link';b.dataset.quality='question-form';b.dataset.question=String(q.id??i+1);b.textContent='反馈本题问题';el.append(b);});},
  decorate(){
   if(!PublicApp.session.authenticated)return;
   const legacy=!!currentPaper,p=legacy?MistakeUI.fromLegacy(currentPaper):Hub.packet;if(!p||p.kind!=='written'&&!legacy)return;
