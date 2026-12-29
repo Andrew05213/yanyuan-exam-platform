@@ -16,6 +16,8 @@ const links = [
   '#oral',
   '#oral/pku/ja',
   '#saved',
+  '#saved/essay',
+  '#saved/written-attempt/thu',
   '#mistakes',
   '#writing',
   '#writing/writing-pku',
@@ -81,6 +83,8 @@ for (const link of [
   '#essay/a',
   '#preset/a',
   '#saved',
+  '#saved/essay',
+  '#saved/written-attempt/thu',
   '#report',
   '#exam-imports',
 ])
@@ -95,6 +99,7 @@ for (const invalid of [
   '#run/p/1.2',
   '#oral/other',
   '#mistake/n/other',
+  '#saved/essay/id/other',
   '#reviews/id/other',
   '#reviews/'+'x'.repeat(91),
 ]) {

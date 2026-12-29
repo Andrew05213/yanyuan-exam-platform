@@ -348,10 +348,12 @@ const Hub={
     if(action==='import-packet')$('#hub-import-file').click();
     if(action==='backup-legacy'){
       if(button.disabled||!StudySession.current())return
-      if(!practiceStore||practiceStore.warning||!storageAvailable){toast('请先从本机练习导出原件并核对保存状态。');return}
       const token=this.routeToken
       button.disabled=true
       try{
+        await StudyResources.ready(['bank'])
+        if(token!==this.routeToken||!StudySession.current())return
+        if(!practiceStore||practiceStore.warning||!storageAvailable){toast('请先从本机练习导出原件并核对保存状态。');return}
         const snapshot=FixedAttempts.snapshot(practice,allPapers())
         const intent=await ArchiveIntent.open('legacy-backup',snapshot)
         if(!intent.current()||token!==this.routeToken)return

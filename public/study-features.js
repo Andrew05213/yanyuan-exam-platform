@@ -11,6 +11,10 @@ const StudyFeatures = (() => {
       label: '复习队列',
       scripts: [['review-schedule.js?v=71a2c6620370', () => typeof ReviewSchedule !== 'undefined']],
     },
+    archiveView: {
+      label: '学习档案',
+      scripts: [['study-archive.js?v=b3649b2c03cd', () => typeof StudyArchive !== 'undefined']],
+    },
     reviewView: {
       label: '错题复习',
       scripts: [['mistake-review.js?v=4d6245325e74', () => typeof MistakeReview !== 'undefined']],

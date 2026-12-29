@@ -511,6 +511,7 @@ try{
    await js("history.back()");
    await until("location.hash==='#saved' && !!document.querySelector('#flow-archive-results')");
    if(width===1280){
+     const priorBackups=await db.prepare("SELECT id,revision FROM archive_records WHERE kind='legacy-backup' AND owner_id=? ORDER BY updated_at DESC,id DESC").bind('browser-fixture').all()
      await js("location.hash='#paper/math-a'")
      await until("!!document.querySelector('input[data-question]')")
      await js("document.querySelector('input[data-question]').click();location.hash='#saved'")
@@ -538,7 +539,7 @@ try{
      await js("void Hub.api('?kind=legacy-backup').then(x=>window.__backupRows=x.records)")
      await until("!!window.__backupRows && !!document.querySelector('#flow-archive-results a[href*=legacy-backup]')")
      const backups=await js("window.__backupRows")
-     assert.deepEqual(backups.map(r=>[r.id,r.revision]),[[backupId,1]])
+     assert.deepEqual(backups.map(r=>[r.id,r.revision]),[[backupId,1],...priorBackups.results.map(r=>[r.id,r.revision])])
      await js(`document.querySelector('#flow-archive-results a[href="#attempt/${backupId}"]').click()`)
      await until("!!document.querySelector('[data-hub=download-legacy]')")
      assert.equal(await js("Hub.loadedLegacy.payload.papers['math-a'].answers['1']"),'A')
@@ -872,6 +873,43 @@ try{
    await until("!!document.querySelector('[data-redo-answer]')")
    assert.equal(await js('location.hash'),'#mistake/'+manualGroup+'/redo')
    console.log('PASS: review deep link, real scheduling, replay after lost response, future filter and blind retest at width '+width)
+   const oldBody='{"unparsed":"qa-'+width
+   await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)")
+      .bind('saved-bad-'+width,'browser-fixture','legacy-backup','legacy','Old 100% '+width,oldBody,8,'2025-01-01T00:00:00.000Z','2025-01-01T00:00:00.000Z').run()
+   await js("location.hash='#saved/legacy-backup/legacy'")
+   await until("!!document.querySelector('#flow-archive-results .archive-warning')")
+   assert.equal(await js("document.querySelector('#flow-archive-kind').value"),'legacy-backup')
+   assert.equal(await js("document.querySelector('#flow-archive-school').value"),'legacy')
+   await js(`(()=>{
+      const field=document.getElementById('flow-archive-query')
+      field.value='100% ${width}'
+      field.dispatchEvent(new Event('input',{bubbles:true}))
+      document.getElementById('archive-filters').requestSubmit()
+   })()`)
+   await until("document.querySelectorAll('.archive-row').length===1&&!!document.querySelector('[data-export-saved]')")
+   assert.equal(await js("!!document.querySelector('.archive-row a[href^=\\\"#attempt\\\"]')"),false)
+   await js(`(()=>{
+      const download=Hub.download
+      Hub.download=(file,text,type)=>{window.__savedOriginal={file,text,type};Hub.download=download}
+      document.querySelector('[data-export-saved]').click()
+   })()`)
+   await until("!!window.__savedOriginal")
+   assert.equal(await js("window.__savedOriginal.text"),oldBody)
+   assert.equal(await js("window.__savedOriginal.file.endsWith('_v8.txt')"),true)
+   const retained=await db.prepare("SELECT payload FROM archive_records WHERE id=? AND owner_id=?").bind('saved-bad-'+width,'browser-fixture').first()
+   assert.equal(retained.payload,oldBody)
+   await js("document.getElementById('archive-reset').click()")
+   await until("!!document.querySelector('.archive-row a[href^=\\\"#attempt/\\\"]')")
+   await js("document.getElementById('flow-archive-kind').value='error-set';document.getElementById('flow-archive-kind').dispatchEvent(new Event('change',{bubbles:true}))")
+   await until(`!!document.querySelector('.archive-row a[href="#mistake/${manualGroup}/redo"]')`)
+   assert.equal(await js("document.querySelector('#archive-scope-link').getAttribute('href')"),'#saved/error-set')
+   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true)
+   await screenshot('saved-'+width)
+   await js("document.querySelector('#archive-summary').scrollIntoView({block:'center',behavior:'instant'})")
+   await screenshot('saved-list-'+width)
+   await js(`document.querySelector('.archive-row a[href="#mistake/${manualGroup}/redo"]').click()`)
+   await until("!!document.querySelector('[data-redo-answer]')")
+   console.log('PASS: archive type, school, literal search, damaged raw download, reset and linked retest at width '+width)
    const oralPath='#task/'+(width===390?'pku':'thu')+'/jp-mono/ja'
    await js("location.hash="+JSON.stringify(oralPath))
    await until("!!document.querySelector('#hub-answer') && !!document.querySelector('#hub-save-attempt')")
