@@ -116,7 +116,8 @@ function harness(hash) {
     opened: () => initialized++,
     openedPractice: () => events.push('practice'),
   })
-  for (const file of ['study-navigation.js', 'study-resources.js']) vm.runInContext(read(file), context)
+  for (const file of ['study-navigation.js', 'study-features.js', 'study-resources.js'])
+    vm.runInContext(read(file), context)
   vm.runInContext(source, context)
   vm.runInContext(
     'init=()=>opened(); initializePractice=()=>openedPractice(); setupNavigation=()=>{};globalThis.resources=StudyResources;',
@@ -185,11 +186,11 @@ await home.go('#today')
 assert.deepEqual(home.events, [])
 const slow = home.go('#school/pku')
 assert.equal(home.calls.length, 3)
-await home.go('#admissions')
+await home.go('#report')
 home.calls[1].ok()
 home.calls[2].fail()
 await slow
-assert.deepEqual(home.views, ['today', 'admissions'])
+assert.deepEqual(home.views, ['today', 'report'])
 await home.go('#oral')
 assert.equal(home.calls.length, 3)
 assert.equal(home.views.at(-1), 'oral')

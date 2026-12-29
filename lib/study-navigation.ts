@@ -1,6 +1,15 @@
 // The hash is the compatibility boundary for bookmarks, study tabs, and
 // handoffs from literature. Data requirements belong to destinations.
-export type Resource = 'bank' | 'schools' | 'workflows' | 'difficulty' | 'standards' | 'catalog'
+export type Feature =
+  | 'admissions'
+  | 'centers'
+  | 'projects'
+  | 'network'
+  | 'references'
+  | 'research'
+  | 'results'
+  | 'imports'
+export type Resource = Feature | 'bank' | 'schools' | 'workflows' | 'difficulty' | 'standards' | 'catalog'
 type Page = { path: string; data: Resource[]; private?: boolean }
 const studio: Resource[] = ['schools', 'bank', 'workflows', 'difficulty', 'standards', 'catalog']
 const attempts: Resource[] = ['schools', 'workflows']
@@ -12,17 +21,14 @@ function register(names: string[], data: Resource[] = [], personal = false) {
     pages[path] = { path, data, private: personal }
   }
 }
-register([
-  'today',
-  'admissions',
-  'library-center',
-  'task-center',
-  'projects',
-  'knowledge-graph',
-  'references',
-  'deep-research',
-  'research-results',
-])
+register(['today'])
+register(['admissions'], ['admissions'], true)
+register(['library-center', 'task-center'], ['centers'], true)
+register(['projects'], ['projects'], true)
+register(['knowledge-graph'], ['network'], true)
+register(['references'], ['references'], true)
+register(['deep-research'], ['research'], true)
+register(['research-results'], ['results'], true)
 register(['schools', 'oral', 'task'], ['schools'])
 register(['school'], ['schools', 'standards'])
 register(['standards'], ['schools', 'standards'])
@@ -30,7 +36,7 @@ register(['exam-standard'], ['schools', 'standards', 'difficulty', 'catalog'])
 register(['studio'], studio)
 register(['preset'], studio, true)
 register(['community', 'material'], ['schools', 'difficulty', 'catalog'])
-register(['exam-imports'], ['difficulty', 'catalog'], true)
+register(['exam-imports'], ['difficulty', 'catalog', 'imports'], true)
 register(['library', 'sources', 'blueprint', 'records', 'paper'], ['bank'])
 register(['mistakes'], ['workflows', 'schools', 'bank'])
 register(['mistake'], ['workflows', 'schools', 'bank'], true)
