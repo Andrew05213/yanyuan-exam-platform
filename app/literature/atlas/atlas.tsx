@@ -1,4 +1,5 @@
 "use client";
+import {researchRequest} from "@/lib/research-session";
 import {useEffect,useRef,useState} from "react";
 import {entityHref,graphHref,readerHref} from "./identity";
 import {atlasDataNotes,atlasLanguages,atlasPlaces,type AtlasAuthor,type AtlasEvent,type AtlasPlace} from "./data";
@@ -37,7 +38,7 @@ function ReadingLinks({author}:{author:string}){
  const [failed,setFailed]=useState(false);
  useEffect(()=>{
   const abort=new AbortController();
-  fetch("/api/literature/domain?"+new URLSearchParams({atlasAuthor:author}),{signal:abort.signal})
+  researchRequest("/api/literature/domain?"+new URLSearchParams({atlasAuthor:author}),{signal:abort.signal})
    .then(r=>{if(!r.ok)throw Error("地图作品请求失败");return r.json() as Promise<AtlasReadings>;})
    .then(setData,()=>{if(!abort.signal.aborted)setFailed(true);});
   return()=>abort.abort();

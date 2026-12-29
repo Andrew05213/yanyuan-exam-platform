@@ -1,4 +1,5 @@
 "use client";
+import {researchRequest} from "@/lib/research-session";
 import {useState,useEffect,useRef} from "react";
 import type {ResearchTask,ResearchScope,ResearchSource,Evidence,ResearchResult} from "../../lib/research-assistant-contract";
 type Hit=ResearchSource&{title:string;excerpt:string;language:string|null;discipline:string|null;score:number};
@@ -6,7 +7,7 @@ type Preview={sources:Evidence[];question:string;language:string;task:ResearchTa
 type Result={result:ResearchResult;sources:{key:string;title:string;kind:string;version:string;truncated:boolean}[];model:string;reviewStatus:string};
 const endpoint="/api/literature/research-ai";
 async function api<T>(body:unknown):Promise<T>{
- const r=await fetch(endpoint,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+ const r=await researchRequest(endpoint,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
  const data=await r.json();if(!r.ok)throw Error((data as {error?:string}|null)?.error||"研究助手暂不可用。");return data as T;
 }
 const message=(e:unknown)=>e instanceof Error?e.message:"请求失败。";

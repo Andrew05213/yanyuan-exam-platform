@@ -1,4 +1,5 @@
 "use client";
+import {researchRequest} from "@/lib/research-session";
 import {WorkspaceContext} from "../../components/workspace-chrome";
 import {trainingHref} from "./atlas/integration-links";
 import {identityForMaterial,entityHref} from "./atlas/identity";
@@ -11,7 +12,7 @@ import type {ResearchResult} from "../../lib/research-assistant-contract";
 type Preview={fingerprint:string;nonce:string;destination:{host:string;model:string};sources:{key:string;text:string}[];question:string};
 type Snapshot={revision:number;desk:ReadingDesk|null};
 async function request<T>(url:string,body?:unknown,method="POST",signal?:AbortSignal):Promise<T>{
- const r=await fetch(url,{cache:"no-store",credentials:"same-origin",signal,...(body?{method,headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
+ const r=await researchRequest(url,{cache:"no-store",credentials:"same-origin",signal,...(body?{method,headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
  const d:unknown=await r.json();if(!r.ok){const error=d&&typeof d==="object"&&"error" in d&&typeof d.error==="string"?d.error:"操作未完成。";throw Error(error);}return d as T;
 }
 const url=(id:string)=>"/api/literature/reading-desk?work="+encodeURIComponent(id);

@@ -14,7 +14,8 @@ const require=createRequire(import.meta.url);
 const wr=createRequire(require.resolve('wrangler')),{Miniflare}=require(wr.resolve('miniflare')),{MockAgent}=require(wr.resolve('undici'));
 const mock=new MockAgent();mock.disableNetConnect();
 let researchCalls=0;
-let guestMode=false;
+let guestMode=false, switchedResearch=false;
+const researchRequests=[]
 const guestApiRequests=[];
 let questionCalls=0,questionPostAttempts=0,interruptedQuestionResponses=0,dropNextQuestionResponse=false;
 function fakeQuestion(result){
@@ -67,9 +68,10 @@ const app=createServer(async(req,res)=>{
   }
   if(url.pathname.startsWith('/api/')){
    const chunks=[];for await(const chunk of req)chunks.push(chunk);
-   const identity=guestMode?{}:{'oai-authenticated-user-id':'browser-fixture','oai-authenticated-user-email':'browser-fixture@qa.invalid'};
+   const identity=guestMode?{}:switchedResearch?{'oai-authenticated-user-id':'browser-another'}:{'oai-authenticated-user-id':'browser-fixture','oai-authenticated-user-email':'browser-fixture@qa.invalid'};
    if(guestMode)guestApiRequests.push([req.method,url.pathname]);
    const r=await mf.dispatchFetch(url.href,{method:req.method,headers:{...req.headers,...identity},body:chunks.length?Buffer.concat(chunks):undefined});
+   if(['/api/literature/entries','/api/humanities','/api/global-search'].includes(url.pathname))researchRequests.push({path:url.pathname,expected:req.headers['x-hezhi-session'],status:r.status})
    if(url.pathname==='/api/ai-questions'&&req.method==='POST'){
     questionPostAttempts++;
     if(dropNextQuestionResponse){
@@ -1018,6 +1020,35 @@ try{
   }
  }
  await verifyStudyLinks();
+ // The React entry and shared activity/search scripts must use the same
+ // expected principal as the study entry, even when a cookie changes without
+ // a storage event. Inspect only the synthetic accounts at the test gateway.
+ async function verifyResearchIdentity(){
+   for(const entry of ['/literature#reader','/reading-notes','/humanities']){
+     await js('window.__oldDocument=true')
+     const start=researchRequests.length
+     await send('Page.navigate',{url:base+entry})
+     await until("!window.__oldDocument&&typeof StudySession!=='undefined'&&StudySession.current()&&!!document.querySelector('[data-global-search-open]:not(:disabled)')")
+     const selector=entry==='/humanities'?'/api/humanities':'/api/literature/entries'
+     await until("!!document.querySelector('[data-wachi-asset=search]') && !document.querySelector('[aria-busy=true]')")
+     await until("performance.getEntriesByType('resource').some(r=>new URL(r.name).pathname==="+JSON.stringify(selector)+")")
+     const rows=researchRequests.slice(start).filter(r=>r.path===selector)
+     assert.ok(rows.length&&rows.every(r=>r.expected==='user:browser-fixture'),entry+' sends pinned account')
+     await until("!!document.querySelector('#global-search-dialog')||!!performance.getEntriesByType('resource').find(r=>new URL(r.name).pathname==='/global-search.js')")
+     try{
+       switchedResearch=true
+       await js("document.querySelector('[data-global-search-open]').click()")
+       await until("document.querySelector('#global-search-dialog')?.open===true")
+       await js("document.querySelector('#gs-form input[name=q]').value='Shakespeare';document.querySelector('#gs-form').requestSubmit()")
+       await until("document.body.textContent.includes('此标签页已停止读写')")
+       assert.equal(await js("StudySession.current()||!!document.querySelector('.wachi-section')"),false)
+       assert.ok(researchRequests.slice(start).some(r=>r.path==='/api/global-search'&&r.expected==='user:browser-fixture'&&r.status===409))
+     }finally{switchedResearch=false}
+   }
+   console.log('PASS: literature, notes, digital humanities and shared search bind the page identity and hide stale UI on an account switch.')
+ }
+ await verifyResearchIdentity()
+
  if(!process.argv.includes('--guest-only')){
  // Local lab observations, not production Core Web Vitals.
  await send('Page.addScriptToEvaluateOnNewDocument',{source:`window.__qaVitals={lcp:null,cls:null};for(const type of ['largest-contentful-paint','layout-shift']){try{if(!PerformanceObserver.supportedEntryTypes.includes(type))continue;if(type==='layout-shift')window.__qaVitals.cls=0;new PerformanceObserver(list=>{for(const e of list.getEntries()){if(type==='largest-contentful-paint')window.__qaVitals.lcp=e.startTime;else if(!e.hadRecentInput)window.__qaVitals.cls+=e.value;}}).observe({type,buffered:true});}catch{}}`});

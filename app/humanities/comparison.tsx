@@ -1,4 +1,5 @@
 "use client";
+import {researchRequest} from "@/lib/research-session";
 import {useEffect,useMemo,useState} from "react";
 import {passages,type Language} from "../../lib/humanities/statistics";
 import {graphLink,sourceLink} from "./links";
@@ -14,7 +15,7 @@ type Props={
  onRecord:(record:Report|null)=>void|Promise<void>;
 };
 async function request(query="",payload?:object){
- const response=await fetch("/api/humanities"+query,payload?
+ const response=await researchRequest("/api/humanities"+query,payload?
   {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)}:{cache:"no-store"});
  const data=await response.json<any>();
  if(!response.ok)throw Error(data.error||"请求失败。");

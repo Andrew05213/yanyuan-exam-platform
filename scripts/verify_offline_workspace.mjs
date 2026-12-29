@@ -23,3 +23,18 @@ queue.reconcile('admissions-test')
 store.setItem('hezhi-admission-pending:admissions-test','private')
 queue.reconcile('other')
 assert.equal(store.getItem('hezhi-admission-pending:admissions-test'),null)
+
+const privateKeys=['hezhi-essay-v1:', 'hz-review-v1:', 'hz-essay-review:', 'yanyuan-oral-draft-v1:', 'hezhi:note:']
+queue.reconcile('owner:a')
+for (const prefix of privateKeys) for (const scope of ['','hz-tab-draft:']) {
+  store.setItem(scope+prefix+'owner%3Aa:entry','private')
+  store.setItem(scope+prefix+'owner%3Aab:entry','another user')
+}
+store.setItem('yanyuan-v2:owner%3Aa','fixed paper history')
+queue.reconcile('reader')
+for (const prefix of privateKeys) for (const scope of ['','hz-tab-draft:']) {
+  assert.equal(store.getItem(scope+prefix+'owner%3Aa:entry'),null)
+  assert.equal(store.getItem(scope+prefix+'owner%3Aab:entry'),'another user')
+}
+assert.equal(store.getItem('yanyuan-v2:owner%3Aa'),'fixed paper history')
+console.log('PASS: session changes clear scoped drafts, pending critiques and tab conflict copies, and preserve the fixed collection and other owners.')

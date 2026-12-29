@@ -1,4 +1,5 @@
 "use client";
+import {researchRequest} from "@/lib/research-session";
 import {useState,useEffect,useRef} from "react";
 import type {Entry} from "./notes";
 import {ResearchThreads,SafetyActions,CommunityManagement} from "./research-interactions";
@@ -13,7 +14,7 @@ type Topic={id:string;title:string;description:string;createdAt:string;noteCount
 type Publication={id:string;topicId:string;title:string;content?:string;excerpt?:string;language:string|null;sourceLanguage:string|null;discipline:string|null;authorAlias:string;mine:boolean;entryId?:string;sourceUpdatedAt?:string;revision:number;updatedAt:string};
 const endpoint="/api/literature/community";
 async function request<T>(query="",body?:unknown):Promise<T>{
- const response=await fetch(endpoint+query,{cache:"no-store",...(body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
+ const response=await researchRequest(endpoint+query,{cache:"no-store",...(body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
  const result=await response.json();
  if(!response.ok)throw Error((result as {error?:string}|null)?.error||"操作未完成，请重试。");
  return result as T;

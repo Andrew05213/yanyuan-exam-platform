@@ -6,9 +6,9 @@
  const button=(label,action)=>{const b=make('button',label);b.type='button';b.onclick=action;return b;};
  const loaded=new WeakSet();
  let session;
- const identity=()=>session??=(typeof PublicApp==='undefined'?fetch:StudySession.request)('/api/session',{cache:'no-store'}).then(r=>r.json()).catch(()=>null);
+ const identity=()=>session??=StudySession.request('/api/session',{cache:'no-store'}).then(r=>r.json()).catch(()=>null);
  async function request(path,payload){
-  const response=await (typeof PublicApp==='undefined'?fetch:StudySession.request)(path,payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{cache:'no-store'});
+  const response=await StudySession.request(path,payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{cache:'no-store'});
   if(response.status===401)throw Error('请先登录学习账号。');
   const data=await response.json();
   if(!response.ok)throw Error(data.error||'读取失败，请稍后重试。');

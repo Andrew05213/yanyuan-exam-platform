@@ -1,4 +1,5 @@
 "use client";
+import {researchRequest, researchActive} from "@/lib/research-session";
 import citations from "./paper-citations.json";
 const paperInfo: Record<string,string> = citations;
 import {WorkspaceContext} from "../../components/workspace-chrome";
@@ -43,7 +44,7 @@ function noteWork(note:Entry,entries:Entry[],materials:Material[]){
  return work&&(note.id===work.id||workReadingNote(entries,work)?.id===note.id)?work:null;
 }
 export default function Study({notebook=false}:{notebook?:boolean}){
- useEffect(()=>{if(!document.querySelector("script[data-offline-workspace]")){const script=document.createElement("script");script.src="/offline-workspace.js?v=b5eda0e2c4da";script.dataset.offlineWorkspace="";document.head.appendChild(script);}if(!document.querySelector('link[rel="manifest"]')){const link=document.createElement("link");link.rel="manifest";link.href="/hezhi-manifest.json";document.head.appendChild(link);}},[]);
+ useEffect(()=>{if(!document.querySelector('link[rel="manifest"]')){const link=document.createElement("link");link.rel="manifest";link.href="/hezhi-manifest.json";document.head.appendChild(link);}},[]);
  const readingDirty=useRef(false),readingTab=useRef("library");const [readerWork,setReaderWork]=useState("");
  const [category,setCategory]=useState("全部"),[language,setLanguage]=useState(""),[genre,setGenre]=useState("");
  function selectLanguage(id:string){setLanguage(id);setEra("全部");}
@@ -61,7 +62,7 @@ export default function Study({notebook=false}:{notebook?:boolean}){
  function editDraft(value:Entry){
    editedNotes.current.set(value.id,value);
    setDraft(value);
-   if(!draftOwner)return;
+   if(!draftOwner||!researchActive())return;
    try{
      localStorage.setItem(draftKey(draftOwner,value.id),JSON.stringify(value));
      setLocalDrafts(old=>[value,...old.filter(n=>n.id!==value.id)]);
@@ -69,6 +70,7 @@ export default function Study({notebook=false}:{notebook?:boolean}){
    }catch{setStorageFailed(true);}
  }
  function discard(id:string){
+   if(!researchActive())return;
    editedNotes.current.delete(id);
    try{localStorage.removeItem(draftKey(draftOwner,id));setLocalDrafts(old=>old.filter(n=>n.id!==id));}
    catch{setStorageFailed(true);}
@@ -89,11 +91,12 @@ export default function Study({notebook=false}:{notebook?:boolean}){
  const secondaryPaper=active?furtherReading[active.id]:undefined;
  const writable=!loading&&!login&&!error;
  async function load(quiet=false){if(!quiet)setLoading(true);setError("");try {
- const [notesResponse,materialsResponse]=await Promise.all([fetch("/api/literature/entries"),fetch("/api/literature/materials")]);
+ const [notesResponse,materialsResponse]=await Promise.all([researchRequest("/api/literature/entries"),researchRequest("/api/literature/materials")]);
  if(notesResponse.status===401||materialsResponse.status===401){setReturnTo(location.pathname+location.search+location.hash);setLogin(true);return;}
  if(!notesResponse.ok||!materialsResponse.ok)throw new Error();
  const [notesData,materialsData]=await Promise.all([notesResponse.json(),materialsResponse.json()]);
  const owner=notesResponse.headers.get("X-Draft-Owner")||"";
+ if(!owner||!researchActive())throw Error();
  setDraftOwner(owner);
  let drafts:Entry[]=[];
  if(owner)try{drafts=readDrafts(localStorage,owner);}catch{setStorageFailed(true);}
@@ -103,13 +106,13 @@ export default function Study({notebook=false}:{notebook?:boolean}){
  }setMaterials(materialsData as Material[]);setLogin(false);
  }catch{setError("无法读取已保存内容，请重试。");}finally{setLoading(false);}}
  async function saveMaterial(candidate:Material|null=materialDraft,returnTab:"library"|"interview"="library"){if(!candidate)return;if(returnTab==="interview"&&!candidate.question.trim()){setMaterialError("请填写面试讨论题");return;}setMaterialBusy(true);setMaterialError("");try {
- const r=await fetch("/api/literature/materials",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(candidate)});
+ const r=await researchRequest("/api/literature/materials",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(candidate)});
  const data=await r.json() as Material & {error?:string};if(!r.ok)throw new Error(data.error||"保存失败，请重试");
  setMaterials(prev=>{const exists=prev.some(w=>w.id===data.id);return exists?prev.map(w=>w.id===data.id?data:w):[...prev,data];});
  setMaterialDraft(null);setInterviewDraft(null);if(returnTab==="library"){setQuery("");setEra("全部");setStatus("全部");setGenre("");setCategory("全部");setLanguage(data.languageId==="unknown"?"":data.languageId||"");}setTab(returnTab);toast.success(returnTab==="interview"?"面试题已保存":"文学资料已保存");
  }catch(e){setMaterialError(e instanceof Error?e.message:"保存失败，请重试");}finally{setMaterialBusy(false);}}
  async function deleteMaterial(){if(!deleteTarget)return;setMaterialBusy(true);setMaterialError("");try {
- const r=await fetch("/api/literature/materials",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:deleteTarget.id})});
+ const r=await researchRequest("/api/literature/materials",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:deleteTarget.id})});
  if(!r.ok){const data=await r.json() as {error?:string};throw new Error(data.error||"删除失败，请重试");}
  setMaterials(prev=>prev.filter(w=>w.id!==deleteTarget.id));setDeleteTarget(null);toast.success("文学资料已删除");
  }catch(e){setMaterialError(e instanceof Error?e.message:"删除失败，请重试");}finally{setMaterialBusy(false);}}
@@ -139,7 +142,7 @@ export default function Study({notebook=false}:{notebook?:boolean}){
   const submittedEdit=editedNotes.current.get(entry.id);
   setSaving(true);
   try{
-   const response=await fetch("/api/literature/entries",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(entry)});
+   const response=await researchRequest("/api/literature/entries",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(entry)});
    const result=await response.json() as {entry?:Entry;current?:Entry|null;error?:string};
    if(response.status===409&&draft?.id===entry.id){
     if(!localDrafts.some(note=>note.id===entry.id))editDraft(entry);
@@ -175,7 +178,7 @@ export default function Study({notebook=false}:{notebook?:boolean}){
  },[draft,autoCloud,writable,draftOwner,saving,conflict,localDrafts]);
  async function moveEntry(entry:Entry,folder:Folder){
   try{
-   const response=await fetch("/api/literature/entries",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:entry.id,revision:entry.revision,folder})});
+   const response=await researchRequest("/api/literature/entries",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:entry.id,revision:entry.revision,folder})});
    const result=await response.json() as {entry?:Entry;current?:Entry;error?:string};
    if(result.current)replaceEntry(result.current);
    if(!response.ok||!result.entry)throw new Error(result.error||"移动失败，请重试。");

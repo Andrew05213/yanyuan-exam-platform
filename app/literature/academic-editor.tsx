@@ -1,4 +1,5 @@
 "use client";
+import {researchRequest} from "@/lib/research-session";
 import {useEffect,useRef,useState} from "react";
 import {parseNote,inlineNote,formulaTokens} from "./academic-format.mjs";
 
@@ -30,7 +31,7 @@ export function AcademicEditor({value,onChange,label,noteId,revision,onRestore}:
  }
  async function loadHistory(){
   const run=++generation.current;setBusy(true);setMessage("");
-  try{const r=await fetch("/api/literature/entries?history="+encodeURIComponent(noteId),{cache:"no-store"});if(!r.ok)throw Error();const data=await r.json() as {versions:Version[]};if(run===generation.current)setHistory(data.versions);}
+  try{const r=await researchRequest("/api/literature/entries?history="+encodeURIComponent(noteId),{cache:"no-store"});if(!r.ok)throw Error();const data=await r.json() as {versions:Version[]};if(run===generation.current)setHistory(data.versions);}
   catch{if(run===generation.current)setMessage("无法读取版本历史，请重试。");}
   finally{if(run===generation.current)setBusy(false);}
  }

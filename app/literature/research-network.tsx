@@ -1,4 +1,5 @@
 "use client";
+import {researchRequest} from "@/lib/research-session";
 import {useEffect,useRef,useState} from "react";
 import {SafetyActions} from "./research-interactions";
 type Note={id:string;title:string;revision:number;mine:boolean;authorAlias:string;content?:string;language:string|null;discipline:string|null};
@@ -6,7 +7,7 @@ type Link={id:string;sourceId:string;targetId:string;sourceTitle:string;targetTi
 type Reference={id:string;title:string;authors:string;year:string;identifier:string;mine:boolean};
 const endpoint="/api/literature/network";
 async function api<T>(query="",body?:unknown):Promise<T>{
- const r=await fetch(endpoint+query,{cache:"no-store",...(body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
+ const r=await researchRequest(endpoint+query,{cache:"no-store",...(body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
  const result=await r.json();
  if(!r.ok)throw Error((result as {error?:string}|null)?.error||"操作未完成。");
  return result as T;

@@ -1,4 +1,5 @@
 "use client";
+import {researchRequest} from "@/lib/research-session";
 import {useEffect,useState} from "react";
 import type {Entity,Relation,Source} from "./network";
 import {ProjectLink} from "./project-link";
@@ -28,7 +29,7 @@ export function Transmission(){
    const query=new URLSearchParams({transmission:id});
    selected.filter(Boolean).forEach(key=>query.append("compare",key));
    setLoading(true);setError("");
-   fetch("/api/literature/domain?"+query,{signal:ctrl.signal}).then(async response=>{
+   researchRequest("/api/literature/domain?"+query,{signal:ctrl.signal}).then(async response=>{
      if(!response.ok)throw Error("读取传播资料失败。");
      const payload=await response.json<Snapshot>();
      if(!ctrl.signal.aborted){setData(payload);setLoading(false);}
