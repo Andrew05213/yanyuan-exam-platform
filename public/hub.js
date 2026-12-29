@@ -21,11 +21,14 @@ const Hub={
     try{
       const response=await StudySession.request('/api/archive'+path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined,signal:controller.signal,credentials:'same-origin'});
       if(!response.headers.get('content-type')?.includes('application/json'))throw Error('云端连接需要重新登录，请保留当前页面并先导出内容。');
-      const json=await response.json();if(!response.ok)throw Error(json.error||'云端操作未完成');return json;
+      const json=await response.json();if(!response.ok)throw Object.assign(Error(json.error||'云端操作未完成'),{status:response.status});return json;
     }catch(error){if(error.name==='AbortError')throw Error('云端响应超时，内容仍在当前页面，可重试或先导出。');throw error;}finally{clearTimeout(timeout);}
   },
   async store(kind,schoolId,title,payload,meta){
-    const result=await this.api('',{id:meta?.id||this.id(kind),kind,schoolId,title,payload,expectedRevision:meta?.revision||0});
+    const id=meta?.id||this.id(kind),expectedRevision=meta?.revision||0;
+    const retryMode=meta?.id&&kind!=='written-attempt'?'exact-v1':undefined;
+    const result=await this.api('',{id,kind,schoolId,title,payload,expectedRevision,retryMode});
+    if(result.record?.id!==id||result.record?.revision!==expectedRevision+1)throw Error('档案回执与请求不一致，请先核对云端档案。');
     return result.record;
   },
   init(data){
@@ -114,18 +117,16 @@ const Hub={
     try{const args={bank,hub:this.data,schoolId:fd.get('school'),level:fd.get('level')||'all',count:Number(fd.get('count'))};packet=fd.get('mode')==='oral'?HubEngine.makeOral({...args,type:fd.get('type'),languageId:this.languageFor(args.schoolId)}):HubEngine.makeWritten({...args,subject:fd.get('subject'),scope:fd.get('scope')||'mixed',minutes:Number(fd.get('minutes'))});const title=String(fd.get('title')||'').trim();if(title)packet.title=title;}catch(error){$('#hub-studio-status').textContent=error.message;toast(error.message);return;}
     await this.createPacket(packet);
   },
-  async createPacket(packet){
-    if(this.busy){toast('上一项保存仍在进行，请稍候。');return;}
-    this.busy=true;this.packet={...packet,id:this.id('packet')};this.packetMeta={id:this.packet.id,revision:0};this.writtenMeta=null;this.writtenReferenceSeen=false;this.answers={};this.review=false;this.saveError='';
-    const button=$('#hub-generate');if(button){button.disabled=true;button.textContent='正在组卷并保存…';}
-    try{if(PublicApp.session.authenticated)this.packetMeta=await this.store('packet',packet.schoolId,packet.title,this.packet,this.packetMeta);}catch(error){this.saveError=error.message;}finally{this.busy=false;}
-    location.hash='packet/'+this.packet.id;
-  },
+  async createPacket(packet,stillHere){return PacketDelivery.create(packet,stillHere);},
   async loadPacket(id){
     const token=++this.routeToken;
     if(this.packet?.id===id){this.renderPacket();return;}
     $('#screen').innerHTML='<div class="loading">正在读取云端训练卷…</div>';
-    try{const record=await this.api('?id='+encodeURIComponent(id));if(token!==this.routeToken||!location.hash.endsWith(id))return;if(record.kind!=='packet')throw Error('这是一份练习记录，请从云端档案打开。');this.validatePacket(record.payload);this.packet=record.payload;this.packetMeta=record;this.answers={};this.review=false;this.writtenMeta=null;this.writtenReferenceSeen=false;this.saveError='';this.renderPacket();}catch(error){if(token===this.routeToken)this.errorPage(error.message);}
+    try{const record=await this.api('?id='+encodeURIComponent(id));if(token!==this.routeToken||!location.hash.endsWith(id))return;if(record.kind!=='packet')throw Error('这是一份练习记录，请从云端档案打开。');this.validatePacket(record.payload);PacketDelivery.forget(id);this.packet=record.payload;this.packetMeta=record;this.answers={};this.review=false;this.writtenMeta=null;this.writtenReferenceSeen=false;this.saveError='';this.renderPacket();}catch(error){
+      if(token!==this.routeToken||!StudySession.current())return;
+      if((!error.status||error.status===404||error.status>=500)&&PacketDelivery.restore(id))this.renderPacket();
+      else this.errorPage(error.message);
+    }
   },
   safeRich(html){
     const template=document.createElement('template');template.innerHTML=String(html||'');
@@ -319,7 +320,7 @@ const Hub={
     if(action==='packet-json')this.download(this.packet.title+'.json',JSON.stringify(this.packetBackup(),null,2));
     if(action==='packet-markdown')this.download(this.packet.title+'.md',this.packetMarkdown(),'text/markdown;charset=utf-8');
     if(action==='print'){this.pauseTimer();window.print();}
-    if(action==='retry-packet-save'){button.disabled=true;try{this.packetMeta=await this.store('packet',this.packet.schoolId,this.packet.title,this.packet,this.packetMeta);this.saveError='';this.renderPacket();}catch(error){toast(error.message);button.disabled=false;}}
+    if(action==='retry-packet-save'){await PacketDelivery.retry(button);return;}
     if(action==='refresh-saved')navigate('saved');
     if(action==='import-packet')$('#hub-import-file').click();
     if(action==='backup-legacy'){button.disabled=true;try{const copy=structuredClone(practice);for(const [id,state] of Object.entries(copy.papers)){state.elapsed=elapsed(practice.papers[id]);state.startAt=null;}await this.store('legacy-backup','legacy','旧版三科练习备份',copy,null);toast('旧版练习副本已保存云端。');if(currentView==='saved')StudyFlow.renderArchive();}catch(error){toast(error.message);button.disabled=false;}}

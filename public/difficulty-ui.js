@@ -17,6 +17,7 @@ const TierStudio={
   this.reviewed=null;this.updateStocks();this.loadPresets();
   AIStudio.attach();
   PublicApp.guestStudio();
+  PacketDelivery.attach();
   const warnings=[PublicApp.loadError,PublicApp.importError].filter(Boolean);
   if(warnings.length){
     const info=document.createElement('div');

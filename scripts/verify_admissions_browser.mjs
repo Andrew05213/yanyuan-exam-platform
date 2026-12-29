@@ -816,6 +816,20 @@ try{
     await until("!!document.querySelector('#tier-form')");
     await js("window.confirm=window.__previousConfirm");
   }
+  // Lose the paper receipt after the D1 write. The original paper must
+  // remain open and resending it must not create a second revision.
+  await js(`(()=>{
+    const request=window.fetch
+    window.fetch=async (path,init)=>{
+      const response=await request(path,init)
+      if(String(path)==='/api/archive'&&init?.method==='POST'&&response.status===201&&JSON.parse(init.body).kind==='packet'){
+        window.fetch=request
+        window.__paperReceipt=(await response.json()).record
+        return Response.json({error:'模拟组卷回执丢失'},{status:504})
+      }
+      return response
+    }
+  })()`)
   // Exercise real generated written practice, original input retention, review and independent redo.
   await js("location.hash='#studio'");
   await until("!!document.querySelector('#tier-form')");
@@ -825,6 +839,15 @@ try{
   await until("!!document.querySelector('.exam-mode-tools') && !Hub.busy");
   assert.equal(await js("document.querySelectorAll('.flow-mixed-paper .hub-reference').length"),0);
   assert.equal(await js("document.querySelector('.flow-mixed-paper').dataset.examView"),width===390?'single':'split');
+  await until("!!window.__paperReceipt && !!document.querySelector('[data-hub=retry-packet-save]')");
+  const createdPaper=await js("window.__paperReceipt.id");
+  assert.equal(await js("Hub.packet.id"),createdPaper);
+  assert.equal(await js("Hub.packetMeta.revision"),0);
+  await js("(()=>{const button=document.querySelector('[data-hub=retry-packet-save]');button.click();button.click()})()");
+  await until("Hub.packetMeta?.revision===1 && !document.querySelector('[data-hub=retry-packet-save]')");
+  assert.equal(await js("Hub.packetMeta.id"),createdPaper);
+  assert.equal(await js("Object.keys(sessionStorage).some(k=>k.endsWith(':'+Hub.packet.id))"),false);
+  console.log('PASS: paper receipt dropped after commit and replayed without a duplicate at width '+width);
   // Review an unanswered objective item, retry it, then return to the same analysis.
   await js("StudyFlow.mixedResult=WorkflowEngine.grade(Hub.packet,Hub.answers);Hub.review=true;StudyFlow.renderMixed()");
   await js("document.querySelector('.exam-active-question [data-flow=retry-question]').click()");
