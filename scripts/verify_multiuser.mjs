@@ -143,6 +143,28 @@ try{
  check((await call('/api/archive','A',{...readyEssay,expectedRevision:reviewed.revision,payload:{...reviewed.payload,originalText:'Changed original.'}})).status,400);
  check((await call('/api/essays/review','B',{essayId:'qa-essay',sourceHash:'qa',review:{}})).status,404);
  check((await rpc('save_essay_transcription',{essayId:'qa-essay',text:'stolen',verification:'needs-user-check'},'B')).result.isError,true);
+ const reviewIntent={...importBody,expectedRevision:reviewed.revision,requestId:'essay-review-browser-try-0001'}
+ const calls=await Promise.all(Array.from({length:4},()=>call('/api/essays/review','A',reviewIntent)))
+ check(calls.map(r=>r.status),[200,200,200,200])
+ check(calls.filter(r=>r.record?.replayed).length,3)
+ check(new Set(calls.map(r=>r.record.updatedAt)).size,1)
+ check((await call('/api/essays/review','A',{...reviewIntent,review:second})).status,409)
+ check((await call('/api/essays/review','A',{...reviewIntent,requestId:'essay-review-browser-try-0002'})).status,409)
+ check((await call('/api/essays/review','B',reviewIntent)).status,404)
+ check((await call('/api/essays/review','A',{...reviewIntent,expectedRevision:undefined})).status,400)
+ const afterRepeat=await call('/api/archive?id=qa-essay','A')
+ check(afterRepeat.revision,reviewed.revision+1)
+ check(afterRepeat.payload.reviews.length,3)
+ check(afterRepeat.payload.firstReview,reviewed.payload.firstReview)
+ check(afterRepeat.payload.reviews[1],reviewed.payload.reviews[1])
+ for(const change of [{reviews:[]},{latestReview:second},{prompt:'changed'},{images:[]}]){
+   check((await call('/api/archive','A',{...readyEssay,expectedRevision:afterRepeat.revision,payload:{...afterRepeat.payload,...change}})).status,400)
+ }
+ check((await call('/api/archive','A',{...readyEssay,id:'essay-forgery',expectedRevision:0,payload:afterRepeat.payload})).status,400)
+ const nextReview=await call('/api/essays/review','A',{...reviewIntent,expectedRevision:afterRepeat.revision,requestId:'essay-review-browser-try-0002',review:second})
+ check(nextReview.status,200)
+ check((await call('/api/essays/review','A',reviewIntent)).record.revision,afterRepeat.revision)
+ check((await call('/api/archive?id=qa-essay','A')).revision,nextReview.record.revision)
  const review={id:'qa-review',kind:'review-attempt',schoolId:'pku',title:'Redo',payload:{parentId:'qa-error-A',answers:{}},expectedRevision:0};
  check((await call('/api/archive','B',review)).status,400);
  const upload=await mf.dispatchFetch('https://study.test/api/material-files',{method:'POST',headers:{...actor('A'),'X-File-Name':'shared.txt'},body:'original public source'});

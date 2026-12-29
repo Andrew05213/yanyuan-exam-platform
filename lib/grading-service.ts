@@ -3,7 +3,7 @@ import {principal,sameOrigin,fail,AccessError,privateHeaders,readLimitedText} fr
 import {adminDb,rememberUser} from './admin-access';
 import {providerForTask} from './ai-task-routing';
 import {getRecord,updateRecord} from './study-store';
-import {textHash} from './study-contracts';
+import {appendEssayReview,textHash} from './study-contracts';
 import {gradingSource,applyWrittenGrade} from './grading-contracts';
 import {executeGrading} from './grading-upstream';
 import {runMeteredModel} from './ai-execution';
@@ -47,7 +47,7 @@ export async function POST(request:Request){
   try{current=await getRecord(record.id,user);sourceUnchanged=await gradingFingerprint(gradingSource(current,body.questionId||''),current.payload.audioId)===sourceHash;}catch{/* Deleted records or cleared answers retain their result in the job only. */}
   if(sourceUnchanged){
    try{
-    if(record.kind==='essay'){const completed={...execution.result,sourceHash:await textHash(source.answer),reviewedAt:result.gradedAt,reviewer:'AI · '+provider.name+' / '+provider.model};await updateRecord(current,{...current.payload,firstReview:current.payload.firstReview||completed,latestReview:completed,reviews:[...(current.payload.reviews||[]),completed].slice(-30),status:'reviewed'},user);}
+    if(record.kind==='essay'){const completed={...execution.result,sourceHash:await textHash(source.answer),reviewedAt:result.gradedAt,reviewer:'AI · '+provider.name+' / '+provider.model};await updateRecord(current,appendEssayReview(current.payload,completed),user);}
     else if(record.kind==='written-attempt')await updateRecord(current,applyWrittenGrade(current.payload,body.questionId,{...result,applied:true,answer:source.answer,questionIdentity:source.questionIdentity}),user,true);
     else await updateRecord(current,{...current.payload,aiAssessment:{...result,applied:true,answer:source.answer}},user,true);
     result.applied=true;

@@ -14,7 +14,7 @@ const tools=[
   {name:'get_study_record',description:'按列表返回的真实id读取训练卷或错题档案；用于分析或继续用户已明确要求的学习任务。',inputSchema:{type:'object',properties:{id:{type:'string'}},required:['id'],additionalProperties:false},annotations:{readOnlyHint:true}},
   {name:'get_essay',description:'读取作文原稿、题目、图片清单、原稿哈希和精批结构模板。imageIndex可选，按0起读一张原图并返回MCP image；不要猜图中文字。原稿拼写错误必须保留，不清处用[辨认不清]。',inputSchema:{type:'object',properties:{essayId:{type:'string'},imageIndex:{type:'integer',minimum:0,maximum:11}},required:['essayId'],additionalProperties:false},annotations:{readOnlyHint:true}},
   {name:'save_essay_transcription',description:'用户要求整理其网站作文后，将实际辨认出的原稿写回；保留全部语言错误。只有逐字对照过原图且无不清处，verification才可填checked-against-images；否则needs-user-check。已有首次评分的原稿不可改写。',inputSchema:{type:'object',properties:{essayId:{type:'string'},text:{type:'string'},verification:{type:'string',enum:['needs-user-check','checked-against-images']}},required:['essayId','text','verification'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false}},
-  {name:'save_essay_review',description:'仅在用户要求批改后保存当前对话实际完成的精批；先get_essay取得sourceHash与结构模板。每句含语言/逻辑/最小改/成熟表达，六维分合计100；只评原稿，信息不足total为null。保留首次批改，复评另存历史。不得编造评分或略过原句。',inputSchema:{type:'object',properties:{essayId:{type:'string'},sourceHash:{type:'string'},review:{type:'object',additionalProperties:true}},required:['essayId','sourceHash','review'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false}},
+  {name:'save_essay_review',description:'仅在用户要求批改后保存当前对话实际完成的精批；先get_essay取得sourceHash与结构模板。每句含语言/逻辑/最小改/成熟表达，六维分合计100；只评原稿，信息不足total为null。保留首次批改，复评另存历史。不得编造评分或略过原句。',inputSchema:{type:'object',properties:{essayId:{type:'string'},sourceHash:{type:'string'},requestId:{type:'string',description:'可选，使用 essay-review- 加唯一编号，与 expectedRevision 同时提供以便重试'},expectedRevision:{type:'integer',minimum:1},review:{type:'object',additionalProperties:true}},required:['essayId','sourceHash','review'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false}},
 ];
 const content=(data:unknown)=>({type:'text',text:JSON.stringify(data)});
 const b64=(bytes:Uint8Array)=>{let raw='';for(let i=0;i<bytes.length;i+=32768)raw+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(raw);};
@@ -46,7 +46,7 @@ export async function POST(request:Request){
         return {content:blocks};
       }
       if(name==='save_essay_transcription')return {content:[content(await saveTranscription(user!,args.essayId,args.text,args.verification))]};
-      if(name==='save_essay_review')return {content:[content(await saveEssayReview(user!,args.essayId,args.sourceHash,args.review))]};
+      if(name==='save_essay_review')return {content:[content(await saveEssayReview(user!,args.essayId,args.sourceHash,args.review,undefined,{requestId:args.requestId,expectedRevision:args.expectedRevision}))]};
       throw Error('未找到此工具');
     };
     if(rpc.method?.startsWith('notifications/'))return new Response(null,{status:204});
