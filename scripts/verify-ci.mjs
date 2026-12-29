@@ -17,6 +17,7 @@ const suites=[
  'verify_hub.mjs',
  'verify_workflows.mjs',
  'verify_difficulty.mjs',
+ 'verify_studio_preview.mjs',
  'verify_school_tracks.mjs',
  'verify_exam_standards.mjs',
  'verify_learning_report.mjs',

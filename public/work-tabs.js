@@ -160,7 +160,7 @@ const WorkTabs = {
     ContextAssistant.invalidate()
     this.current = next
     const state = this.states.get(next)
-    if (state?.config && next === '#studio') {
+    if (state?.config && next === '#studio' && !TierStudio.explicit) {
       TierStudio.config = DifficultyEngine.clone(state.config)
       TierStudio.activePresetId = state.preset
       Hub.school = state.config.schoolId

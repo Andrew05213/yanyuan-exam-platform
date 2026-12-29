@@ -170,6 +170,7 @@ const go = (target) => context.openStudyDestination(target, false)
 go('#attempt/t-1/q/2')
 go('#oral')
 go('#preset/preset-3')
+go('#studio')
 go('#today')
 context.PublicApp.session = visitor
 go('#attempt/private/q/4')
@@ -184,6 +185,8 @@ assert.deepEqual(history, [
   ['loadAttempt', 't-1'],
   ['oral'],
   ['loadPreset', 'preset-3', true],
+  ['render'],
+  ['leave'],
   ['today'],
   ['gate'],
   ['gate'],

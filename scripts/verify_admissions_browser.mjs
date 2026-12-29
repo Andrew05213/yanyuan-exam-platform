@@ -331,11 +331,46 @@ try{
    await js("document.querySelector('[data-hub=school-studio]').click()");
    await until("!!document.querySelector('#tier-preset-name') && document.querySelector('#tier-school').value==='thu'");
    await screenshot('studio-'+width);
+   // Editing the form invalidates even an older preview that arrives later.
+   await js(`(()=>{
+     const request=window.fetch
+     window.fetch=(url,opts)=>{
+       if(String(url)==='/api/study-state'){
+         window.fetch=request
+         return new Promise(resolve=>{window.__releasePreview=()=>resolve(Response.json({}))})
+       }
+       return request(url,opts)
+     }
+     document.querySelector('#tier-attempted').checked=true
+     document.querySelector('#tier-preview-button').click()
+   })()`)
+   await until("!!window.__releasePreview")
+   await js("(()=>{const input=document.querySelector('#tier-minutes');input.value='46';input.dispatchEvent(new Event('input',{bubbles:true}));window.__releasePreview();delete window.__releasePreview})()")
+   await until("!TierStudio.busy && !TierStudio.reviewed && document.querySelector('#tier-preview').hidden")
+   await js(`(()=>{
+     const node=document.querySelector('#tier-preset-name').closest('details')
+     if(node)node.open=true
+     const request=window.fetch
+     window.fetch=async (url,opts)=>{
+       const response=await request(url,opts)
+       if(String(url)==='/api/archive'&&opts?.method==='POST'&&response.status===201&&JSON.parse(opts.body).kind==='preset'){
+        window.fetch=request
+        window.__savedPreset=(await response.json()).record.id
+        return Response.json({error:'模拟预设回执丢失'},{status:504})
+       }
+       return response
+     }
+   })()`)
    const name='Preset '+width;
    await js("document.querySelector('#tier-preset-name').value="+JSON.stringify(name)+";document.querySelector('#tier-minutes').value='47';document.querySelector('[data-tier-action=save-preset]').click()");
+   await until("!TierStudio.busy && !!window.__savedPreset && document.querySelector('#tier-status').textContent.includes('模拟预设回执丢失')");
+   await js("document.querySelector('[data-tier-action=save-preset]').click()");
    await until("!TierStudio.busy && !!TierStudio.activePresetId && document.querySelector('#tier-preset')?.selectedOptions[0]?.textContent==="+JSON.stringify(name));
    assert.match(await js("document.querySelector('#tier-preset option').textContent"),/专项训练/);
    const bookmark=await js("TierStudio.activePresetId");
+   assert.equal(bookmark,await js('window.__savedPreset'));
+   await js('delete window.__savedPreset')
+   console.log('PASS: stale preview suppressed after edit, retry of original preset keeps one ID at width '+width)
    const sections=await js("TierStudio.config.rows");
    await js("document.querySelector('#tier-minutes').value='38';document.querySelector('#tier-minutes').dispatchEvent(new Event('input',{bubbles:true}));location.hash='#saved'");
    const link="document.querySelector('#flow-archive-results a[href=\"#preset/"+bookmark+"\"]')";
@@ -835,11 +870,13 @@ try{
   await until("!!document.querySelector('#tier-form')");
   await js(`(()=>{const change=(el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));};change(document.querySelector('#tier-school'),'pku');change(document.querySelector('#tier-subject'),'英语');const rows=Array.from(document.querySelectorAll('[data-tier-row]'));for(const r of rows)r.querySelector('[data-tier-field=count]').value=0;change(rows[0].querySelector('[data-tier-field=section]'),'reading');change(rows[0].querySelector('[data-tier-field=tier]'),'any');change(rows[0].querySelector('[data-tier-field=count]'),'2');for(const id of ['tier-attempted','tier-generated','tier-materials','tier-full-reading'])document.getElementById(id).checked=false;document.querySelector('#tier-preview-button').click();})()`);
   await until("!!document.querySelector('[data-tier-action=generate]')");
+  const checkedPaper=await js("JSON.parse(TierStudio.confirmation.content).map(b=>b.id)");
   await js("document.querySelector('[data-tier-action=generate]').click()");
   await until("!!document.querySelector('.exam-mode-tools') && !Hub.busy");
   assert.equal(await js("document.querySelectorAll('.flow-mixed-paper .hub-reference').length"),0);
   assert.equal(await js("document.querySelector('.flow-mixed-paper').dataset.examView"),width===390?'single':'split');
   await until("!!window.__paperReceipt && !!document.querySelector('[data-hub=retry-packet-save]')");
+  assert.deepEqual(await js("Hub.packet.blocks.map(b=>b.id)"),checkedPaper);
   const createdPaper=await js("window.__paperReceipt.id");
   assert.equal(await js("Hub.packet.id"),createdPaper);
   assert.equal(await js("Hub.packetMeta.revision"),0);

@@ -50,9 +50,20 @@ const PublicApp={
   if(this.session.authenticated){const m=await readAll('/api/materials?mine=1');this.ownMaterials=m.materials;this.mine=new Set(m.materials.map(x=>x.id));}
  },
  async refreshPrivateImports(){
-  const owner=this.session.userId;TierStudio.data.items=TierStudio.data.items.filter(x=>!x.importId);if(!this.session.authenticated)return;
-  const r=await StudyFlow.request('/api/exam-imports?mode=catalog');if(!this.session.authenticated||this.session.userId!==owner)return;
-  TierStudio.data.items=[...TierStudio.data.items.filter(x=>!x.importId),...r.items];this.importError='';
+  const owner=this.session.userId,version=this.importRead=(this.importRead||0)+1;
+  const clear=()=>{TierStudio.data.items=TierStudio.data.items.filter(x=>!x.importId)};
+  if(!this.session.authenticated){clear();return;}
+  const current=()=>this.importRead===version&&this.session.authenticated&&this.session.userId===owner&&StudySession.current();
+  try{
+   const r=await StudyFlow.request('/api/exam-imports?mode=catalog');
+   if(!current())throw Error('题库读取已更新，请重新核对。');
+   if(!Array.isArray(r.items))throw Error('无法核对私人试卷库存，请重新读取。');
+   TierStudio.data.items=[...TierStudio.data.items.filter(x=>!x.importId),...r.items];
+   this.importError='';
+  }catch(error){
+   if(current()){clear();this.importError='私人试卷库存尚未核对。请重新读取。';}
+   throw error;
+  }
  },
  labels(m){const d=TierStudio.data;return this.e(m.subject)+' / '+this.e(d.sections[m.subject]?.find(x=>x.id===m.section)?.label||m.section)+' / '+this.e(DifficultyEngine.label(d,m.subject,m.tier));},
  async render(){
