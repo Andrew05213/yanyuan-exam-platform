@@ -521,7 +521,19 @@ try{
   await until("!!document.querySelector('[data-ei-upload]')");
   await js("(()=>{const f=document.querySelector('[data-ei-upload]');const dt=new DataTransfer();dt.items.add(new File(['1. Synthetic question?\\nA. One B. Two C. Three D. Four\\n答案：B'],'browser.txt',{type:'text/plain'}));f.querySelector('[name=file]').files=dt.files;f.querySelector('[name=source]').value='Synthetic source 2026';f.querySelector('[name=confirm]').checked=true;f.querySelector('button').click()})()");
   await until("document.querySelector('[data-ei-text]')?.value.includes('Synthetic question')");
-  await js("document.querySelector('[data-ei-parse]').click();document.querySelector('[data-ei-group-form] [name=locator]').value='page 1';document.querySelector('[data-ei-group-form] [name=locator]').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-ei-confirm]').checked=true;document.querySelector('[data-ei-approve]').click()");
+  await js("document.querySelector('[data-ei-meta] [name=confirm]').click();document.querySelector('[data-ei-add]').click()")
+  assert.equal(await js("document.querySelector('[data-ei-meta] [name=confirm]').checked"),false)
+  await js("document.querySelector('[data-ei-meta] [name=confirm]').click()")
+  await js("(()=>{const select=document.querySelector('[data-ei-group]');select.value='0';select.dispatchEvent(new Event('change'))})()")
+  assert.match(await js("document.querySelector('[data-ei-text]').value"),/Synthetic question/)
+  await js("(()=>{const previous=window.confirm;window.confirm=()=>true;document.querySelector('[data-ei-group]').value='1';document.querySelector('[data-ei-group]').dispatchEvent(new Event('change'));document.querySelector('[data-ei-remove]').click();window.confirm=previous})()")
+  await js("document.querySelector('[data-ei-parse]').click()")
+  await js("(()=>{const field=document.querySelector('[data-ei-json]');field.value='[]';field.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-ei-save]').click()})()")
+  await until("document.querySelector('[data-ei-msg]').textContent.includes('未应用')")
+  assert.equal(await js("document.querySelector('[data-ei-addq]').disabled"),true)
+  await js("document.querySelector('[data-ei-undo]').click()")
+  assert.equal(await js("document.querySelector('[data-ei-addq]').disabled"),false)
+  await js("document.querySelector('[data-ei-group-form] [name=locator]').value='page 1';document.querySelector('[data-ei-group-form] [name=locator]').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-ei-confirm]').checked=true;document.querySelector('[data-ei-approve]').click()");
   await until("document.querySelector('[data-ei-msg]')?.innerText.includes('已确认入私人题库')");
   assert.equal(await js("TierStudio.data.items.some(x=>x.importId&&x.source.includes('Synthetic source 2026')&&x.questions[0].answer==='B')"),true);
   const trace=await js("(()=>{const u=TierStudio.data.items.find(x=>x.importId);const c={schema:'tiers-v1',schoolId:'pku',subject:'英语',minutes:20,name:'Import provenance fixture',topics:[],fullReadingSets:false,excludeAttempted:false,excludeGenerated:false,excludeMaterials:false,rows:[{section:'mc',tier:u.tier,count:1}]};const p=DifficultyEngine.makePacket({...TierStudio.data,items:[u]},c,Hub.data,{},()=>0.5);const b=p.blocks[0],h=StudyFlow.blockHTML(b,1,false),md=StudyFlow.packetMarkdown(p);return {q:b.questions[0].originalNumber,html:h.includes('Synthetic source 2026')&&h.includes('原题1')&&h.includes('data-import-source'),markdown:md.includes('Synthetic source 2026')&&md.includes('原题1')}})()");
@@ -533,12 +545,15 @@ try{
   socket.addEventListener('message',function handler({data}){const msg=JSON.parse(data);if(msg.method==='Page.javascriptDialogOpening'){socket.removeEventListener('message',handler);void send('Page.handleJavaScriptDialog',{accept:true});}});
   await js("document.querySelector('[data-ei-delete]').click()");
   await until("document.querySelector('[data-ei-msg]')?.innerText.includes('已删除') && !document.querySelector('[data-ei-file]')");
+  // Exercise the bundled compatibility worker even when CI runs a current Chromium.
+  if(width===390)await js("window.examPdfVariant=()=>'.legacy'")
   const fixture=readFileSync('scripts/fixtures/exam-mixed.pdf.b64','utf8').trim();
   await js(`(()=>{const f=document.querySelector('[data-ei-upload]'),dt=new DataTransfer();
    dt.items.add(new File([Uint8Array.from(atob('${fixture}'),c=>c.charCodeAt(0))],'mixed.pdf',{type:'application/pdf'}));
    f.elements.file.files=dt.files;f.elements.source.value='Synthetic PDF';f.elements.confirm.checked=true;f.requestSubmit();})()`);
   await until("document.querySelector('[data-ei-msg]')?.innerText.includes('已自动保存待审核')",1200);
   await until("!!document.querySelector('[data-ei-original-text]') && !!document.querySelector('[data-ei-revised-text]')");
+  if(width===390)assert.ok(await js("performance.getEntriesByType('resource').some(x=>x.name.endsWith('/ocr/pdf/pdf.legacy.js'))"))
   await js("document.querySelector('[data-ei-preview]').click()");
   await until("document.querySelector('[data-ei-original-canvas]')?.hidden===false");
   assert.ok(await js("document.querySelector('[data-ei-original-canvas]').width>0"));
