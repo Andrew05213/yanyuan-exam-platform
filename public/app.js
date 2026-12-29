@@ -7,7 +7,7 @@ const $=s=>document.querySelector(s);
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const allQuestions=p=>p.sections.flatMap(s=>s.blocks.flatMap(b=>b.questions));
 const allPapers=()=>[...bank.papers,...(bank.archivedPapers||[])];
-const names={'library-center':'统一资料库','task-center':'任务中心',today:'今日学习',reviews:'复习队列',admissions:'保送择校',projects:'研究项目','knowledge-graph':'知识图谱',references:'学术文献','deep-research':'AI 深度研究','research-results':'研究成果','exam-imports':'试卷导入',community:'共享题库',schools:'学校中心',studio:'组卷工作台',oral:'口试训练',saved:'学习档案',mistakes:'错题库',writing:'作文与翻译',library:'三科模拟卷',sources:'原始样卷',blueprint:'题型蓝图',records:'旧版本机记录'};
+const names={...StudyRoutes.studyLabels};
 let toastTimer;
 function toast(message){$('#toast').textContent=message;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),3200)}
 function persist(snapshot=practice){
@@ -84,16 +84,9 @@ function route(){openStudyDestination(location.hash||'#today',false)}
 function navigate(view,setHash=true){openStudyDestination('#'+view,setHash)}
 
 function renderSectionNavigation(view){
-  const groups=[
-    ['招生与择校','ejiri','骏州江尻',56988,[['admissions','保送信息与择校'],['schools','学校中心']]],
-    ['笔试工作区','ejiri','骏州江尻',56988,[['studio','组卷与题库'],['exam-imports','试卷导入'],['community','共享题库'],['library','模拟卷'],['standards','考试标准'],['sources','原始样卷'],['blueprint','题型蓝图']]],
-    ['专项训练','ejiri','骏州江尻',56988,[['oral','口试训练'],['writing','作文与翻译'],['mistakes','错题复习']]],
-    ['研究工作台','bridge','河景与桥',54349,[['projects','研究项目'],['references','学术文献'],['deep-research','AI 深度研究'],['research-results','研究成果'],['/reading-notes','研究笔记']]],
-    ['我的资料','bridge','河景与桥',54349,[['library-center','统一资料库'],['saved','学习档案'],['knowledge-graph','知识图谱'],['task-center','任务中心'],['report','学习报告'],['feedback','质量反馈'],['records','旧版练习']]]
-  ];
   const header=document.querySelector('#workspace-section');
   if(!header)return;
-  const group=groups.find(([, , , ,items])=>items.some(([id])=>id===view));
+  const group=StudyRoutes.sectionFor(view);
   header.hidden=!group;
   if(!group)return;
   const [title,art,work,objectId,items]=group;
@@ -108,7 +101,7 @@ function renderSectionNavigation(view){
     nav.replaceChildren();
     for(const [id,label] of items){
       const link=document.createElement('a');
-      link.href=id.startsWith('/')?id:'#'+id;
+      link.href=StudyRoutes.workspaceHref(id, 'study');
       link.dataset.sectionView=id;
       link.textContent=label;
       nav.append(link);

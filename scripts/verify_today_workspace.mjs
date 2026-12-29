@@ -1,3 +1,4 @@
+import { renderStudy } from './render-study-test.mjs'
 // Test owner-scoped summary and static page contract without production access.
 import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
@@ -223,6 +224,7 @@ try{
  const ctx=vm.createContext({escapeHTML:s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),encodeURIComponent});
  vm.runInContext(read('public/workflow-app.js'),ctx);
  vm.runInContext(read('public/today.js'),ctx);ctx.fixture={...a.body,due:[{id:'note_test',title:'<script>bad</script>',reviewOn:today}]};
- const rendered=vm.runInContext('Today.summary(fixture)',ctx);assert.ok(rendered.includes('&lt;script&gt;'));assert.ok(!rendered.includes('<script>'));assert.ok(rendered.includes('/reading-notes#note/note_test'));assert.ok(rendered.includes('#mistake/error-A'));
+ const flow=vm.runInContext('StudyFlow',ctx);
+ const rendered=renderStudy('Records',{data:ctx.fixture,kinds:flow.kindNames(),recordLink:r=>flow.recordLink(r)});assert.ok(rendered.includes('&lt;script&gt;'));assert.ok(!rendered.includes('<script>'));assert.ok(rendered.includes('/reading-notes#note/note_test'));assert.ok(rendered.includes('#mistake/error-A'));
  console.log('PASS: today summary ownership, calendar and counts, metadata-only response, escaped UI, navigation and gateway route.');
 }finally{await mf.dispose();await upstream.close();}

@@ -12,11 +12,9 @@
   "app/api/question-bank/route.ts @typescript-eslint/no-explicit-any": 2,
   "app/api/study-plans/route.ts @typescript-eslint/no-explicit-any": 3,
   "app/api/study-plans/route.ts @typescript-eslint/no-unused-vars": 1,
-  "app/humanities/comparison.tsx @typescript-eslint/no-explicit-any": 27,
   "app/humanities/literary.tsx @typescript-eslint/no-explicit-any": 2,
   "app/humanities/parallel-client.ts @typescript-eslint/no-explicit-any": 1,
   "app/humanities/save-material.tsx @typescript-eslint/no-explicit-any": 2,
-  "app/literature/atlas/project-link.tsx @typescript-eslint/no-explicit-any": 2,
   "app/literature/dictation.tsx @typescript-eslint/no-explicit-any": 3,
   "app/mcp/route.ts @typescript-eslint/no-explicit-any": 2,
   "components/ui/combobox.tsx @typescript-eslint/no-unused-vars": 1,
@@ -118,11 +116,5 @@
   "public/workspace-shell.js no-unused-vars": 1,
   "public/writing-workspace.js no-unused-vars": 1,
   "public/writing.js no-unused-vars": 1,
-  "public/written-attempt.js no-unused-vars": 1,
-  "scripts/verify_ai_grading.mjs no-unused-vars": 1,
-  "scripts/verify_deep_research.mjs no-unused-vars": 9,
-  "scripts/verify_difficulty.mjs no-unused-vars": 1,
-  "scripts/verify_exam_imports.mjs no-unused-vars": 12,
-  "scripts/verify_merge_features.mjs no-unused-vars": 1,
-  "scripts/verify_ui_flows.mjs no-unused-vars": 1
+  "public/written-attempt.js no-unused-vars": 1
 }

@@ -5,6 +5,7 @@ const root=new URL('../',import.meta.url);
 const bank=JSON.parse(fs.readFileSync(new URL('public/bank.json',root),'utf8'));
 const source=fs.readFileSync(new URL('public/app.js',root),'utf8');
 const context=vm.createContext({StudySession:{markerValue:()=>null,current:()=>true},fetch:()=>new Promise(()=>{}),AbortController,structuredClone,Date,JSON,Number,Math,Set,Object,Array,String,Error,localStorage:{setItem(){}},window:{scrollTo(){}},setTimeout:()=>0,clearTimeout(){}});
+vm.runInContext(fs.readFileSync(new URL('public/study-navigation.js',root),'utf8'),context);
 vm.runInContext(fs.readFileSync(new URL('public/study-scoring.js',root),'utf8'),context);
 let serial=0
 context.Hub={id:()=> 'fixed-test-'+(++serial)}

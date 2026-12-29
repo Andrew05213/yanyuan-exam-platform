@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFileSync,readdirSync} from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
 const require=createRequire(import.meta.url);
 const {Miniflare}=require(createRequire(require.resolve('wrangler')).resolve('miniflare'));
 const root=path.resolve(import.meta.dirname,'..');

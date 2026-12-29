@@ -49,7 +49,7 @@ function fakeQuestion(result){
 function fakeResearch(result){mock.get('https://api.deepseek.com').intercept({path:'/chat/completions',method:'POST'}).reply(()=>{state.researchCalls++;return {statusCode:200,data:JSON.stringify({choices:[{finish_reason:'stop',message:{content:JSON.stringify(result)}}],usage:{prompt_tokens:100,prompt_cache_hit_tokens:40,completion_tokens:20}})};});}
 const server=path.resolve('dist/server');
 const modules=['index.js',...readdirSync(server,{recursive:true}).filter(f=>/\.m?js$/.test(f)&&f!=='index.js')];
-const mf=new Miniflare({modules:modules.map(f=>({type:'ESModule',path:path.join(server,f)})),modulesRoot:server,compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],d1Databases:['DB'],r2Buckets:['BUCKET'],bindings:{ADMIN_USER_IDS:'qa-browser-admin',AI_CREDENTIALS_ENCRYPTION_KEY:randomBytes(32).toString('base64')},fetchMock:mock});
+const mf=new Miniflare({cf:false,modules:modules.map(f=>({type:'ESModule',path:path.join(server,f)})),modulesRoot:server,compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],d1Databases:['DB'],r2Buckets:['BUCKET'],bindings:{ADMIN_USER_IDS:'qa-browser-admin',AI_CREDENTIALS_ENCRYPTION_KEY:randomBytes(32).toString('base64')},fetchMock:mock});
 const userdir=mkdtempSync(path.join(tmpdir(),'admissions-chrome-'));
 let chrome,socket,browserWs;
 const ownProcessGroup=process.platform!=='win32';
@@ -134,10 +134,31 @@ try{
  const [page]=await (await fetch('http://'+new URL(ws).host+'/json/list')).json();
  socket=new WebSocket(page.webSocketDebuggerUrl);await once(socket,'open');
  let serial=0;const pending=new Map();
- socket.onmessage=({data})=>{const r=JSON.parse(data);if(r.id)pending.get(r.id)?.(r);};
+ const failPending=message=>{
+  for(const task of pending.values())task.reject(Error(message+' during '+task.method))
+ }
+ socket.onclose=()=>failPending('Chromium debugging socket closed')
+ socket.onmessage=({data})=>{
+  const r=JSON.parse(data)
+  if(r.method==='Inspector.targetCrashed')failPending('Chromium renderer crashed')
+  if(r.id)pending.get(r.id)?.resolve(r)
+ }
  async function send(method,params={}){
-  const id=++serial;const response=new Promise(resolve=>pending.set(id,resolve));socket.send(JSON.stringify({id,method,params}));
-  try{const r=await response;if(r.error)throw Error(r.error.message);return r.result;}finally{pending.delete(id);}
+  if(socket.readyState!==WebSocket.OPEN)throw Error('Chromium connection unavailable for '+method)
+  const id=++serial
+  let timer
+  try{
+   const r=await new Promise((resolve,reject)=>{
+    pending.set(id,{method,resolve,reject})
+    timer=setTimeout(()=>reject(Error('Chromium command timed out: '+method)),60000)
+    socket.send(JSON.stringify({id,method,params}))
+   })
+   if(r.error)throw Error(r.error.message)
+   return r.result
+  }finally{
+   clearTimeout(timer)
+   pending.delete(id)
+  }
  }
  async function js(expression,userGesture=false){const r=await send('Runtime.evaluate',{expression,returnByValue:true,userGesture});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value;}
  async function until(expr,attempts=120){for(let i=0;i<attempts;i++){try{if(await js(expr))return;}catch(e){if(!/Inspected target navigated or closed|Execution context was destroyed|Cannot find context with specified id/.test(String(e.message)))throw e;}await new Promise(r=>setTimeout(r,100));}throw Error('Timed out: '+expr+' '+await js('document.body.innerText.slice(-900)'));}

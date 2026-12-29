@@ -1,3 +1,4 @@
+import { renderStudy } from './render-study-test.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
@@ -67,7 +68,9 @@ const context = vm.createContext({
 })
 for (const name of ['study-agenda', 'workflow-app', 'today'])
   vm.runInContext(readFileSync('public/' + name + '.js', 'utf8'), context)
-const { StudyFlow, Today } = vm.runInContext('({StudyFlow,Today})', context)
+const StudyFlow = vm.runInContext('StudyFlow', context)
+const opening = (data, local) =>
+  renderStudy('Opening', { data, local, fmt: String, member: context.PublicApp.session.authenticated })
 const values = new Map([
   [StudyFlow.draftKey('one'), JSON.stringify(raw)],
   [StudyFlow.draftKey('two'), JSON.stringify({ ...raw, pending: null, updatedAt: 19 })],
@@ -87,19 +90,56 @@ context.sessionStorage = {
 }
 assert.equal(StudyFlow.latestDraft(null).title, '本页')
 assert.equal(StudyFlow.latestDraft(null).pending, false)
-assert.match(Today.opening(null, StudyFlow.latestDraft(null)), /冲突副本/)
+assert.match(opening(null, StudyFlow.latestDraft(null)), /冲突副本/)
 context.sessionStorage = { length: 1, key: () => fork, getItem: () => '{bad' }
 assert.equal(StudyFlow.latestDraft(null).id, 'two')
-const html = Today.opening(null, { ...pending, title: '<img src=x>' })
+const html = opening(null, { ...pending, title: '<img src=x>' })
 assert.match(html, /核对交卷回执/)
 assert.match(html, /停在第 4 题/)
 assert.match(html, /标记 2 题/)
 assert.doesNotMatch(html, /<img|PRIVATE_/)
-assert.match(Today.opening({ resume: fixture({}) }, null), /云端草稿/)
-assert.match(Today.opening({ latestPacket: { id: 'ok', title: '卷' } }, null), /最近的训练卷/)
+assert.match(opening({ resume: fixture({}) }, null), /云端草稿/)
+assert.match(opening({ latestPacket: { id: 'ok', title: '卷' } }, null), /最近的训练卷/)
 context.PublicApp.session.authenticated = false
 assert.equal(StudyFlow.latestDraft(null), null)
-assert.match(Today.opening(null, null), /#library/)
+assert.match(opening(null, null), /#library/)
+const shortcuts = renderStudy('StudyPaths', {})
+for (const target of ['studio', 'oral', 'saved', 'schools', 'exam-imports', 'mistakes', 'report']) {
+  assert.ok(shortcuts.includes('href="#' + target + '"'))
+}
+assert.equal((shortcuts.match(/<article/g) || []).length, 3)
+const research = renderStudy('WorkspaceLinks', {
+  items: [
+    ['today', '首页'],
+    ['projects', '研究项目'],
+    ['notes', '笔记'],
+  ],
+  current: 'notes',
+})
+assert.match(research, /href="\/#today"/)
+assert.match(research, /href="\/#projects"/)
+assert.match(research, /href="\/reading-notes" aria-current="page"/)
+const agenda = renderStudy('Plan', { day: { ...day, truncated: true } })
+assert.match(agenda, /完成 1\/5 项/)
+assert.match(agenda, /href="#mistake\/c"/)
+assert.match(agenda, /data-learn-jump="study-planner-root"/)
+assert.doesNotMatch(agenda, /untrusted|javascript/i)
+assert.match(renderStudy('Plan', { day: null }), /前往重试/)
+const visits = []
+const bridge = vm.runInContext('Today', context)
+bridge.view = { plan: (row) => visits.push(row), leave: () => visits.push('leave') }
+bridge.date = date
+bridge.plan({ date: '2026-12-31', plan: { tasks }, candidates: reviews })
+bridge.plan({ date, plan: { tasks }, candidates: reviews })
+bridge.planFailed('2026-12-31')
+bridge.planFailed(date)
+bridge.leave()
+bridge.plan({ date, plan: { tasks }, candidates: reviews })
+assert.deepEqual(
+  visits.map((row) => row?.total ?? row),
+  [5, null, 'leave'],
+)
+assert.equal(bridge.date, null)
 console.log(
   'PASS: real home rendering, pending receipt before later work, owner-only summaries, agenda states, unsafe links, time, draft position and flag counts.',
 )

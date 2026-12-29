@@ -1,6 +1,9 @@
+export { activeModule, sectionFor, studyLabels, workspaceHref } from './workspace-navigation.ts'
+
 // The hash is the compatibility boundary for bookmarks, study tabs, and
 // handoffs from literature. Data requirements belong to destinations.
 export type Feature =
+  | 'homeView'
   | 'admissions'
   | 'directory'
   | 'studioView'
@@ -39,7 +42,7 @@ function register(names: string[], data: Resource[] = [], personal = false) {
     pages[path] = { path, data, private: personal }
   }
 }
-register(['today'])
+register(['today'], ['homeView'])
 register(['admissions'], ['admissions'], true)
 register(['library-center', 'task-center'], ['centers'], true)
 register(['projects'], ['projects'], true)
@@ -71,7 +74,8 @@ register(['reviews'], ['reviewQueue'], true)
 
 type Session = { authenticated: boolean }
 export function resolve(raw: string, session: Session, currentPacket?: string) {
-  const target = raw.replace(/^#/, '') || 'today'
+  // Keep /# and /index.html# handoffs equivalent to in-page bookmarks.
+  const target = raw.replace(/^(?:\/(?:index\.html)?)?#/, '') || 'today'
   const parts = target.split('/')
   const key = parts[0]
   const page = pages[key]
@@ -126,7 +130,7 @@ export function resolve(raw: string, session: Session, currentPacket?: string) {
       parts: ['today'],
       deep: false,
       gate: false,
-      data: [] as Resource[],
+      data: pages.today.data,
       unknown: true,
     }
   const owned =

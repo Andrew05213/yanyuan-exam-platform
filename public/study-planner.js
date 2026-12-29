@@ -94,12 +94,7 @@ const StudyPlanner = {
       this.render()
     } catch (err) {
       if (run !== this.serial || ctrl.signal.aborted || !root.isConnected) return
-      if (typeof Today !== 'undefined' && date === Today.date) {
-        const day = document.getElementById('learn-day')
-        if (day)
-          day.innerHTML =
-            '<h2>今日安排</h2><p>计划暂时无法读取。其他训练仍可使用。</p><button class="learn-jump" type="button" data-learn-jump="study-planner-root">前往重试 ↘</button>'
-      }
+      if (typeof Today !== 'undefined') Today.planFailed(date)
       root.innerHTML =
         '<div class="today-panel"><p class="sp-error">' +
         escapeHTML(err.message || '读取失败') +
