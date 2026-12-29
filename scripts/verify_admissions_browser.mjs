@@ -525,6 +525,46 @@ try{
      assert.equal(await js("window.__legacyFile.endsWith('.json')&&PracticeStorage.decode(window.__legacyJSON,cleanBackup).papers['math-a'].answers['1']==='A'"),true)
      console.log('PASS: lost cloud backup receipt, page reload, exact replay and original version download.')
    }
+   const oralPath='#task/'+(width===390?'pku':'thu')+'/jp-mono/ja'
+   await js("location.hash="+JSON.stringify(oralPath))
+   await until("!!document.querySelector('#hub-answer') && !!document.querySelector('#hub-save-attempt')")
+   await js(`(()=>{
+     const answer=document.getElementById('hub-answer')
+     answer.value='Oral browser fixture'
+     answer.dispatchEvent(new Event('input',{bubbles:true}))
+     document.querySelector('[data-hub=answer-phase]').click()
+     document.querySelector('#hub-task-timer-button').click()
+     const send=window.fetch
+     window.fetch=async(url,opts)=>{
+       const response=await send(url,opts)
+       if(String(url)==='/api/archive'&&opts?.method==='POST'&&response.status===201&&JSON.parse(opts.body).kind==='oral-attempt'){
+         window.fetch=send
+         window.__oralReceipt=(await response.json()).record
+         return Response.json({error:'模拟口试回执丢失'},{status:504})
+       }
+       return response
+     }
+     document.querySelector('#hub-save-attempt').click()
+   })()`)
+   await until("!!window.__oralReceipt && !Hub.busy && document.getElementById('hub-save-status').textContent.includes('模拟口试回执丢失')")
+   const oralId=await js("window.__oralReceipt.id")
+   await js("document.getElementById('hub-answer').value+=' edited'; document.getElementById('hub-answer').dispatchEvent(new Event('input',{bubbles:true}))")
+   await send('Page.reload')
+   await until("!window.__oralReceipt && document.querySelector('#hub-answer')?.value==='Oral browser fixture edited'")
+   assert.equal(await js("Hub.timer.phase==='answer'&&!Hub.timer.running"),true)
+   assert.equal(await js("!!OralAttempt.state(Hub.draft).pending"),true)
+   await js("document.getElementById('hub-save-attempt').click()")
+   await until("!Hub.busy && Hub.draft.meta?.revision===1 && Hub.draft.dirty && !OralAttempt.state(Hub.draft).pending")
+   assert.equal(await js("Hub.draft.meta.id"),oralId)
+   assert.equal(await js("document.getElementById('hub-answer').value"),'Oral browser fixture edited')
+   await js("document.getElementById('hub-save-attempt').click()")
+   await until("!Hub.busy && Hub.draft.meta?.revision===2 && !Hub.draft.dirty")
+   assert.equal(await js("Hub.draft.meta.id"),oralId)
+   await js("document.getElementById('oral-saved-link').click()")
+   await until("location.hash.startsWith('#attempt/') && document.querySelector('[data-workspace-kind=attempt]') && document.getElementById('hub-answer')?.value==='Oral browser fixture edited'")
+   assert.equal(await js("Hub.draft.targetLanguageId"),'ja')
+   await screenshot('oral-'+width)
+   console.log('PASS: oral timer, lost receipt, edit while unconfirmed, reload, retry and revision at width '+width)
    await js("location.hash='#task/missing/no-such-item'");
    await until("document.getElementById('screen').textContent.includes('没有找到这份学习资料')");
    if(width===1280){
