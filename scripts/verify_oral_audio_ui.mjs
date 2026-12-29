@@ -9,7 +9,8 @@ class Element{constructor(){this.checked=false;this.disabled=false;this.text='';
 function fixture(){
  const nodes=Object.fromEntries(['#oral-analysis-config','#oral-analysis-consent','#oral-analysis-result','[data-audio-analyze]'].map(k=>[k,new Element()]));
  const draft={audioId:'audio-A',item:{prompt:'Explain the idea',language:'English'},dirty:false,meta:{id:'attempt-A',revision:1}},posts=[],messages=[];
- const ctx=vm.createContext({console,AbortController,setTimeout,clearTimeout,document:{querySelector:k=>nodes[k]},PublicApp:{session:{authenticated:true,userId:'owner-A'}},Hub:{draft,routeToken:1,id:()=> 'request-123456',e:x=>String(x??''),paragraphs:x=>'<p>'+x+'</p>',async saveAttempt(){draft.dirty=false;}},toast:m=>messages.push(m)});
+ const ctx=vm.createContext({console,AbortController,
+  StudySession:{current:()=>true},StudyHome:{clear(node){node.textContent='';}}, setTimeout,clearTimeout,document:{querySelector:k=>nodes[k]},PublicApp:{session:{authenticated:true,userId:'owner-A'}},Hub:{draft,routeToken:1,id:()=> 'request-123456',e:x=>String(x??''),paragraphs:x=>'<p>'+x+'</p>',async saveAttempt(){draft.dirty=false;}},toast:m=>messages.push(m)});
  vm.runInContext(source,ctx);const audio=vm.runInContext('OralAudioAnalysis',ctx);
  audio.config={...config};audio.boundSource=audio.fingerprint(draft);
  audio.json=async(url,options={})=>{if(options.method==='POST'){posts.push(JSON.parse(options.body));return {status:'failed',error:'fixture'};}return url.includes('?')?{status:'none'}:{...config};};

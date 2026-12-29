@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 // deployed account, microphone, LAN gateway, or deployment secret is required.
 const suites=[
  'prepare-today.mjs',
+ 'prepare-study-views.mjs',
  'prepare-study-entry.mjs',
  'check-quality.mjs',
  'verify_browser_bindings.mjs',
@@ -19,6 +20,10 @@ const suites=[
  'verify_study_agenda.mjs',
  'verify_study_navigation.mjs',
  'verify_study_features_loader.mjs',
+ 'verify_ui_research.mjs',
+ 'verify_ui_exams.mjs',
+ 'verify_ui_feedback.mjs',
+ 'verify_ui_progress.mjs',
  'verify_study_scoring.mjs',
  'verify_app.mjs',
  'verify_fixed_attempts.mjs',

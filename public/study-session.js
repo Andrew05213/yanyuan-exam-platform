@@ -36,6 +36,7 @@ const StudySession = (() => {
     if (typeof OfflineWorkspace !== 'undefined') OfflineWorkspace.clearPrivateDrafts?.(expected, true)
     if (typeof OralCapture !== 'undefined') OralCapture.end()
     if (typeof EssayPhotos !== 'undefined') EssayPhotos.leave()
+    if (typeof StudyHome !== 'undefined') StudyHome.clear?.()
     // Drop UI immediately. Do not let unload handlers repopulate cleared drafts.
     window.addEventListener('beforeunload', (event) => event.stopImmediatePropagation(), true)
     document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close())

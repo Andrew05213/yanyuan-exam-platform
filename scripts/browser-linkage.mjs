@@ -11,7 +11,7 @@ export function studySources() {
   const features = readFileSync('public/study-features.js', 'utf8')
   for (const [, name] of features.matchAll(/['"]([a-z0-9-]+\.js)\?v=[a-f0-9]{12}['"]/g)) {
     // The separately bundled React entry has no free application variables.
-    if (name !== 'study-home.js') names.add(name)
+    if (name !== 'study-home.js' && !name.startsWith('study-view-')) names.add(name)
   }
   return new Map([...names].map(name => {
     const path = resolve('public', name)

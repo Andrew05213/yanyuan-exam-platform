@@ -1,4 +1,5 @@
 import { entryBytes } from './prepare-study-entry.mjs'
+import { buildView } from './prepare-study-views.mjs'
 import { buildHome } from './prepare-today.mjs'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -22,9 +23,11 @@ for (const path of [
       const bytes =
         file === 'study-home.js'
           ? buildHome()
-          : file.startsWith('study-entry/')
-            ? entryBytes(file)
-            : readFileSync('public/' + file)
+          : file.startsWith('study-view-')
+            ? buildView(file.slice('study-view-'.length, -3))
+            : file.startsWith('study-entry/')
+              ? entryBytes(file)
+              : readFileSync('public/' + file)
       const digest = createHash('sha256').update(bytes).digest('hex')
       return prefix + file + '?v=' + digest.slice(0, 12)
     },

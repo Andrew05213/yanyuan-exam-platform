@@ -154,7 +154,7 @@ var StudyRoutes = (() => {
     "catalog",
     "studioView"
   ];
-  var attempts = ["schools", "workflows"];
+  var attempts = ["schools", "workflows", "packetView"];
   var pages = /* @__PURE__ */ Object.create(null);
   function register(names, data = [], personal = false) {
     for (const path of names) {

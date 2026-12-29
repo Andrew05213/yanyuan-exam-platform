@@ -54,5 +54,6 @@ yarn-error.log*
 /public/ocr/
 /public/literature-app/
 /public/study-home.js
+/public/study-view-*.js
 
 /public/study-entry/

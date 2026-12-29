@@ -29,23 +29,21 @@ const QualityUI={
   try{const params=new URLSearchParams(admin?{admin:'1'}:{});if(more&&this.cursor){params.set('beforeTime',this.cursor.time);params.set('beforeId',this.cursor.id);}const data=await StudyFlow.request('/api/feedback?'+params);if(token!==Hub.routeToken||!$('#quality-feedback-list'))return;this.feedbackRows=[...new Map([...this.feedbackRows,...data.records].map(r=>[r.id,r])).values()];this.cursor=data.next;this.renderFeedback();$('#quality-more').hidden=!data.next;}catch(e){if(token===Hub.routeToken)Hub.errorPage(e.message);}finally{if(token===this.feedbackToken)this.loading=false;}
  },
  renderFeedback(){const e=this.e;$('#quality-feedback-list').innerHTML=this.feedbackRows.length?this.feedbackRows.map(r=>'<article class="hub-panel flow-space"><h2>'+e(r.title)+' · '+(r.kind==='paper'?'整卷评价':'第 '+e(r.payload.questionId)+' 题')+'</h2><p>'+e({open:'待处理',resolved:'已处理',declined:'暂不采纳'}[r.status])+' · '+Hub.dateText(r.updatedAt,true)+'</p>'+(r.kind==='paper'?'<p>质量 '+e(r.payload.rating)+'/5 · 难度'+e({easy:'偏易',suitable:'适中',hard:'偏难'}[r.payload.difficulty])+'</p>':'<p>问题类型：'+e({answer:'答案',analysis:'解析',difficulty:'难度',format:'题型结构',wording:'表述排版',other:'其他'}[r.payload.category])+'</p><details><summary>提交时的题目快照</summary><pre class="quality-snapshot">'+e(JSON.stringify(r.payload.questionSnapshot,null,2))+'</pre></details>')+Hub.paragraphs(r.payload.comment||'未填写补充意见')+(r.adminNote?'<div class="notice">管理员处理说明：'+e(r.adminNote)+'</div>':'')+(this.feedbackAdmin?'<p class="hub-form-note">反馈人：'+e(r.ownerId)+' · 版本：'+e(r.payload.version)+'</p><label>处理说明<textarea rows="3" maxlength="2000" id="note-'+e(r.id)+'">'+e(r.adminNote)+'</textarea></label><div class="toolbar">'+[['resolved','标记已处理'],['declined','暂不采纳'],['open','重新打开']].map(([status,label])=>'<button class="btn secondary" data-quality="handle" data-id="'+e(r.id)+'" data-status="'+status+'">'+label+'</button>').join('')+'</div>':'')+'</article>').join(''):'<div class="hub-panel">暂无反馈。完成试卷后可提交整卷评价，也可逐题报告问题。</div>';},
- referenceSection(rows){
-  if(!rows?.length)return '';
-  const e=this.e;
-  return '<section class="hub-panel"><h2>结合错题阅读</h2>'+rows.map(row=>'<article><h3>'+e(row.subject)+' · '+e(row.tag)+'</h3><p>'+e(row.uniqueWrong)+' 道不同错题匹配此知识点。</p><ul>'+row.materials.map(m=>'<li><a href="'+e(m.href)+'">'+e(m.title)+'</a></li>').join('')+'</ul><p>'+row.sources.map((r,i)=>'<a href="#'+(r.kind==='error-set'?'mistake/':'attempt/')+encodeURIComponent(r.id)+'">作答依据 '+(i+1)+'</a>').join(' · ')+'</p></article>').join('')+'</section>';
- },
  async report(){
   if(!PublicApp.session.authenticated){PublicApp.gate('登录后查看个人报告');return}
   const token=++Hub.routeToken, active=()=>token===Hub.routeToken&&StudySession.current()
   this.lastReport=null
-  $('#screen').innerHTML='<div class="loading" role="status">正在整理个人错题与复习记录…</div>'
+  StudyHome.show($('#screen'),StudyProgress.ProgressMessage,{text:'正在整理个人错题与复习记录…'})
   try {
     const r=await StudyFlow.request('/api/learning-report')
     if(!active())return
     this.lastReport=r
     ReportWorkspace.render(r)
   }catch(error){
-    if(active())Hub.errorPage(error.message)
+    if(active()){
+      StudyHome.clear($('#screen'))
+      Hub.errorPage(error.message)
+    }
   }
  },
  async click(event){const b=event.target.closest('[data-quality]');if(!b)return;const action=b.dataset.quality;

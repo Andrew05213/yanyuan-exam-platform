@@ -8,6 +8,7 @@ function openStudyDestination(hash, push) {
   WorkTabs.before(next)
   if (currentView === 'studio' && typeof TierStudio !== 'undefined') TierStudio.leave?.()
   Today.leave()
+  if (typeof ResearchProjects !== 'undefined') ResearchProjects.leave?.()
   if (typeof KnowledgeGraph !== 'undefined') KnowledgeGraph.leave()
   if (typeof References !== 'undefined') References.leave()
   if (typeof DeepResearch !== 'undefined') DeepResearch.leave()
@@ -18,6 +19,7 @@ function openStudyDestination(hash, push) {
     pauseAll()
     FixedWorkspace.leave()
   }
+  if (typeof StudyHome !== 'undefined') StudyHome.clear?.(document.getElementById('screen'))
   currentPaper = null
   if (push && location.hash !== next) history.pushState(null, '', next)
   return StudyResources.show(destination, presentStudyDestination)

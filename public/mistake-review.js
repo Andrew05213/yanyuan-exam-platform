@@ -1,6 +1,5 @@
 'use strict'
 const MistakeReview = (() => {
-  const e = (value) => Hub.e(value)
   const clone = (x) => JSON.parse(JSON.stringify(x))
   const idOk = (id) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,90}$/.test(id)
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
@@ -80,6 +79,9 @@ const MistakeReview = (() => {
       revision: old && old.reflection !== (p.reflection || '') ? old.revision : record.revision,
       pending: old?.pending || null,
       latest: null,
+      mounted: false,
+      result: '',
+      reflectionStatus: '',
     }
     ui.record = record
     ui.reviewMeta = null
@@ -105,36 +107,42 @@ const MistakeReview = (() => {
       })
     display()
   }
+  function mount() {
+    if (!current(active)) return
+    active.mounted = true
+    display()
+  }
   function display() {
     const s = active
-    if (!current(s)) return
-    const label = $('#review-warning')
-    if (label)
-      label.textContent = [
-        s.slot.warning,
-        s.pending ? '上次交卷尚未确认。重试只发送当时的答案，后续修改保留。' : '',
-        s.revision !== s.record.revision ? '云端复盘有更新，本机内容可导出。' : '',
-      ]
-        .filter(Boolean)
-        .join(' ')
-    const submit = $('[data-flow="submit-redo"]')
-    if (submit) {
-      submit.disabled = !!s.sending
-      submit.textContent = s.sending ? '正在确认…' : s.pending ? '重试上次提交' : '核对并另存本轮复习'
-    }
-    const conflict = $('#review-compare')
-    if (conflict) {
-      conflict.hidden = s.revision === s.record.revision
-      if (!conflict.hidden)
-        conflict.querySelector('blockquote').textContent = s.record.payload.reflection || '云端暂无复盘。'
-    }
-    const count = $('#review-progress')
-    if (count)
-      count.textContent =
-        Object.values(s.ui.redoAnswers).filter((v) => v.trim()).length +
-        ' / ' +
-        s.record.payload.entries.length +
-        ' 题已答'
+    if (!current(s) || !s.mounted) return
+    const { ui, record } = s
+    const conflict = s.revision !== record.revision
+    const warning = [
+      s.slot.warning,
+      s.pending ? '上次交卷尚未确认。重试只发送当时的答案，后续修改保留。' : '',
+      conflict ? '云端复盘有更新，本机内容可导出。' : '',
+    ].filter(Boolean).join(' ')
+    StudyHome.show($('#screen'), StudyProgress.MistakeRecord, {
+      key: s.token + ':' + record.id,
+      id: record.id,
+      snapshot: record.payload,
+      feedback: entry => WorkflowEngine.feedback(entry, StudyFlow.data),
+      redo: ui.redo,
+      answers: { ...ui.redoAnswers },
+      warning,
+      cloud: conflict ? record.payload.reflection || '云端暂无复盘。' : undefined,
+      blocked: s.slot.blocked,
+      sending: !!s.sending,
+      pending: !!s.pending,
+      latest: s.latest?.id,
+      result: s.result,
+      reflection: s.reflection,
+      reflectionStatus: s.reflectionStatus,
+      saving: !!s.saving,
+      onAction: (action, index) => current(s) && ui.act(action, index),
+      onAnswer: (id, value) => current(s) && ui.answer(id, value),
+      onNote: value => current(s) && note(value),
+    })
   }
   async function submit() {
     const s = active
@@ -143,11 +151,10 @@ const MistakeReview = (() => {
       p = r.payload,
       ui = s.ui
     const message = (text) => {
-      if (current(s)) {
-        const status = $('#mistake-redo-result')
-        if (status) status.textContent = text
-        else toast(text)
-      }
+      if (!current(s)) return
+      s.result = text
+      if (ui.redo) display()
+      else toast(text)
     }
     if (!s.pending) {
       try {
@@ -199,11 +206,6 @@ const MistakeReview = (() => {
       if (fresh && ui.redo) navigate('attempt/' + meta.id)
       else {
         message('上一轮已保存。本页新作答会另存一轮。')
-        const link = $('#review-latest')
-        if (link) {
-          link.href = '#attempt/' + meta.id
-          link.hidden = false
-        }
       }
     } catch (error) {
       if (current(s)) {
@@ -222,32 +224,35 @@ const MistakeReview = (() => {
   async function reflect() {
     const s = active
     if (!current(s) || s.saving || Hub.busy) return
-    const label = $('#mistake-reflection-status'),
-      draft = $('#mistake-reflection')
-    if (!label || !draft) return
+    const draft = $('#mistake-reflection')
+    if (!draft) return
     s.reflection = draft.value
     const original = s.record
     const payload = { ...original.payload, reflection: s.reflection }
-    const here = () => current(s) && label === $('#mistake-reflection-status')
+    const here = () => current(s) && draft === $('#mistake-reflection')
+    const status = text => {
+      s.reflectionStatus = text
+      if (here()) display()
+    }
     if (s.reflection === (original.payload.reflection || '')) s.revision = original.revision
     if (s.revision !== original.revision) {
-      label.textContent = '云端版本已变化。保留本机复盘，请先导出并对照。'
+      status('云端版本已变化。保留本机复盘，请先导出并对照。')
       return
     }
     if (s.reflection === (original.payload.reflection || '')) {
-      label.textContent = '当前复盘已保存。'
+      status('当前复盘已保存。')
       return
     }
     checkpoint()
     s.saving = true
-    label.textContent = '正在保存复盘…'
+    status('正在保存复盘…')
     try {
       const meta = await Hub.store('error-set', original.schoolId, original.title, payload, original)
       if (!current(s)) return
       s.revision = meta.revision
       s.ui.record = s.record = { ...original, ...meta, payload }
       if (here())
-        label.textContent =
+        s.reflectionStatus =
           s.reflection === payload.reflection
             ? '复盘已保存，初答未变。'
             : '已保存上一版，最近修改保留在本机。'
@@ -267,7 +272,7 @@ const MistakeReview = (() => {
         } catch {}
       }
       if (here())
-        label.textContent =
+        s.reflectionStatus =
           s.revision === s.record.revision && s.reflection === (s.record.payload.reflection || '')
             ? '当前复盘已保存。'
             : error.message
@@ -281,74 +286,45 @@ const MistakeReview = (() => {
     const s = active
     if (!current(s) || s.saving || s.revision === s.record.revision) return
     s.revision = s.record.revision
+    s.reflectionStatus = '已核对当前云端版本，编辑后点保存复盘。'
     checkpoint()
-    const label = $('#mistake-reflection-status')
-    if (label) label.textContent = '已核对当前云端版本，编辑后点保存复盘。'
   }
   function answerPage(record) {
     const p = record.payload
     if (!idOk(p.parentId)) throw Error('原错题档案编号不完整。')
-    const questions = p.packet?.blocks?.flatMap((block) => block.questions || []) || []
-    const head = `<header class="exam-header"><div><h1>本轮复习记录</h1><div class="meta">${e(record.title)} · ${e(Hub.dateText(record.createdAt, true))}</div></div></header>`
-    const links = `<div class="toolbar"><a class="btn primary" href="#mistake/${e(p.parentId)}/redo">再练一轮</a><a class="btn secondary" href="#mistake/${e(p.parentId)}">首次记录与解析</a><a class="text-link" href="/?reviewError=${encodeURIComponent(p.parentId)}#today">安排复习</a></div>`
-    let body = ''
-    try {
-      const score = StudyScoring.reviewScore(
-        questions.map((q) => ({ qid: q.id, question: q })),
-        p.answers,
-        p.packet.subject,
-      )
-      const legacy = p.reviewVersion === undefined
-      const excluded =
-        legacy && !p.packet.subject && questions.some((q) => ['fill', 'order'].includes(q.kind))
-      const summary = excluded
-        ? '旧复习快照缺少科目。原始作答可查，请返回原题核实填空或排序结果。'
-        : '答对 ' + score.correct + ' · 答错 ' + score.wrong + ' · 未答 ' + score.unanswered
-      body = `<p class="review-summary">${e(summary)}</p><p class="hub-form-note">已交卷，以下为本轮保存的题目和答案。再次练习会另建记录。</p>
-      ${questions
-        .map((q, index) => {
-          const row = score.details[index],
-            answer = String(p.answers[row.id] || '').trim()
-          const choices = Array.isArray(q.options)
-            ? q.options
-                .map(
-                  (option, i) =>
-                    `<li>${e('ABCD'[i])} · ${Hub.safeRich(q.optionsHtml?.[i] || e(option))}</li>`,
-                )
-                .join('')
-            : q.paragraphs
-              ? Object.entries(q.paragraphs)
-                  .map(([k, v]) => '<li>' + e(k) + ' · ' + e(v) + '</li>')
-                  .join('')
-              : ''
-          return `<article class="hub-panel flow-space"><div class="review-head"><h2>第 ${e(row.id)} 题</h2><strong>${!answer ? '未答' : excluded ? '待核对' : row.result ? '正确' : '待订正'}</strong></div><p>${Hub.safeRich(q.stemHtml || e(q.stem))}</p>
-            ${choices ? '<ul>' + choices + '</ul>' : ''}
-            <p>本轮作答 · ${e(answer || '未答')}</p>
-            <p>参考答案 · ${e(Array.isArray(q.accepted) ? q.accepted.join(' / ') : q.answer)}</p>
-            <p>${Hub.safeRich(q.analysisHtml || e(q.analysis))}</p></article>`
-        })
-        .join('')}`
-    } catch {
-      body = '<p class="notice">旧快照结构不足以重新核对，已保留原件。可导出档案或返回原错题组。</p>'
-    }
-    $('#screen').innerHTML =
-      `<div class="review-sheet"><a class="back-link" href="#saved">← 学习档案</a>${head}${links}<button class="text-link" id="review-file">导出本轮原件</button>${body}</div>`
     const owner = PublicApp.session.userId,
       token = Hub.routeToken
-    $('#review-file').onclick = () => {
-      if (token === Hub.routeToken && owner === PublicApp.session.userId && StudySession.current())
-        Hub.download('复习记录.json', JSON.stringify(record, null, 2), 'application/json')
+    const props = {
+      title: record.title,
+      date: Hub.dateText(record.createdAt, true),
+      parent: p.parentId,
+      questions: [],
+      onDownload: () => {
+        if (token === Hub.routeToken && owner === PublicApp.session.userId && StudySession.current())
+          Hub.download('复习记录.json', JSON.stringify(record, null, 2), 'application/json')
+      },
     }
+    try {
+      const questions = p.packet?.blocks?.flatMap(block => block.questions || []) || []
+      const score = StudyScoring.reviewScore(
+        questions.map(q => ({ qid: q.id, question: q })), p.answers, p.packet.subject,
+      )
+      const excluded = p.reviewVersion === undefined && !p.packet.subject &&
+        questions.some(q => ['fill', 'order'].includes(q.kind))
+      props.questions = questions.map((q, index) => {
+        const row = score.details[index], answer = String(p.answers[row.id] || '').trim()
+        const outcome = !answer ? '未答' : excluded ? '待核对' : row.result ? '正确' : '待订正'
+        return { q, id: row.id, answer, outcome }
+      })
+      props.summary = excluded
+        ? '旧复习快照缺少科目。原始作答可查，请返回原题核实填空或排序结果。'
+        : '答对 ' + score.correct + ' · 答错 ' + score.wrong + ' · 未答 ' + score.unanswered
+    } catch {
+      // An incompatible old record is still downloadable without attempting to score it.
+      props.questions = []
+    }
+    StudyHome.show($('#screen'), StudyProgress.ReviewReceipt, props)
     Hub.attemptContext(record.id)
-  }
-  function tools() {
-    const s = active
-    if (!current(s)) return ''
-    return `<div class="review-head"><span id="review-progress"></span>
-      <button class="text-link" data-flow="review-local">导出本机复习草稿</button>
-      ${s.slot.blocked ? '<button class="text-link" data-flow="review-original">导出本机原件</button>' : ''}
-      <a id="review-latest" class="text-link" ${s.latest ? 'href="#attempt/' + e(s.latest.id) + '"' : 'hidden'}>打开已保存的上一轮</a>
-     </div><div id="review-warning" role="status"></div><aside id="review-compare" hidden><b>云端复盘</b><blockquote></blockquote><button type="button" class="btn secondary" data-flow="review-compare">已对照，用当前云端版本作为保存基准</button></aside>`
   }
   function exportDraft(raw) {
     const s = active
@@ -375,7 +351,7 @@ const MistakeReview = (() => {
   return Object.freeze({
     reconcile,
     answerPage,
-    tools,
+    mount,
     exportDraft,
     attach,
     submit,

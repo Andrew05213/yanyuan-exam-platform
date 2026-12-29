@@ -26,53 +26,28 @@ const WritingUI = {
   guestKind: 'writing',
   guestIndex: 0,
   renderGuest() {
-    const kind = this.guestKind,
-      materials = StudyFlow.data[kind === 'writing' ? 'writings' : 'translations'],
-      e = StudyFlow.e
-    const material = materials[this.guestIndex],
-      q = material?.questions[0]
-    $('#screen').innerHTML =
-      `<div class="page-heading"><h1>作文与翻译</h1><p>从公开题库选题、独立作答，再对照写作提纲或参考译文。</p></div>
-  <div class="notice guest-banner">访客作答仅保留在当前网页，刷新或关闭后清空。可下载原稿；登录后可使用拍照录入、AI 批改和云端档案。</div>
-  <section class="hub-panel hub-form"><div class="hub-form-pair">
-  <label>练习类型<select id="guest-writing-kind"><option value="writing" ${kind === 'writing' ? 'selected' : ''}>英语作文</option><option value="translation" ${kind === 'translation' ? 'selected' : ''}>双向笔译</option></select></label>
-  <label>题目<select id="guest-writing-topic">${materials.map((item, i) => `<option value="${i}" ${i === this.guestIndex ? 'selected' : ''}>${e(kind === 'writing' ? item.questions[0]?.prompt || item.title : item.title)}</option>`).join('')}</select></label>
-  </div>${
-    q
-      ? `<article class="guest-writing-prompt"><h2>本题要求</h2>${Hub.paragraphs(q.stem)}${q.text ? Hub.paragraphs(q.text) : ''}<p class="hub-source-note">来源：${e(material.source)}</p></article>
-  <label>我的作答<textarea id="guest-writing-answer" rows="10" maxlength="40000" placeholder="请在这里独立作答"></textarea></label>
-  <div class="toolbar"><button class="btn secondary" type="button" id="guest-writing-download">下载作答</button>${PublicApp.loginLink('登录使用档案与批改')}</div>
-  <details class="hub-reference"><summary>${kind === 'writing' ? '展开写作提纲' : '展开参考译文'}</summary>
-  ${q.reference ? Hub.paragraphs(q.reference) : ''}${q.guide?.length ? `<ol>${q.guide.map((step) => `<li>${e(step)}</li>`).join('')}</ol>` : ''}
-  ${q.learningPoints?.length ? `<ul>${q.learningPoints.map((point) => `<li>${e(point)}</li>`).join('')}</ul>` : ''}${Hub.paragraphs(q.analysis)}</details>`
-      : '<p>暂时没有可用题目。</p>'
-  }</section>`
-    $('#guest-writing-kind').onchange = (event) => {
-      this.guestKind = event.target.value
-      this.guestIndex = 0
-      this.renderGuest()
-      $('#guest-writing-kind').focus()
-    }
-    $('#guest-writing-topic').onchange = (event) => {
-      this.guestIndex = Number(event.target.value)
-      this.renderGuest()
-      $('#guest-writing-topic').focus()
-    }
-    if (!q) return
-    const answer = $('#guest-writing-answer'),
-      download = $('#guest-writing-download')
-    answer.value = this.guestAnswers.get(material.materialId) || ''
-    download.disabled = !answer.value.trim()
-    answer.oninput = () => {
-      this.guestAnswers.set(material.materialId, answer.value)
-      download.disabled = !answer.value.trim()
-    }
-    download.onclick = () =>
-      Hub.download(
+    const kind = this.guestKind
+    const index = this.guestIndex
+    const materials = StudyFlow.data[kind === 'writing' ? 'writings' : 'translations']
+    const material = materials[index]
+    const question = material?.questions[0]
+    StudyHome.show($('#screen'), StudyFeedback.GuestWriting, {
+      key: kind + ':' + index,
+      kind, index, materials,
+      answer: this.guestAnswers.get(material?.materialId) || '',
+      signin: PublicApp.signin(),
+      onChoice: (next, position) => {
+        this.guestKind = next
+        this.guestIndex = position
+        this.renderGuest()
+      },
+      onAnswer: (text) => this.guestAnswers.set(material.materialId, text),
+      onDownload: (text) => Hub.download(
         '和知AI-访客作答.txt',
-        [q.stem, q.text, '我的作答：\n' + answer.value].filter(Boolean).join('\n\n'),
+        [question.stem, question.text, '我的作答：\n' + text].filter(Boolean).join('\n\n'),
         'text/plain;charset=utf-8',
-      )
+      ),
+    })
   },
   blank() {
     return {
@@ -120,7 +95,8 @@ const WritingUI = {
   async load(id) {
     this.init()
     const token = ++Hub.routeToken
-    $('#screen').innerHTML = '<div class="loading">正在读取原稿、照片与历次批改…</div>'
+    StudyHome.clear($('#screen'))
+    StudyHome.show($('#screen'), StudyFeedback.LoadingEssay, {})
     try {
       const r = await Hub.api('?id=' + encodeURIComponent(id))
       if (token !== Hub.routeToken) return
@@ -141,14 +117,21 @@ const WritingUI = {
   renderEditor() {
     return WritingWorkspace.editor(this)
   },
-  imagesHTML() {
+  imageProps(history = false) {
     const images = this.draft.images
-    if (!images.length)
-      return '<div class="flow-photo-empty"><span>▧</span><p>上传原稿照片<br>也可以直接粘贴文字</p></div>'
-    this.photoPage = Math.min(Math.max(0, this.photoPage), images.length - 1)
-    const image = images[this.photoPage],
-      index = this.photoPage
-    return `<figure class="essay-page"><div class="essay-page-tools"><button type="button" class="btn secondary" data-flow="essay-prev" ${index === 0 ? 'disabled' : ''}>上一页</button><span>第 ${index + 1} / ${images.length} 页</span><button type="button" class="btn secondary" data-flow="essay-next" ${index === images.length - 1 ? 'disabled' : ''}>下一页</button></div><div class="essay-image-wrap"><a href="${this.imageUrl(image)}" target="_blank" rel="noopener"><img id="essay-page-image" src="${this.imageUrl(image)}" alt="原稿第 ${index + 1} 页" loading="lazy"></a><span class="essay-ocr-highlight" hidden></span></div><figcaption>${StudyFlow.e(image.filename || '照片')}${!this.draft.firstReview ? ` <button type="button" class="text-link" data-flow="remove-essay-image" data-index="${index}">移除</button>` : ''}</figcaption>${!this.draft.firstReview ? `<div class="essay-page-tools"><button type="button" class="btn secondary" data-flow="essay-rotate">顺时针旋转 90°</button><button type="button" class="btn secondary" data-flow="essay-crop-select">框选裁剪</button><button type="button" class="btn secondary" data-flow="essay-crop">按比例裁剪</button></div><p class="hub-form-note">处理后请重新识别并核对文字。</p>` : ''}${Array.isArray(image.ocrLines) && image.ocrLines.length ? `<details><summary>按识别行定位（请核对）</summary><div class="essay-ocr-lines">${image.ocrLines.map((line, i) => `<button type="button" class="text-link" data-flow="essay-ocr-line" data-index="${i}">${StudyFlow.e(line.text)}</button>`).join('')}</div></details>` : ''}${typeof image.ocrText === 'string' ? `<details><summary>查看本页原始识别结果</summary><p class="essay-page-text">${StudyFlow.e(image.ocrText)}</p></details>` : ''}</figure>`
+    this.photoPage = Math.max(0, Math.min(this.photoPage, images.length - 1))
+    return { image: images[this.photoPage], index: this.photoPage, count: images.length, locked: !!this.draft.firstReview, history }
+  },
+  showImages(history) {
+    const box = $('#essay-photos')
+    if (box) StudyHome.show(box, StudyFeedback.EssayImages, this.imageProps(history))
+  },
+  showStagedImages(props) {
+    const holder = $('#essay-local-photos')
+    if (!holder) return
+    holder.hidden = !props
+    if (props) StudyHome.show(holder, StudyFeedback.StagedPhotos, props)
+    else StudyHome.clear(holder)
   },
   readDraft() {
     if (!$('#essay-original')) return
@@ -171,72 +154,23 @@ const WritingUI = {
   cropSelect() {
     if (this.uploading || this.ocrRunning || this.draft.firstReview) return
     const original = this.draft.images[this.photoPage]
-    if (!original) return
-    const dialog = document.createElement('dialog')
-    dialog.className = 'essay-crop-dialog'
-    dialog.innerHTML =
-      '<h2>框选保留区域</h2><p>在图片上拖动选择要保留的区域；也可使用按比例裁剪。</p><div class="essay-crop-surface"><img alt="拖动选择保留区域"><span class="essay-crop-selection" hidden></span></div><p class="hub-form-note" role="status">请拖动选择区域。</p><div class="toolbar"><button type="button" class="btn secondary" data-crop-cancel>取消</button><button type="button" class="btn primary" data-crop-apply disabled>应用选区</button></div>'
-    const surface = dialog.querySelector('.essay-crop-surface'),
-      img = surface.querySelector('img'),
-      mark = surface.querySelector('span'),
-      apply = dialog.querySelector('[data-crop-apply]')
-    img.src = this.imageUrl(original)
-    let start = null,
-      selection = null
-    const position = (ev) => {
-      const r = img.getBoundingClientRect()
-      return {
-        x: Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)),
-        y: Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height)),
-      }
-    }
-    const draw = (point) => {
-      const x = Math.min(start.x, point.x),
-        y = Math.min(start.y, point.y),
-        w = Math.abs(start.x - point.x),
-        h = Math.abs(start.y - point.y)
-      selection = { x, y, w, h }
-      mark.hidden = false
-      Object.assign(mark.style, {
-        left: x * 100 + '%',
-        top: y * 100 + '%',
-        width: w * 100 + '%',
-        height: h * 100 + '%',
-      })
-      apply.disabled = w < 0.1 || h < 0.1
-    }
-    surface.addEventListener('pointerdown', (ev) => {
-      if (!img.complete || !img.naturalWidth) return
-      ev.preventDefault()
-      start = position(ev)
-      surface.setPointerCapture(ev.pointerId)
-      draw(start)
+    const dialog = $('#essay-crop-dialog')
+    const token = Hub.routeToken
+    if (!original || !dialog || dialog.open || !StudySession.current()) return
+    StudyHome.show(dialog, StudyFeedback.PhotoCrop, {
+      image: original,
+      onCancel: () => dialog.close(),
+      onApply: (margins) => {
+        dialog.close()
+        if (token !== Hub.routeToken || !StudySession.current()) return
+        if (this.draft?.images[this.photoPage] !== original) {
+          toast('当前照片已变化，请重新选择。')
+          return
+        }
+        this.editPhoto('essay-crop', margins)
+      },
     })
-    surface.addEventListener('pointermove', (ev) => {
-      if (start) draw(position(ev))
-    })
-    surface.addEventListener('pointerup', (ev) => {
-      if (start) {
-        draw(position(ev))
-        start = null
-      }
-    })
-    surface.addEventListener('pointercancel', () => {
-      start = null
-    })
-    dialog.querySelector('[data-crop-cancel]').onclick = () => dialog.close()
-    apply.onclick = () => {
-      if (!selection || apply.disabled) return
-      const v = selection
-      dialog.close()
-      if (this.draft?.images[this.photoPage] !== original) {
-        toast('当前照片已变化，请重新选择。')
-        return
-      }
-      this.editPhoto('essay-crop', [v.y * 100, (1 - v.x - v.w) * 100, (1 - v.y - v.h) * 100, v.x * 100])
-    }
-    dialog.addEventListener('close', () => dialog.remove(), { once: true })
-    document.body.append(dialog)
+    dialog.addEventListener('close', () => StudyHome.clear(dialog), { once: true })
     dialog.showModal()
   },
   highlightLine(index) {
@@ -466,46 +400,6 @@ const WritingUI = {
   async importReview() {
     return EssayReview.send(this)
   },
-  reviewHTML() {
-    const p = this.draft,
-      r = p.latestReview || p.firstReview,
-      history = (p.transcriptionHistory || [])
-        .map(
-          (h, i) =>
-            '<details class="hub-panel flow-space"><summary>校对前原稿与暂评 ' +
-            (i + 1) +
-            '</summary>' +
-            Hub.paragraphs(h.originalText) +
-            '<p>' +
-            StudyFlow.e(h.firstReview?.summary || '') +
-            '</p></details>',
-        )
-        .join('')
-    if (!r)
-      return (
-        history +
-        '<section class="hub-panel flow-space flow-warm"><h2>批改结果</h2><p>待 AI 批改</p></section>'
-      )
-    const e = StudyFlow.e,
-      first = p.firstReview
-    return `${history}<section class="hub-panel flow-space"><div class="section-top"><div><span class="hub-kicker">原稿成绩 · 历次复评</span><h2>首次 ${first?.total ?? '暂评'}${first?.total !== null ? '/100' : ''} <span class="flow-score-latest">本次 ${r.total ?? '暂评'}${r.total !== null ? '/100' : ''}</span></h2><p>${e(r.reviewer || '导入批改')} · ${r.reviewedAt ? Hub.dateText(r.reviewedAt, true) : ''} · 共${p.reviews?.length || 1}次</p></div><button class="btn secondary no-print" data-flow="export-essay-review">导出完整批改</button></div><p>${e(r.summary)}</p><div class="flow-config-table"><table><thead><tr><th>评分维度</th><th>原稿得分</th><th>依据</th></tr></thead><tbody>${r.dimensions.map((d) => `<tr><td>${e(d.name)}</td><td>${d.score ?? '暂评'}/${d.max}</td><td>${e(d.reason)}</td></tr>`).join('')}</tbody></table></div><div class="toolbar no-print"><button class="btn secondary" data-flow="duplicate-essay">基于原稿继续修改</button><button class="btn secondary" data-flow="essay-plan">将首项建议加入今日任务</button><button class="btn secondary" data-flow="essay-ai-practice">按首项建议准备专项题</button><a class="btn secondary" href="#saved">打开学习档案</a><a class="btn secondary" href="#mistakes">查看错题库</a></div><h3>最先改的三项</h3><ol>${r.priorities.map((x) => `<li>${e(typeof x === 'string' ? x : JSON.stringify(x))}</li>`).join('')}</ol><h3>完整逐句精批</h3><div class="flow-sentence-list">${r.sentences.map((s, i) => `<article><div class="hub-kicker">SENTENCE ${i + 1}</div><blockquote>${e(s.original)}</blockquote><dl><dt>语言诊断</dt><dd>${e(s.languageIssue)}</dd><dt>逻辑诊断</dt><dd>${e(s.logicIssue)}</dd><dt>最小修改</dt><dd class="en">${e(s.minimalEdit)}</dd><dt>成熟表达</dt><dd class="en">${e(s.matureExpression)}</dd></dl></article>`).join('')}</div><h3>段落论证与衔接</h3>${r.paragraphs
-      .map(
-        (s) =>
-          `<article class="flow-paragraph-note">${
-            typeof s === 'string'
-              ? Hub.paragraphs(s)
-              : Object.entries(s)
-                  .map(
-                    ([k, v]) =>
-                      `<p><b>${e({ index: '段落', role: '作用', chain: '论证链', gap: '缺口', fix: '补链建议' }[k] || k)}</b> ${e(v)}</p>`,
-                  )
-                  .join('')
-          }</article>`,
-      )
-      .join(
-        '',
-      )}<h3>可迁移词块</h3><div class="flow-config-table"><table><thead><tr><th>原表达 / 推荐</th><th>意义与条件</th><th>例句</th></tr></thead><tbody>${r.vocabulary.map((v) => `<tr><td>${e(v.original)} → ${e(v.recommended)}</td><td>${e(v.meaning)}<br>${e(v.condition)}</td><td class="en">${e(v.example)}</td></tr>`).join('')}</tbody></table></div><h3>优化全文</h3><div class="english-copy flow-optimized">${Hub.paragraphs(r.optimizedText)}</div>${r.nextSteps?.length ? '<h3>下一篇目标</h3><ul>' + r.nextSteps.map((x) => '<li>' + e(x) + '</li>').join('') + '</ul>' : ''}${p.reviews?.length > 1 ? `<details class="flow-space"><summary>查看历次批改记录（首次保留）</summary>${p.reviews.map((v, i) => `<article class="flow-paragraph-note"><h4>第${i + 1}次 · ${v.total ?? '暂评'}${v.total !== null ? '/100' : ''}</h4><p>${e(v.reviewer)} · ${Hub.dateText(v.reviewedAt, true)}</p><p>${e(v.summary)}</p></article>`).join('')}</details>` : ''}</section>`
-  },
   async search() {
     return WritingWorkspace.search()
   },
@@ -667,6 +561,7 @@ const WritingUI = {
     if (el.id === 'essay-review-file') EssayReview.file(this, el)
     if (el.closest('.flow-essay-columns') && el.id !== 'essay-language' && !el.type.includes('file')) {
       this.readDraft()
+      if (el.id === 'essay-kind') AIGrading.buttons()
       EssayDraft.changed(this)
     }
   },
@@ -676,8 +571,7 @@ const WritingUI = {
       this.dirty = true
       if (el.id === 'essay-original') {
         $('#essay-wordcount').textContent = WritingWorkspace.count(el.value)
-        if (!this.draft.firstReview || (this.draft.firstReview.total === null && !this.draft.textConfirmed))
-          $('#essay-confirm').checked = false
+        if (!el.readOnly) $('#essay-confirm').checked = false
       }
       this.readDraft()
       EssayDraft.changed(this)

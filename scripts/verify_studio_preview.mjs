@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
+import { examViews, examRuntime } from './verify_ui_exams.mjs'
 const file = (name) => readFileSync('public/' + name, 'utf8')
 const read = (name) => JSON.parse(file(name + '.json'))
 const hub = read('schools'),
@@ -16,6 +17,8 @@ field('preview', { hidden: true, scrollIntoView() {}, focus() {} })
 field('status')
 field('preset-name', { value: 'Test plan' })
 const ctx = vm.createContext({
+  StudyHome: examRuntime,
+  StudyExams: examViews,
   console,
   structuredClone,
   escapeHTML: String,
@@ -135,6 +138,7 @@ ui.state = async () => ({})
 await ui.preview()
 assert.equal(approve.disabled, false)
 assert.equal(nodes.get('#tier-preview').hidden, false)
+assert.match(nodes.get('#tier-preview').innerHTML, /data-tier-action="generate"/)
 const confirmed = ui.confirmation
 assert.ok(confirmed)
 old.reject(Error('delayed error'))

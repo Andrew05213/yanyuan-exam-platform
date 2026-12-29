@@ -18,8 +18,11 @@ const $ = (name) => {
 const ui = {
   draft: { images: [{ id: 'page1' }, { id: 'page2' }], originalText: 'Handwritten', textConfirmed: true },
   readDraft() {},
-  imagesHTML() {
-    return ''
+  showImages(history) {
+    this.history = history
+  },
+  showStagedImages(props) {
+    this.staged = props
   },
   loadOCR: async () => {},
   imageUrl: (p) => p.id,
@@ -97,6 +100,7 @@ assert.equal(ui.draft.previousTranscription, 'User edit after OCR')
 assert.equal(ui.draft.textConfirmed, false)
 api.action('remove-essay-image', { dataset: { index: '1' } })
 assert.equal(ui.draft.images.length, 1)
+assert.equal(ui.history, true)
 api.action('undo-photo')
 assert.equal(ui.draft.images.length, 2)
 await api.action('ocr-essay')
@@ -128,14 +132,20 @@ session.request=async(path,options)=>{
  return {ok:true,json:async()=>({id,size:12})}
 }
 api.prepare(files)
+assert.equal(ui.staged.items.length, 2)
+assert.equal(ui.staged.items[0].src, 'blob:one')
+assert.equal(ui.staged.items[1].mime, 'image/png')
 assert.equal(attempts.length,0)
 await api.action('essay-send')
 assert.equal(api.blocked(),true)
 assert.equal(ui.draft.images.length,1)
+assert.equal(ui.staged.retry, true)
+assert.equal(ui.staged.items.length, 1)
 await api.action('essay-send')
 assert.equal(api.blocked(),false)
 assert.deepEqual(attempts,[['asset-1','one'],['asset-2','two'],['asset-2','two']])
 assert.equal(ui.draft.images.length,2)
+assert.equal(ui.staged, null)
 assert.equal(ui.draft.textConfirmed,false)
 assert.deepEqual(revoked,['blob:one','blob:two'])
 api.prepare(files.slice(0,1))

@@ -40,7 +40,7 @@ const TierStudio = {
     this.activePresetId = null
     this.config = DifficultyEngine.defaults(subject, schoolId, this.data, StudyFlow.data.profiles)
   },
-  render() {
+  render(undoIndex) {
     this.cancelOperation()
     this.epoch++
     this.confirmation = null
@@ -50,39 +50,13 @@ const TierStudio = {
     if (!school.subjects.includes(this.config.subject)) this.reset(school.subjects[0], Hub.school)
     if (!PublicApp.session.authenticated)
       for (const key of ['excludeAttempted', 'excludeGenerated', 'excludeMaterials']) this.config[key] = false
-    $('#screen').innerHTML = StudioView.page(this, school)
+    StudioView.page(this, school, undoIndex)
     this.reviewed = null
     this.updateStocks()
     this.loadPresets()
     AIStudio.attach()
     PublicApp.guestStudio()
     PacketDelivery.attach()
-    const warnings = [PublicApp.loadError, PublicApp.importError].filter(Boolean)
-    if (warnings.length) {
-      const info = document.createElement('div')
-      info.className = 'notice'
-      info.setAttribute('role', 'status')
-      info.textContent = warnings.join(' ')
-      const retry = document.createElement('button')
-      retry.className = 'btn secondary'
-      retry.type = 'button'
-      retry.textContent = '重新读取库存'
-      retry.onclick = async () => {
-        retry.disabled = true
-        await PublicApp.loadCatalog()
-        if (info.isConnected && StudySession.current()) {
-          this.read()
-          this.render()
-        }
-      }
-      info.append(retry)
-      $('#tier-form').before(info)
-    }
-  },
-  rowHTML(r, i) {
-    const e = this.e,
-      c = this.config
-    return `<div class="tier-row" role="group" aria-label="第 ${i + 1} 行" data-tier-row="${i}"><span class="tier-index">${String(i + 1).padStart(2, '0')}</span><label>部分<select data-tier-field="section">${this.data.sections[c.subject].map((s) => `<option value="${s.id}" ${r.section === s.id ? 'selected' : ''}>${e(s.label)} · ${e(s.unit)}</option>`).join('')}</select></label><label>难度<select data-tier-field="tier"><option value="any" ${r.tier === 'any' ? 'selected' : ''}>混合已标级</option>${this.data.tiers[c.subject].map((t) => `<option value="${t.id}" ${r.tier === t.id ? 'selected' : ''}>${e(t.label)}</option>`).join('')}</select></label><label>数量<input data-tier-field="count" inputmode="numeric" type="number" min="0" max="100" value="${r.count}" required></label><div class="tier-stock"><b data-tier-stock="${i}">—</b><small>可用</small></div><button type="button" class="icon-button" data-tier-action="remove" data-index="${i}" aria-label="删除第${i + 1}行"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 6V4h4v2M6 6l1 10h6l1-10M9 9v4M11 9v4"/></svg></button></div>`
   },
   read() {
     if (!$('#tier-form')) return this.config
@@ -206,7 +180,7 @@ const TierStudio = {
       this.reviewed = p.error ? null : c
       this.confirmation = p.confirmation || null
       $('#tier-preview').hidden = false
-      $('#tier-preview').innerHTML = StudioView.preview(this, p)
+      StudioView.preview(this, p)
       $('#tier-status').textContent =
         (p.error ? '请按核对结果调整。' : '配置已核对，可以生成。') +
         (state.skipped
@@ -300,11 +274,7 @@ const TierStudio = {
       const r = await Hub.api('?kind=preset&schoolId=' + schoolId)
       if (!current()) return
       this.records = r.records
-      $('#tier-preset').innerHTML =
-        '<option value="default">默认专项训练</option>' +
-        r.records.map((p) => `<option value="${this.e(p.id)}">${this.e(p.title)}</option>`).join('')
-      if (this.activePresetId && r.records.some((p) => p.id === this.activePresetId))
-        $('#tier-preset').value = this.activePresetId
+      StudioView.presets(select, this.records, this.activePresetId)
     } catch (e) {
       if (current() && $('#tier-status')) $('#tier-status').textContent = '个人预设暂未读入：' + e.message
     }
@@ -341,17 +311,9 @@ const TierStudio = {
   async click(action, b) {
     if (this.busy && action !== 'catalog') return
     if (action === 'oral') {
-      Hub.renderBaseStudio()
-      const mode = $('#hub-mode')
-      if (mode) {
-        mode.innerHTML = '<option value="oral">口试组合 / 专项</option>'
-        Hub.studioFields()
-      }
-      const tabs =
-        '<div class="flow-tabs"><button type="button" data-tier-action="written">← 分部分笔试组卷</button><button class="active" type="button">口试组合 / 专项</button></div>'
-      const heading = $('#screen').querySelector('.page-heading')
-      if (heading) heading.insertAdjacentHTML('afterend', tabs)
-      else $('#screen').insertAdjacentHTML('afterbegin', tabs)
+      this.read()
+      this.leave()
+      Hub.renderBaseStudio(true)
       return
     }
     if (action === 'written') {
@@ -387,14 +349,8 @@ const TierStudio = {
       }
       const index = Number(b.dataset.index)
       this.undoRow = { row: this.config.rows.splice(index, 1)[0], index }
-      this.render()
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.dataset.tierAction = 'undo-row'
-      button.className = 'build-link'
-      button.textContent = '第 ' + (index + 1) + ' 行已移除，点击撤销'
-      $('#tier-rows').before(button)
-      button.focus()
+      this.render(index)
+      $('[data-tier-action="undo-row"]')?.focus()
     }
     if (action === 'undo-row' && this.undoRow) {
       const { row, index } = this.undoRow

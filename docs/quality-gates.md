@@ -11,6 +11,8 @@ CI 与本机共用 ESLint 配置，覆盖应用、组件、业务库、浏览器
 
 ## 学习入口与研究入口
 
+组件分工、可信会话和路由生命周期详见[学习与研究界面](study-views.md)。
+
 使用锁文件安装依赖，按仓库现有命令运行 `pnpm dev` 或 `pnpm run build`。这两个入口会生成浏览器资源，直接复制未经构建的 public 目录会缺少启动脚本。内网服务也需要先构建。生成文件不提交。
 
 - `components/study-home.tsx` 负责今日学习。旧哈希入口在会话验证后按需加载，`public/today.js` 只协调挂载、离开和计划编辑器的数据更新。学习与研究共用 `lib/workspace-navigation.ts` 的导航定义。
@@ -19,6 +21,7 @@ CI 与本机共用 ESLint 配置，覆盖应用、组件、业务库、浏览器
 
 ```sh
 node scripts/prepare-today.mjs --write
+node scripts/prepare-study-views.mjs --write
 node scripts/check-study-assets.mjs --write
 node scripts/prepare-study-entry.mjs --write
 node scripts/check-study-assets.mjs
