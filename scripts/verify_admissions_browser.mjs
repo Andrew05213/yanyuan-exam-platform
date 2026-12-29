@@ -6,7 +6,7 @@ import {randomBytes} from 'node:crypto';
 import {createServer} from 'node:http';
 import {createRequire} from 'node:module';
 import {readdirSync,readFileSync,mkdtempSync} from 'node:fs';
-import {rm} from 'node:fs/promises';
+import {rm,mkdir,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 const require=createRequire(import.meta.url);
@@ -117,6 +117,17 @@ try{
  async function js(expression){const r=await send('Runtime.evaluate',{expression,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value;}
  async function until(expr,attempts=120){for(let i=0;i<attempts;i++){try{if(await js(expr))return;}catch(e){if(!/Inspected target navigated or closed|Execution context was destroyed|Cannot find context with specified id/.test(String(e.message)))throw e;}await new Promise(r=>setTimeout(r,100));}throw Error('Timed out: '+expr+' '+await js('document.body.innerText.slice(-900)'));}
  // This uses a real anonymous session served by the worker, not a fake login flag.
+ // Optional local screenshots from this isolated fixture only. Nothing is uploaded.
+ async function screenshot(name){
+  const folder=process.env.STUDY_SCREENSHOTS
+  if(!folder)return
+  if(!/^[a-z0-9-]+$/.test(name))throw Error('Invalid test screenshot name')
+  const target=path.resolve(folder)
+  await mkdir(target,{recursive:true})
+  await send('Runtime.evaluate',{expression:'document.fonts.ready.then(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))))',awaitPromise:true})
+  const {data}=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})
+  await writeFile(path.join(target,name+'.png'),Buffer.from(data,'base64'))
+ }
  async function verifyResourceIsolation(){
   guestMode=true;
   try{
@@ -259,11 +270,23 @@ try{
  async function verifyStudyLinks(){
   for(const width of [390,1280]){
    await send('Emulation.setDeviceMetricsOverride',{width,height:860,deviceScaleFactor:1,mobile:width===390});
+   await js("location.hash='#today'");
+   await until("!!document.querySelector('#study-planner-root [data-sp-add]') && !!document.querySelector('#learn-day [data-learn-jump]')");
+   assert.equal(await js("!!document.querySelector('.learn-hero') && !!document.querySelector('.learn-research a[href=\"/reading-notes\"]') && document.querySelectorAll('.learn-routes > article').length===3"),true);
+   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
+   await js("window.scrollTo({top:0,behavior:'instant'})");
+   await screenshot('today-'+width);
+   await js("document.querySelector('.learn-head [data-learn-jump]').click()");
+   assert.equal(await js("document.activeElement.id"),'learn-day');
+   await js("document.querySelector('#learn-day [data-learn-jump]').click()");
+   assert.equal(await js("document.activeElement.id"),'study-planner-root');
    await js("location.hash='#school/thu'");
    await until("!!document.querySelector('[data-hub=school-studio]') && !!document.querySelector('.school-language-filter')");
    assert.equal(await js("document.querySelectorAll('#screen a[href=\"#exam-standard/thu\"]').length"),1);
+   await screenshot('school-'+width);
    await js("document.querySelector('[data-hub=school-studio]').click()");
    await until("!!document.querySelector('#tier-preset-name') && document.querySelector('#tier-school').value==='thu'");
+   await screenshot('studio-'+width);
    const name='Preset '+width;
    await js("document.querySelector('#tier-preset-name').value="+JSON.stringify(name)+";document.querySelector('#tier-minutes').value='47';document.querySelector('[data-tier-action=save-preset]').click()");
    await until("!TierStudio.busy && !!TierStudio.activePresetId && document.querySelector('#tier-preset')?.selectedOptions[0]?.textContent==="+JSON.stringify(name));
@@ -358,8 +381,10 @@ try{
   const metrics=await js("(()=>{const n=performance.getEntriesByType('navigation')[0];return {readyMs:Math.round(performance.now()),domContentLoadedMs:n?.domContentLoadedEventEnd||null,fcpMs:performance.getEntriesByName('first-contentful-paint')[0]?.startTime??null,lcpSoFarMs:window.__qaVitals?.lcp??null,layoutShiftSum:window.__qaVitals?.cls??null};})()");
   assert.ok(Number.isFinite(metrics.readyMs)&&metrics.readyMs>=0);for(const v of Object.values(metrics))assert.ok(v===null||Number.isFinite(v)&&v>=0);console.log('LAB_METRICS '+JSON.stringify({width,...metrics}));
   assert.equal(await js("document.querySelector('#today-continue').getAttribute('href')"),'#saved');
-  assert.equal(await js("document.querySelectorAll('[data-global-search-open]').length"),2);
-  assert.equal(await js("!!document.querySelector('.dashboard-hero') && !!document.querySelector('.dashboard-graph') && document.querySelectorAll('.dashboard-actions > article').length===3"),true);
+  assert.equal(await js("document.querySelectorAll('[data-global-search-open]').length"),1,'one global search, shared with the rest of the site');
+  assert.equal(await js("!!document.querySelector('.learn-hero') && !!document.querySelector('.learn-research a[href=\"#knowledge-graph\"]') && document.querySelectorAll('.learn-routes > article').length===3"),true);
+  await until("!!document.querySelector('#learn-day [data-learn-jump]')");
+  assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+2"),true,'populated home width '+width);
   if(width===390||width===1440){
    await js("document.querySelector('[data-global-search-open]').click()");
    await until("document.querySelector('#global-search-dialog')?.open && document.activeElement.name==='q'");
@@ -423,7 +448,10 @@ try{
    .bind(chiefRecord,'browser-fixture','written-attempt','pku','Study Chief fixture',JSON.stringify(chiefWork),stamp,stamp).run();
   await send('Page.navigate',{url:base+'/index.html#today'});
   await until("!!document.querySelector('[data-sp-add]')");
+  assert.equal(await js("!!document.querySelector('#study-chief-root h2')"),false,'defer unopened study summary');
+  await js("document.querySelector('[data-learn-jump=\"study-chief-root\"]').click()");
   await until("document.querySelector('#study-chief-root h2')?.textContent==='学习统筹'");
+  assert.ok(await js("document.querySelector('#study-chief-root').getBoundingClientRect().right <= innerWidth + 1"));
   const beforeChief=await db.prepare("SELECT payload FROM study_day_plans WHERE user_id='browser-fixture' ORDER BY day DESC LIMIT 1").first();
   await js("Array.from(document.querySelectorAll('[data-chief-suggestion]')).find(button=>button.closest('article').textContent.includes('测试语法')).click()");
   assert.equal(await js("document.querySelector('[data-sp-quick] [name=title]').value"),'英语 · 复习 测试语法');
@@ -455,7 +483,7 @@ try{
   await send('Page.navigate',{url:base+'/index.html#today'});
   await until("!!document.querySelector('[data-sp-budget]')");
   console.log('PASS: Study Chief evidence, weight setup, lock, reject and unsubmitted task handoff at width '+width);
-  assert.ok(await js("document.querySelector('#study-chief-root').getBoundingClientRect().right <= innerWidth + 1"));
+  assert.ok(await js("document.querySelector('#study-planner-root').getBoundingClientRect().right <= innerWidth + 1"));
 
   await js("document.querySelector('[data-sp-budget]').value='65';document.querySelector('[data-sp-budget-form]').requestSubmit()");
   await until("document.querySelector('[data-sp-message]')?.innerText.includes('已保存当天预算')");
@@ -795,6 +823,10 @@ try{
   assert.equal(await js("document.querySelectorAll('.exam-card-number.exam-flagged').length"),1)
   await js("window.__savedConfirm=window.confirm;window.confirm=()=>true;location.hash='#today'");
   await until("document.querySelector('#today-continue')?.innerText.includes('本机草稿')");
+  await until("!!document.querySelector('#learn-day [data-learn-jump]')");
+  assert.match(await js("document.querySelector('[data-resume-progress]').textContent"),/停在第 2 题/);
+  assert.match(await js("document.querySelector('[data-resume-progress]').textContent"),/标记 1 题/);
+  await screenshot('resume-'+width);
   await js("window.confirm=window.__savedConfirm;document.querySelector('#today-continue').click()");
   await until("!!document.querySelector('.exam-mode-tools') && ExamWorkspace.index===1");
   // Let the real Worker commit. Only the response to the browser goes missing.

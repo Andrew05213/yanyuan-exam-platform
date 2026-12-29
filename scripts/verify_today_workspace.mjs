@@ -34,6 +34,42 @@ try{
  assert.deepEqual(a.body.recentNotes.map(note=>note.title),['Title A']);
  assert.ok(!JSON.stringify(a.body).includes('PRIVATE_'));assert.ok(!JSON.stringify(a.body).includes('Title B'));assert.ok(!JSON.stringify(a.body).includes('Archive B'));
  const b=await call('B');assert.equal(b.body.due[0].title,'Title B');assert.equal(b.body.latestPacket.id,'packet-B');
+ // Metadata only. Include another owner's more recent paper and a stale
+ // cloud draft for a submitted attempt, neither may be offered for resuming.
+ const privateOwner='owner-agenda',other='other-agenda'
+ const seedArchive=async(owner,id,kind,title,payload,at=now)=>{
+  await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)")
+   .bind(id,owner,kind,'pku',title,JSON.stringify(payload),at,at).run()
+ }
+ const attempt='written-attempt-00000000-0000-4000-8000-000000000001'
+ const open={kind:'written',count:7,createdAt:now,blocks:['PRIVATE_QUESTION']}
+ const testDraft={attemptId:attempt,answers:{1:'A',4:'PRIVATE_ANSWER',5:'   '},elapsedSeconds:312.7,index:1,position:'4',flags:['1','5'],paperDate:now}
+ await seedArchive(privateOwner,'open-paper','packet','Open',open,new Date(Date.now()-86400000).toISOString())
+ await seedArchive(privateOwner,'done-paper','packet','Completed',open)
+ await seedArchive(privateOwner,attempt,'written-attempt','Submitted',{packet:{id:'done-paper'}})
+ await seedArchive(other,'other-paper','packet','PRIVATE_PEER',open)
+ for(const packet of ['open-paper','done-paper','other-paper']){
+  await db.prepare("INSERT INTO exam_drafts(user_id,packet_id,revision,payload) VALUES(?,?,1,?)")
+   .bind(privateOwner,packet,JSON.stringify({...testDraft,attemptId:packet==='done-paper'?attempt:attempt.slice(0,-1)+'2'})).run()
+ }
+ const start=new Date(Date.now()+8*3600000+86400000).toISOString().slice(0,10)+'T08:30'
+ await db.prepare("INSERT INTO admissions_plans(user_id,payload,version,updated_at) VALUES(?,?,?,?)")
+  .bind(privateOwner,JSON.stringify({year:Number(today.slice(0,4)),schoolIds:['pku','thu'],preferredSchool:'thu',language:'日语',evidence:['PRIVATE_BACKGROUND'],exams:[{schoolId:'thu',start:'2020-01-01T12:00',end:'2020-01-01T14:00'},{schoolId:'pku',start,end:start.slice(0,11)+'10:30',location:'PRIVATE_ADDRESS',from:'PRIVATE_LOCATION'}]}),'v1',now).run()
+ const agenda=await call(privateOwner)
+ assert.equal(agenda.status,200)
+ assert.deepEqual(agenda.body.resume,{id:'open-paper',title:'Open',count:7,answered:2,flagged:2,position:4,elapsedSeconds:312})
+ assert.equal(agenda.body.goal.selection.id,'thu')
+ assert.equal(agenda.body.goal.count,2)
+ assert.equal(agenda.body.goal.exam.id,'pku')
+ assert.equal(agenda.body.goal.exam.ongoing,false)
+ assert.equal(agenda.body.goal.exam.start,start)
+ assert.doesNotMatch(JSON.stringify(agenda.body),/PRIVATE_/)
+ const peer=await call(other)
+ assert.equal(peer.body.resume,null)
+ assert.equal(peer.body.goal,null)
+ await db.prepare("UPDATE exam_drafts SET payload='invalid' WHERE user_id=? AND packet_id='open-paper'").bind(privateOwner).run()
+ assert.equal((await call(privateOwner)).body.resume,null)
+ console.log('PASS: owner-only agenda, valid scheduled exams, answer-free progress, cross-account, stale, submitted and invalid draft exclusion.')
  const empty=await call('C');assert.equal(empty.body.dueCount,0);assert.deepEqual(empty.body.recentNotes,[]);
  for(const user of ['A','B']){
   const essay={originalText:'PRIVATE_FULL_ESSAY_'+user,firstReview:{priorities:['Fix logic '+user]}};
