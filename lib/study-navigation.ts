@@ -8,6 +8,7 @@ export type Feature =
   | 'oralView'
   | 'writingView'
   | 'reviewView'
+  | 'mistakeLibrary'
   | 'centers'
   | 'projects'
   | 'network'
@@ -53,7 +54,7 @@ register(['community', 'material'], ['schools', 'difficulty', 'catalog'])
 register(['exam-imports'], ['difficulty', 'catalog', 'imports'], true)
 register(['library', 'sources', 'blueprint'], ['bank'])
 register(['records', 'paper', 'fixed-review'], ['bank', 'fixedView'])
-register(['mistakes'], ['workflows', 'schools', 'bank'])
+register(['mistakes'], ['workflows', 'schools', 'bank', 'mistakeLibrary'])
 register(['mistake'], ['workflows', 'schools', 'bank', 'reviewView'], true)
 register(['writing'], ['schools', 'workflows', 'writingView'])
 register(['essay'], ['schools', 'workflows', 'writingView'], true)

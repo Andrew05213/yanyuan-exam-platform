@@ -94,3 +94,136 @@
     display: none !important;
   }
 }
+.review-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(19rem, 1fr);
+  gap: 1.2rem;
+  align-items: start;
+}
+.mistake-library .mistake-entry {
+  position: static;
+}
+.review-columns .hub-panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#mistake-filter,
+.review-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.5rem 1.25rem;
+}
+#mistake-filter label,
+.mistake-library .mistake-entry label {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+  font-weight: 600;
+}
+#mistake-filter input,
+.mistake-entry :is(select, textarea) {
+  font-size: 1rem;
+  width: 100%;
+  min-width: 0;
+  background: #fffdf8;
+  border: 1px solid #bdae99;
+  padding: 0.7rem;
+  border-radius: 0.55rem;
+  color: inherit;
+  font-weight: 400;
+}
+#mistake-result-status,
+#mistake-source-note {
+  font-size: 0.94rem;
+  color: #455d71;
+  line-height: 1.6;
+  margin: 0.8rem 0;
+}
+#mistake-more:not([hidden]),
+#mistake-source-more:not([hidden]) {
+  margin-block: 0.75rem;
+  min-height: 44px;
+}
+.review-row {
+  border-top: 1px solid #e4daca;
+  padding: 0.9rem 0;
+  align-items: center;
+}
+.review-row h3 {
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 1rem;
+  line-height: 1.58;
+  margin: 0;
+}
+.review-row h3 a {
+  color: #193955;
+  display: block;
+  padding: 0.35rem 0;
+  text-decoration: none;
+}
+.review-row h3 a:hover {
+  text-decoration: underline;
+}
+.review-row > div + div {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.review-row a.text-link {
+  display: inline-flex;
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: center;
+  align-items: center;
+}
+@media (max-width: 900px) {
+  .review-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mistake-library .mistake-archive {
+    order: 2;
+  }
+  .mistake-library .mistake-entry {
+    order: 1;
+  }
+  .mistake-library .hub-panel {
+    padding: 1rem;
+  }
+  .mistake-library .page-heading p {
+    font-size: 0.94rem;
+    line-height: 1.55;
+  }
+}
+@media (max-width: 520px) {
+  .review-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.1rem;
+  }
+  .review-row .meta {
+    font-size: 0.87rem;
+  }
+  .review-row a.text-link {
+    justify-content: flex-start;
+  }
+  .mistake-library .page-heading {
+    margin-bottom: 0.75rem;
+  }
+}
+
+.mistake-jumps {
+  display: flex;
+  gap: 1.5rem;
+  align-items: center;
+  margin-block: 0 1rem;
+}
+.mistake-jumps button {
+  min-height: 44px;
+  font-size: 1rem;
+}
+@media (min-width: 901px) {
+  .mistake-jumps {
+    display: none;
+  }
+}
