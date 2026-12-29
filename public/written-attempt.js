@@ -12,6 +12,8 @@ const WrittenAttempt = (() => {
   const initial = () => ({
     id: Hub.id('written-attempt'),
     raw: null,
+    flags: new Set(),
+    cloudRevision: 0,
     pending: null,
     issue: '',
     committed: null,
@@ -43,6 +45,14 @@ const WrittenAttempt = (() => {
     )
       throw Error('未知或不匹配的草稿')
     const practice = Hub.backupPractice(packet, draft)
+    const ids = new Set(packet.blocks.flatMap((block) => block.questions.map((q) => String(q.id))))
+    if (draft.flags !== undefined && (!Array.isArray(draft.flags) || draft.flags.some((id) => !ids.has(id))))
+      throw Error('草稿标记与题号不符')
+    if (
+      draft.cloudRevision !== undefined &&
+      (!Number.isSafeInteger(draft.cloudRevision) || draft.cloudRevision < 0)
+    )
+      throw Error('草稿保存版本不完整')
     const mark = draft.mark
     if (
       mark &&
@@ -98,6 +108,8 @@ const WrittenAttempt = (() => {
       if (raw === null && fork === null) return
       const data = decode(packet, fork ?? raw)
       state.position = data.position
+      state.flags = new Set(data.flags || [])
+      state.cloudRevision = data.cloudRevision || 0
       if (fork) state.issue = 'changed'
       else state.raw = raw
       state.id = data.attemptId || state.id
@@ -157,6 +169,8 @@ const WrittenAttempt = (() => {
         : undefined
     return JSON.stringify({
       format: 2,
+      flags: [...state.flags],
+      cloudRevision: state.cloudRevision,
       mark,
       attemptId: state.id,
       pending: state.pending,
@@ -221,13 +235,17 @@ const WrittenAttempt = (() => {
     state.raw = null
   }
   function redo(packet = Hub.packet) {
+    const previous = current(packet)
     clear(packet)
-    sessions.set(packet, initial())
+    const next = initial()
+    if (previous.committed) next.cloudRevision = previous.cloudRevision
+    sessions.set(packet, next)
   }
   function edited(packet = Hub.packet) {
     const state = current(packet)
     if (state.committed || state.pending || Hub.writtenMeta) {
       state.id = Hub.id('written-attempt')
+      state.cloudRevision = 0
       state.pending = null
       state.committed = null
       // Server grades remain attached to the original answers in the archive.
