@@ -8,6 +8,7 @@ export type Feature =
   | 'oralView'
   | 'writingView'
   | 'reviewView'
+  | 'archiveView'
   | 'reviewQueue'
   | 'mistakeLibrary'
   | 'centers'
@@ -62,7 +63,7 @@ register(['essay'], ['schools', 'workflows', 'writingView'], true)
 register(['packet'], attempts)
 register(['run'], [...attempts, 'oralView'])
 register(['attempt'], [...attempts, 'oralView', 'reviewView'], true)
-register(['saved'], ['schools', 'bank'], true)
+register(['saved'], ['schools', 'archiveView'], true)
 register(['feedback'], ['schools'], true)
 register(['report'], [], true)
 register(['reviews'], ['reviewQueue'], true)
@@ -73,7 +74,9 @@ export function resolve(raw: string, session: Session, currentPacket?: string) {
   const parts = target.split('/')
   const key = parts[0]
   const page = pages[key]
+  const scope = key === 'saved' && [2, 3].includes(parts.length)
   const deep =
+    scope ||
     (key === 'oral' && parts.length === 3) ||
     ((key === 'writing' || key === 'reviews') && parts.length === 2) ||
     [
@@ -90,8 +93,9 @@ export function resolve(raw: string, session: Session, currentPacket?: string) {
       'fixed-review',
       'school',
     ].includes(key)
-  const length =
-    (key === 'school' || key === 'oral' || (key === 'mistake' && parts[2] === 'redo')) && parts.length === 3
+  const length = scope
+    ? parts.length
+    : (key === 'school' || key === 'oral' || (key === 'mistake' && parts[2] === 'redo')) && parts.length === 3
       ? 3
       : key === 'task' && parts.length === 4
         ? 4

@@ -77,6 +77,10 @@ function openStudyDetail({ key, parts, target }) {
     case 'reviews':
       ReviewSchedule.open(id)
       break
+    case 'saved':
+      Hub.page('saved', '学习档案')
+      StudyFlow.renderArchive(id, parts[2])
+      break
     case 'mistake':
       Hub.page('mistakes', '错题分析与复习')
       MistakeUI.load(id, parts[2] === 'redo')

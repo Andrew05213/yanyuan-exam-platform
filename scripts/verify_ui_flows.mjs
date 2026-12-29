@@ -349,6 +349,63 @@ for(const fail of [false,true]){
  await pending
  check(box.innerHTML.includes('id-603'),false)
 }
+// The archive stays within the current route and the latest search, and a
+// returned cursor is used only after all buffered rows have been revealed.
+{
+ const f=setup(),fields={
+  school:{value:'all'},kind:{value:'all'},query:{value:''},more:{},
+  results:{replaceChildren(){this.html=''},insertAdjacentHTML(_,html){this.html+=html},setAttribute(){}}
+ }
+ const screen=f.nodes.get('#screen')
+ f.nodes.set('#archive-scope-link',{})
+ f.nodes.set('#archive-filters',{})
+ f.nodes.set('#archive-summary',{})
+ f.nodes.set('#archive-reset',{})
+ f.nodes.set('#archive-refresh',{})
+ for(const [key,value] of Object.entries(fields))f.nodes.set('#flow-archive-'+key,value)
+ Object.assign(f.PublicApp.session,{userId:'A',authenticated:true})
+ Object.assign(f.ctx,{URLSearchParams})
+ vm.runInContext(read('public/study-archive.js'),f.ctx)
+ const archive=vm.runInContext('StudyArchive',f.ctx)
+ const row=n=>({kind:'essay',title:'<row-'+n+'>',id:'r-'+n,revision:1,schoolId:'pku'})
+ const next={id:'record',time:'2026-01-01T12:00:00.000Z'}
+ let count=0
+ f.Hub.api=async url=>{
+   count++
+   if(count===1)return {records:Array.from({length:500},(_,i)=>row(i)),next}
+   check(url.includes('beforeId=record'),true)
+   return {records:[row(499),row(500)]}
+ }
+ await archive.open()
+ check(fields.results.html.includes('#essay/r-23'),true)
+ check(fields.results.html.includes('#essay/r-24'),false)
+ check(fields.results.html.includes('<row-'),false)
+ for(let n=0;n<21;n++)await archive.load()
+ check(count,2)
+ check((fields.results.html.match(/<article /g)||[]).length,501)
+ check(fields.more.hidden,true)
+ const older=deferred()
+ f.Hub.api=()=>older.promise
+ const old=archive.load(true)
+ fields.query.value='100% &'
+ f.Hub.api=async url=>{
+    check(new URLSearchParams(url).get('q'),'100% &')
+    check(new URLSearchParams(url).get('literal'),'1')
+    return {records:[row(900)]}
+ }
+ await archive.load(true)
+ older.resolve({records:[row(800)]})
+ await old
+ check(fields.results.html.includes('r-900'),true)
+ check(fields.results.html.includes('r-800'),false)
+ const stale=deferred()
+ f.Hub.api=()=>stale.promise
+ const switching=archive.load(true)
+ f.PublicApp.session.userId='B'
+ stale.resolve({records:[row(902)]})
+ await switching
+ check(fields.results.html.includes('r-902'),false)
+}
 // A mistake link opens the planner review queue without accepting arbitrary route data.
 {
  const f=setup();vm.runInContext(read('public/study-planner.js'),f.ctx);const planner=vm.runInContext('StudyPlanner',f.ctx);planner.load=()=>{};
