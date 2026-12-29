@@ -102,6 +102,13 @@ function renderSectionNavigation(view){
     if(link.dataset.sectionView===view)link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
   }
+  // Bring the active item into its own horizontal rail without moving the page.
+  const nav=header.querySelector('nav');
+  const active=nav.querySelector('[aria-current=page]');
+  if(active && nav.scrollWidth>nav.clientWidth){
+    const left=active.offsetLeft-nav.firstElementChild.offsetLeft;
+    nav.scrollLeft=Math.max(0,left-(nav.clientWidth-active.offsetWidth)/2);
+  }
 }
 function paperCard(p,index){
   const cls=p.subject==='数学'?'math':p.subject==='英语'?'english':'chinese';

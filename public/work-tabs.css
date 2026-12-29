@@ -1,25 +1,366 @@
 /* Pinned route tabs and modal context assistant; no private DOM caching. */
-.work-tabs{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 14px;min-width:0}
-.work-tab-list{display:flex;gap:6px;min-width:0;flex:1 1 180px;overflow-x:auto;padding:3px}
-.work-tab{flex:0 0 auto;display:flex;border:1px solid var(--line);border-radius:8px;background:var(--surface-raised);align-items:stretch}
-.work-tab a,.work-tab button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:6px 10px;color:var(--hezhi-navy)}
-.work-tab a[aria-current=page]{font-weight:650;background:#eee4d3;border-radius:7px 0 0 7px}
-.work-tab button{border:0;border-left:1px solid var(--line);min-width:44px;background:transparent;cursor:pointer}
-.work-tabs>.btn{min-height:44px}
-#context-assistant{width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--surface-raised);color:var(--ink)}
-#context-assistant::backdrop{background:#0f274280}
-#context-assistant [hidden]{display:none!important}
-.ca-header{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.ca-form,.ca-form form,#ca-hits,#ca-preview,#ca-results{display:grid;gap:10px;min-width:0}
-.ca-form label{display:grid;gap:5px;min-width:0}
-.ca-form textarea,.ca-form select,.ca-form input:not([type=checkbox]){width:100%;min-width:0;font-size:16px}
-#ca-hits label{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 10px;border:1px solid var(--line);border-radius:8px;padding:10px}
-#ca-hits small{grid-column:2;overflow-wrap:anywhere}
-#ca-preview pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto}
-#ca-results p,#ca-results strong,#ca-preview p{overflow-wrap:anywhere}
-#ca-status{color:var(--muted);min-height:1.5em}
-#context-assistant .btn{min-height:44px;white-space:normal}
-@media screen and (max-width:550px){.work-tabs{gap:4px}.work-tab-list{flex-basis:100%}.work-tabs>.btn{flex:1}#context-assistant{padding:12px}}
-@media print{.work-tabs,#context-assistant{display:none!important}}
+.work-tabs {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  min-width: 0;
+}
+.work-tab-list {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 180px;
+  overflow-x: auto;
+  padding: 3px;
+}
+.work-tab {
+  flex: 0 0 auto;
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  align-items: stretch;
+}
+.work-tab a,
+.work-tab button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 10px;
+  color: var(--hezhi-navy);
+}
+.work-tab a[aria-current='page'] {
+  font-weight: 650;
+  background: #eee4d3;
+  border-radius: 7px 0 0 7px;
+}
+.work-tab button {
+  border: 0;
+  border-left: 1px solid var(--line);
+  min-width: 44px;
+  background: transparent;
+  cursor: pointer;
+}
+.work-tabs > .btn {
+  min-height: 44px;
+}
+#context-assistant {
+  width: min(680px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  color: var(--ink);
+}
+#context-assistant::backdrop {
+  background: #0f274280;
+}
+#context-assistant [hidden] {
+  display: none !important;
+}
+.ca-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.ca-form,
+.ca-form form,
+#ca-hits,
+#ca-preview,
+#ca-results {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.ca-form label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.ca-form textarea,
+.ca-form select,
+.ca-form input:not([type='checkbox']) {
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+}
+#ca-hits label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+}
+#ca-hits small {
+  grid-column: 2;
+  overflow-wrap: anywhere;
+}
+#ca-preview pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 240px;
+  overflow: auto;
+}
+#ca-results p,
+#ca-results strong,
+#ca-preview p {
+  overflow-wrap: anywhere;
+}
+#ca-status {
+  color: var(--muted);
+  min-height: 1.5em;
+}
+#context-assistant .btn {
+  min-height: 44px;
+  white-space: normal;
+}
+@media screen and (max-width: 550px) {
+  #context-assistant {
+    padding: 12px;
+  }
+}
+@media print {
+  .work-tabs,
+  #context-assistant {
+    display: none !important;
+  }
+}
 
-.work-tab-host{min-width:0}
+.work-tab-host {
+  min-width: 0;
+}
+
+/* One mobile row for global actions, a separate scroll rail for the
+   workspace tabs. Keep the full names available to assistive technology. */
+.app-header .topbar .shell-action-icon {
+  display: none;
+}
+.work-tab-host #offline-connection:not(:empty) {
+  padding: 10px 13px;
+  border-inline-start: 3px solid #a75935;
+  background: #fbf2dc;
+  color: #583f2d;
+  margin: 0 0 10px;
+  line-height: 1.65;
+}
+.work-tab-host .work-tabs {
+  margin-bottom: 9px;
+  gap: 8px;
+  align-items: center;
+}
+.work-tab-host .work-tab-list {
+  scroll-padding-inline: 4px;
+  scrollbar-width: thin;
+}
+.work-tab-host .work-tab a {
+  max-width: 190px;
+  overflow: hidden;
+  white-space: nowrap;
+  display: block;
+  text-overflow: ellipsis;
+  line-height: 30px;
+  padding: 7px 13px;
+  font-size: 14px;
+}
+.work-tab-host .work-tab button {
+  font-size: 19px;
+  cursor: pointer;
+  border-radius: 0 6px 6px 0;
+}
+.work-tab-host .work-tab :is(a, button):focus-visible,
+.work-tab-host .section-navigation a:focus-visible {
+  outline-offset: -3px;
+}
+.work-tab-host .work-tabs > .btn {
+  font-size: 14px;
+  background: transparent;
+  border-color: #cfc6b1;
+  font-weight: 500;
+}
+.work-tab-host .work-tabs > .btn:hover,
+.work-tab-host .work-tab button:hover {
+  background: #f9f5eb;
+}
+.work-tab-host #work-tab-pin:disabled {
+  display: none;
+}
+.work-tab-host .work-tab a[aria-current='page'] {
+  background: #1e394f;
+  color: #fffbef;
+}
+#workspace-section .section-navigation {
+  scrollbar-width: thin;
+  scroll-padding-inline: 10px;
+  gap: 6px;
+}
+#workspace-section .section-navigation a {
+  font-size: 14px;
+  min-height: 44px;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+}
+@media screen and (min-width: 901px) {
+  body > .workspace {
+    padding-top: 14px;
+  }
+  #workspace-section .ukiyo-banner {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 9px 15px;
+  }
+  #workspace-section .ukiyo-banner h2 {
+    font-size: 21px;
+  }
+  #workspace-section .ukiyo-credit {
+    margin: 0;
+  }
+}
+@media screen and (max-width: 900px) {
+  body > .workspace {
+    padding-top: 6px;
+  }
+  .app-header .topbar {
+    display: grid;
+    padding: 6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left));
+    grid-template-columns: minmax(44px, 1fr) 44px auto 44px;
+    grid-template-areas: 'brand search account toggle';
+    gap: 4px;
+    align-items: center;
+  }
+  .app-header .topbar .brand {
+    gap: 8px;
+    min-width: 0;
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .app-header .topbar .brand img {
+    width: 36px;
+    height: 36px;
+  }
+  .app-header .topbar .brand-copy {
+    white-space: nowrap;
+  }
+  .app-header .topbar .brand-copy strong {
+    font-size: 17px;
+  }
+  .app-header .topbar .wachi-utility {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+  }
+  .app-header .topbar :is(.workspace-search, .wachi-utility button, .nav-toggle) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    box-shadow: none;
+    color: #173449;
+  }
+  .app-header .topbar :is(.workspace-search, .wachi-utility button, .nav-toggle):is(:hover, :focus-visible) {
+    background: #f0e8d9;
+  }
+  .app-header .topbar :is(.workspace-search svg, .shell-action-icon, .nav-toggle svg) {
+    display: block;
+    width: 21px;
+    height: 21px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .app-header .topbar :is(.workspace-search span, .wachi-utility button span) {
+    position: absolute;
+    clip-path: inset(50%);
+    height: 1px;
+    width: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .work-tab-host .work-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 5px;
+    margin-bottom: 4px;
+  }
+  .work-tab-host .work-tab-list {
+    flex: 1 1 0;
+    gap: 6px;
+    padding: 2px 0;
+  }
+  .work-tab-host .work-tab a {
+    max-width: 130px;
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  .work-tab-host .work-tabs > .btn {
+    flex: 0 0 auto;
+    font-size: 13px;
+    padding: 5px 10px;
+    line-height: 1.4;
+  }
+  #workspace-section .ukiyo-banner {
+    display: none;
+  }
+  #workspace-section .section-navigation {
+    gap: 3px;
+  }
+  #workspace-section .section-navigation a {
+    padding-inline: 11px;
+  }
+}
+@media screen and (max-width: 382px) {
+  .app-header .topbar .brand-copy {
+    display: none;
+  }
+  .app-header .topbar .brand {
+    width: 44px;
+    justify-content: center;
+  }
+  .app-header .topbar,
+  .app-header .topbar .wachi-utility {
+    gap: 1px;
+  }
+  .work-tab-host .work-tabs > .btn {
+    padding-inline: 7px;
+  }
+}
+@media screen and (max-width: 300px) {
+  .app-header .topbar {
+    grid-template-columns: minmax(44px, 1fr) 44px 44px;
+    grid-template-areas: 'brand search toggle' 'account account account';
+  }
+  .work-tab-host .work-tabs {
+    flex-wrap: wrap;
+  }
+  .work-tab-host .work-tab-list {
+    flex-basis: 100%;
+  }
+}
+
+.app-header .topbar .wachi-utility button {
+  min-width: 44px;
+  min-height: 44px;
+}
