@@ -1,0 +1,203 @@
+// Rehearse a code rollback without down-migrating or dropping any data.
+// For a cross-version drill, pass a trusted, already built baseline server directory.
+// All bindings are local to a newly allocated temporary directory. No deployment files are read.
+import { createRequire } from 'node:module'
+import { readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { createHash } from 'node:crypto'
+import assert from 'node:assert/strict'
+const require = createRequire(import.meta.url)
+const { Miniflare } = require(createRequire(require.resolve('wrangler')).resolve('miniflare'))
+const current = resolve('dist/server')
+const previous = process.argv[2] ? resolve(process.argv[2]) : current
+const dir = mkdtempSync(join(tmpdir(), 'hezhi-roll-'))
+const migrations = readdirSync('drizzle')
+  .filter((f) => f.endsWith('.sql'))
+  .sort()
+const hash = (s) => createHash('sha256').update(s).digest('hex')
+const owner = 'rollback-owner',
+  other = 'rollback-other',
+  site = 'https://study.test'
+const notes = '/api/literature/entries',
+  drafts = '/api/exam-draft?packet=rollback-packet',
+  dh = '/api/humanities',
+  projects = '/api/research-projects'
+const draft = { answers: { 1: 'A', 2: 'α' }, elapsedSeconds: 42, index: 1 }
+const note = { id: 'note_drill', title: '测试笔记', content: '旧版内容', status: '在读' }
+const body = '试读𠮷。\n月、月。'
+const create = {
+  id: 'source',
+  revision: 0,
+  body,
+  action: 'save',
+  metadata: { language: 'zh', title: '测试分段', author: '', source: '合成资料', format: 'txt', tags: '' },
+}
+let mf, db, attachment, project, receipt, originalShape, upgradedShape
+async function boot(root) {
+  if (mf) await mf.dispose()
+  const files = [
+    'index.js',
+    ...readdirSync(root, { recursive: true }).filter((f) => f !== 'index.js' && /\.m?js$/.test(f)),
+  ]
+  mf = new Miniflare({
+    modulesRoot: root,
+    modules: files.map((f) => ({ type: 'ESModule', path: join(root, f) })),
+    compatibilityDate: '2026-05-15',
+    compatibilityFlags: ['nodejs_compat'],
+    d1Databases: ['DB'],
+    d1Persist: join(dir, 'd1'),
+    r2Buckets: ['BUCKET'],
+    r2Persist: join(dir, 'r2'),
+    outboundService: () => new Response(null, { status: 403 }),
+  })
+  db = await mf.getD1Database('DB')
+}
+async function migrate(start, end) {
+  for (const name of migrations.slice(start, end)) {
+    for (const s of readFileSync(join('drizzle', name), 'utf8')
+      .split('--> statement-breakpoint')
+      .map((x) => x.trim())
+      .filter(Boolean))
+      await db.prepare(s).run()
+  }
+}
+async function send(path, body, method = body ? 'POST' : 'GET', status = 200, user = owner) {
+  const response = await mf.dispatchFetch(site + path, {
+    method,
+    headers: {
+      Origin: site,
+      'Content-Type': 'application/json',
+      'oai-authenticated-user-id': user,
+      'oai-authenticated-user-email': user + '@qa.invalid',
+      ...(typeof body === 'string' ? { 'X-File-Name': 'part.txt' } : {}),
+    },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  })
+  assert.equal(response.status, status, method + ' ' + path + ' unexpected ' + response.status)
+  if (status >= 400) return
+  assert.match(response.headers.get('cache-control') ?? '', /no-store/)
+  return path.includes('?original=') ? response.text() : response.json()
+}
+async function snapshot() {
+  const tables = [
+    'entries',
+    'note_versions',
+    'exam_drafts',
+    'attachments',
+    'dh_content',
+    'dh_text_versions',
+    'dh_analyses',
+    'research_projects',
+  ]
+  const values = await Promise.all(
+    tables.map(async (t) => (await db.prepare('SELECT * FROM ' + t + ' ORDER BY rowid').all()).results),
+  )
+  return hash(JSON.stringify(values))
+}
+async function verify(revision) {
+  const saved = await send(drafts)
+  assert.equal(saved.revision, revision)
+  assert.equal(saved.draft.answers[2], revision === 1 ? 'α' : 'β')
+  assert.equal((await send(drafts, undefined, 'GET', 200, other)).draft, null)
+  assert.equal((await send(notes))[0].content, revision === 1 ? note.content : '新版内容')
+  assert.deepEqual(await send(notes, undefined, 'GET', 200, other), [])
+  assert.equal(await send(dh + '?original=' + attachment), body)
+  await send(dh + '?original=' + attachment, undefined, 'GET', 404, other)
+  const v1 = (await send(dh + '?id=source&revision=1')).doc
+  assert.equal(v1.body, body)
+  assert.equal(v1.digest, hash(body))
+  assert.equal(v1.metadata.fileId, attachment)
+  assert.equal((await send(projects + '?id=' + project)).project.question, '如何校读？')
+  await send(projects + '?id=' + project, undefined, 'GET', 404, other)
+  if (revision === 2) {
+    assert.equal((await send(notes + '?history=' + note.id)).versions[0].content, note.content)
+    assert.equal((await send(dh + '?id=source&revision=2')).doc.body, body + '新')
+    assert.equal(
+      (await send(dh + '?run=' + receipt.run)).result.reading.evidence[0].start,
+      body.lastIndexOf('月'),
+    )
+  }
+}
+try {
+  assert.ok(migrations[36].startsWith('0036_'))
+  await boot(previous)
+  await migrate(0, 36)
+  await send(drafts, { revision: 0, draft })
+  await send(notes, note, 'PUT')
+  attachment = (await send(dh + '?mode=original', body)).id
+  create.metadata.fileId = attachment
+  await send(dh, create)
+  project = (
+    await send(projects, { action: 'create', title: '测试项目', question: '如何校读？' }, 'POST', 201)
+  ).id
+  await verify(1)
+  originalShape = await snapshot()
+  await boot(current)
+  await verify(1)
+  await migrate(36)
+  assert.equal(await snapshot(), originalShape)
+  await send(notes, { ...note, revision: 1, content: '新版内容' }, 'PUT')
+  await send(drafts, { revision: 1, draft: { ...draft, answers: { ...draft.answers, 2: 'β' } } })
+  const op = { ...create, revision: 1, body: body + '新', requestId: crypto.randomUUID() }
+  await send(dh, op)
+  const documents = [
+    { id: 'source', revision: 1, digest: hash(body) },
+    { id: 'source', revision: 2, digest: hash(body + '新') },
+  ]
+  const compare = {
+    action: 'comparisonSave',
+    id: 'source',
+    revision: 1,
+    requestId: crypto.randomUUID(),
+    documents,
+    protocol: {
+      version: 1,
+      mode: 'editions',
+      workTitle: '异本校读',
+      question: '如何校读？',
+      hypothesis: '',
+      selection: '测试版本',
+      limits: '合成数据',
+      note: '',
+      scope: 'selected',
+      terms: ['月'],
+      groups: [{ source: ['p2'], first: { ids: ['p2'], state: 'confirmed' }, note: '' }],
+      evidence: [
+        {
+          side: 0,
+          passage: 'p2',
+          start: body.lastIndexOf('月'),
+          quote: '月',
+          role: 'counter',
+          comment: '第二处',
+        },
+      ],
+    },
+  }
+  receipt = await send(dh, compare)
+  await verify(2)
+  upgradedShape = await snapshot()
+  await boot(previous)
+  await verify(2)
+  assert.equal(await snapshot(), upgradedShape)
+  await send(drafts, { revision: 1, draft }, 'POST', 409)
+  await send(notes, { ...note, revision: 1 }, 'PUT', 409)
+  assert.equal(await snapshot(), upgradedShape)
+  await boot(current)
+  await verify(2)
+  assert.equal((await send(dh, op)).replayed, true)
+  assert.equal((await send(dh, compare)).replayed, true)
+  assert.equal(await snapshot(), upgradedShape)
+  console.log(
+    'PASS: ' +
+      (previous === current ? 'current worker with legacy schema' : 'two independent worker builds') +
+      ' on ephemeral D1/R2, upgrade, read-only recovery, stale write refusal and exact replay. Rows unchanged across eight tables.',
+  )
+} finally {
+  try {
+    await mf?.dispose()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}

@@ -1,3 +1,4 @@
+import {verifyRelease} from './browser-release.mjs'
 import {verifyAdminSession} from './browser-admin-session.mjs'
 import {verifyResearchHome} from './browser-research-home.mjs'
 import {verifyAtlasEvidence} from './browser-atlas-evidence.mjs'
@@ -139,7 +140,8 @@ try{
   const {data}=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})
   await writeFile(path.join(target,name+'.png'),Buffer.from(data,'base64'))
  }
- if(!process.argv.includes('--research-only')){
+ const only=group=>process.argv.includes('--'+group+'-only')
+ if(!['research','maps','compat','release'].some(only)){
  if(process.argv.includes('--admissions-only')){
   for(const width of [1280,390]){
    await send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:width===390})
@@ -2097,18 +2099,21 @@ try{
  // Real controls grant user activation. Without it Chromium can skip
  // script-created history entries when returning to a document after reload.
  const researchContext={base,send,js:expression=>js(expression,true),until,screenshot,db}
- if(!process.argv.includes('--compat-only')){
- if(!process.argv.includes('--maps-only')){
- await verifyProjectDirectory(researchContext)
- await verifyIntake(researchContext)
- await verifyEditionDesk(researchContext)
- await verifyParallelDesk({...researchContext,mf})
- await verifyNoteEvidence(researchContext)
+ // With no filter CI runs all workflows, including the original study suite above.
+ const group=['maps','compat','release'].find(only)
+ if(!group||group==='compat') await verifyProjectDirectory(researchContext)
+ if(!group){
+  await verifyIntake(researchContext)
+  await verifyEditionDesk(researchContext)
+  await verifyParallelDesk({...researchContext,mf})
+  await verifyNoteEvidence(researchContext)
  }
- await verifyAtlasEvidence(researchContext)
- await verifyResearchHome({...researchContext,setGuest:value=>{guestMode=value}})
- }else await verifyProjectDirectory(researchContext)
- await verifyAdminSession(researchContext)
+ if(!group||group==='maps'){
+  await verifyAtlasEvidence(researchContext)
+  await verifyResearchHome({...researchContext,setGuest:value=>{guestMode=value}})
+ }
+ if(!group||group==='compat') await verifyAdminSession(researchContext)
+ if(!group||group==='release') await verifyRelease(researchContext)
  assert.deepEqual([researchCalls,questionCalls],[priorResearch,priorQuestions])
 }finally{
  try{socket?.close();await closeBrowser();}finally{
