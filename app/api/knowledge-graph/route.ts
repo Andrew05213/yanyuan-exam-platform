@@ -1,3 +1,4 @@
+import {learningWindow} from '../../../lib/learning-window'
 import {reviewAssociation} from "../../../lib/knowledge-graph/association-review";
 import {publicDomainGraph} from "../../../lib/knowledge-graph/domain";
 import {identityForMaterial} from "../../literature/atlas/identity";
@@ -24,9 +25,9 @@ async function sources(db:Db,uid:string){
   db.prepare("SELECT id,data,deleted FROM materials WHERE user_id=? AND deleted=0 AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY id LIMIT 201").bind(uid,JSON.stringify(works.map(w=>w.id))).all<MaterialRow>(),
   db.prepare("SELECT id,title,work_id AS workId,tags,discipline,revision FROM entries WHERE user_id=? AND folder='active' ORDER BY updated_at DESC,id LIMIT 501").bind(uid).all<Input["notes"][number]>(),
   db.prepare("SELECT id,json_remove(payload,'$.workbench') AS payload,revision,json_extract(payload,'$.workbench.entities') AS entities FROM research_projects WHERE owner_id=? AND status IN ('active','archived') ORDER BY updated_at DESC,id LIMIT 201").bind(uid).all<{id:string;payload:string;revision:number;entities:string|null}>(),
-  db.prepare("SELECT id,length(cast(payload AS blob)) AS size FROM archive_records WHERE owner_id=? AND kind IN ('error-set','written-attempt') ORDER BY updated_at DESC,id LIMIT 2001").bind(uid).all<{id:string;size:number}>(),
-  db.prepare("SELECT id,kind,title,school_id AS schoolId,revision,updated_at AS updatedAt,json_extract(payload,'$.literatureWorkId') AS literatureWorkId,json_extract(payload,'$.packetId') AS packetId,json_extract(payload,'$.packet.id') AS nestedPacketId,json_extract(payload,'$.parentId') AS parentId FROM archive_records WHERE owner_id=? AND kind IN ('packet','oral-attempt','written-attempt','review-attempt','essay','error-set') ORDER BY updated_at DESC,id LIMIT 201").bind(uid).all<{id:string;kind:string;title:string;schoolId:string;revision:number;updatedAt:string;literatureWorkId:string|null;packetId:string|null;nestedPacketId:string|null;parentId:string|null}>(),
-  db.prepare("SELECT r.id AS recordId,json_extract(q.value,'$.sourceId') AS sourceId FROM archive_records r,json_each(CASE WHEN r.kind='written-attempt' THEN json_extract(r.payload,'$.packet.blocks') ELSE json_extract(r.payload,'$.blocks') END) b,json_each(json_extract(b.value,'$.questions')) q WHERE r.owner_id=? AND r.kind IN ('packet','written-attempt') AND json_extract(q.value,'$.sourceId') LIKE 'private-import:%' ORDER BY r.updated_at DESC,r.id LIMIT 2001").bind(uid).all<{recordId:string;sourceId:string}>(),
+  learningWindow({id:uid,legacyOwner:false},true),
+  db.prepare("SELECT id,kind,title,school_id AS schoolId,revision,updated_at AS updatedAt,json_extract(CASE WHEN json_valid(payload) THEN payload END,'$.literatureWorkId') AS literatureWorkId,json_extract(CASE WHEN json_valid(payload) THEN payload END,'$.packetId') AS packetId,json_extract(CASE WHEN json_valid(payload) THEN payload END,'$.packet.id') AS nestedPacketId,json_extract(CASE WHEN json_valid(payload) THEN payload END,'$.parentId') AS parentId FROM archive_records WHERE owner_id=? AND kind IN ('packet','oral-attempt','written-attempt','review-attempt','essay','error-set') ORDER BY updated_at DESC,id LIMIT 201").bind(uid).all<{id:string;kind:string;title:string;schoolId:string;revision:number;updatedAt:string;literatureWorkId:string|null;packetId:string|null;nestedPacketId:string|null;parentId:string|null}>(),
+  db.prepare("SELECT r.id AS recordId,json_extract(CASE WHEN q.type='object' THEN q.value END,'$.sourceId') AS sourceId FROM archive_records r,json_each(CASE WHEN json_valid(r.payload) THEN r.payload END, CASE WHEN r.kind='written-attempt' THEN '$.packet.blocks' ELSE '$.blocks' END) b,json_each(CASE WHEN b.type='object' THEN b.value END,'$.questions') q WHERE r.owner_id=? AND r.kind IN ('packet','written-attempt') AND json_extract(CASE WHEN q.type='object' THEN q.value END,'$.sourceId') LIKE 'private-import:%' ORDER BY r.updated_at DESC,r.id LIMIT 2001").bind(uid).all<{recordId:string;sourceId:string}>(),
   db.prepare("SELECT p.day,json_extract(t.value,'$.id') AS id,json_extract(t.value,'$.kind') AS kind,json_extract(t.value,'$.sourceId') AS sourceId,json_extract(t.value,'$.title') AS title,json_extract(t.value,'$.status') AS status,json_extract(t.value,'$.minutes') AS minutes,json_extract(t.value,'$.evidence.id') AS evidenceId FROM (SELECT user_id,day,payload FROM study_day_plans WHERE user_id=? ORDER BY day DESC LIMIT 120) p,json_each(p.payload,'$.tasks') t ORDER BY p.day DESC,CAST(t.key AS INTEGER) LIMIT 601").bind(uid).all<{day:string;id:string;kind:string;sourceId:string;title:string;status:string;minutes:number|null;evidenceId:string|null}>(),
   db.prepare("SELECT p.day,json_extract(t.value,'$.id') AS id,json_extract(t.value,'$.title') AS title,json_extract(t.value,'$.actualMinutes') AS minutes FROM (SELECT user_id,day,payload FROM study_day_plans WHERE user_id=? ORDER BY day DESC LIMIT 120) p,json_each(p.payload,'$.extra') t ORDER BY p.day DESC,CAST(t.key AS INTEGER) LIMIT 101").bind(uid).all<{day:string;id:string;title:string;minutes:number|null}>(),
   db.prepare("SELECT count(*) AS count FROM study_day_plans WHERE user_id=?").bind(uid).first<{count:number}>(),
@@ -44,13 +45,7 @@ async function sources(db:Db,uid:string){
   const linked=r.entities?JSON.parse(r.entities):[];
   inputProjects.push({id:r.id,title:p.title,revision:r.revision,domainIds:Array.isArray(linked)?linked.filter((id:unknown)=>typeof id==="string").slice(0,30):[],noteIds:(Array.isArray(p.links)?p.links:[]).filter((l:any)=>l?.ownerId===uid&&safe(l.noteId)).map((l:any)=>l.noteId).slice(0,100)});
  }
- let bytes=0;const ids:string[]=[];for(const r of records.results.slice(0,2000)){if(bytes+r.size>8000000)break;ids.push(r.id);bytes+=r.size;}
- const rows:{id:string;kind:string;updatedAt:string;createdAt:string;payload:any}[]=[];
- for(let i=0;i<ids.length;i+=50){
-  const r=await db.prepare("SELECT id,kind,updated_at AS updatedAt,created_at AS createdAt,payload FROM archive_records WHERE owner_id=? AND id IN (SELECT value FROM json_each(?)) AND kind IN ('error-set','written-attempt')").bind(uid,JSON.stringify(ids.slice(i,i+50))).all<{id:string;kind:string;updatedAt:string;createdAt:string;payload:string}>();
-  rows.push(...r.results.map(v=>({...v,payload:JSON.parse(v.payload)})));
- }
- const report=buildLearningReport(rows);
+ const report=buildLearningReport(records.records)
  const recordNames:Record<string,string>={"packet":"训练卷","oral-attempt":"口试作答","written-attempt":"笔试作答","review-attempt":"错题复习","essay":"作文与翻译","error-set":"错题档案"};
  const recordHref=(kind:string,id:string)=>"#"+({packet:"packet/","essay":"essay/","error-set":"mistake/"}[kind]||"attempt/")+encodeURIComponent(id);
  const graphRecords:NonNullable<Input["records"]>=trainingRows.results.filter(r=>safe(r.id)&&typeof r.title==="string").slice(0,200).map(r=>({
@@ -92,7 +87,7 @@ async function sources(db:Db,uid:string){
  };
  return {input,limits:{humanities:dh.limited,
   notes:notes.results.length>500,projects:projects.results.length>200,resources:custom.results.length>200,
-  wrongRecords:records.results.length>2000||ids.length<Math.min(2000,records.results.length),wrongTags:report.tags.length>=30,
+  wrongRecords:records.truncated,wrongTags:report.tags.length>=30,
   trainingRecords:trainingRows.results.length>200,trainingImports:importSourceRows.results.length>2000,studyPlanDays:(planDayCount?.count??0)>120,studyTasks:plans.results.length>600||extras.results.length>100,
   examImports:examImports.results.length>30,questionSets:questionSets.results.length>100,researchRuns:researchRuns.results.length>20,
  }};

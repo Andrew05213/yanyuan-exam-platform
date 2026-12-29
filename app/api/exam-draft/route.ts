@@ -35,7 +35,7 @@ async function submitted(owner: string, packet: string, attemptId: unknown) {
   if (typeof attemptId !== 'string' || !attemptIdPattern.test(attemptId)) return null
   return storage()
     .prepare(
-      "SELECT id,revision FROM archive_records WHERE owner_id=? AND id=? AND kind='written-attempt' AND json_extract(payload,'$.packet.id')=?",
+      "SELECT id,revision FROM archive_records WHERE owner_id=? AND id=? AND kind='written-attempt' AND json_extract(CASE WHEN json_valid(payload) THEN payload END,'$.packet.id')=?",
     )
     .bind(owner, attemptId, packet)
     .first<{ id: string; revision: number }>()

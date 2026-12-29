@@ -1,3 +1,4 @@
+import {learningWindow} from '../../../lib/learning-window'
 import {storage} from "../../../db/store";
 import {fail,principal,privateHeaders} from "../../../lib/user-access";
 import {buildLearningReport} from "../../../lib/learning-report";
@@ -29,7 +30,7 @@ export async function GET(request:Request){
    db.prepare("SELECT count(*) AS count FROM study_day_plans WHERE user_id=?").bind(owner).first<{count:number}>(),
    db.prepare("SELECT day,version,updated_at AS updatedAt FROM study_day_plans WHERE user_id=? ORDER BY day DESC LIMIT 8").bind(owner).all<{day:string;version:string;updatedAt:string}>(),
    db.prepare("SELECT updated_at AS updatedAt FROM private_knowledge_graphs WHERE user_id=?").bind(owner).first<{updatedAt:string}>(),
-   db.prepare("SELECT id,length(cast(payload AS blob)) AS size FROM archive_records WHERE owner_id=? AND kind IN ('error-set','written-attempt','review-attempt','oral-attempt','essay') ORDER BY updated_at DESC,id LIMIT 2001").bind(owner).all<{id:string;size:number}>(),
+   learningWindow({id:owner,legacyOwner:false}),
    db.prepare("SELECT count(*) AS count FROM dh_analyses WHERE user_id=?").bind(owner).first<{count:number}>(),
    db.prepare("SELECT a.id,a.text_id AS textId,a.revision,a.kind,a.created_at AS createdAt,COALESCE(json_extract(v.metadata,'$.title'),'数字人文文本') AS textTitle FROM dh_analyses a LEFT JOIN dh_text_versions v ON v.user_id=a.user_id AND v.text_id=a.text_id AND v.revision=a.revision WHERE a.user_id=? ORDER BY a.created_at DESC,a.id DESC LIMIT 8").bind(owner).all<{id:string;textId:string;revision:number;kind:string;createdAt:string;textTitle:string}>(),
    db.prepare("SELECT count(*) AS count FROM literature_reading_desks WHERE user_id=?").bind(owner).first<{count:number}>(),
@@ -38,14 +39,7 @@ export async function GET(request:Request){
    db.prepare("SELECT id,data,deleted FROM materials WHERE user_id=? ORDER BY updated_at DESC,id LIMIT 201").bind(owner).all<MaterialRow>(),
    readLibrary(db,owner),
   ]);
-  let bytes=0;const ids:string[]=[];
-  for(const record of learningRows.results.slice(0,2000)){if(bytes+record.size>8_000_000)break;bytes+=record.size;ids.push(record.id);}
-  const records:{id:string;kind:string;updatedAt:string;createdAt:string;payload:any}[]=[];
-  for(let offset=0;offset<ids.length;offset+=50){
-   const batch=await db.prepare("SELECT id,kind,updated_at AS updatedAt,created_at AS createdAt,payload FROM archive_records WHERE owner_id=? AND id IN (SELECT value FROM json_each(?)) AND kind IN ('error-set','written-attempt','review-attempt','oral-attempt','essay')").bind(owner,JSON.stringify(ids.slice(offset,offset+50))).all<{id:string;kind:string;updatedAt:string;createdAt:string;payload:string}>();
-   records.push(...batch.results.map(record=>({...record,payload:JSON.parse(record.payload)})));
-  }
-  const learning=buildLearningReport(records),learningTruncated=learningRows.results.length>2000||ids.length<Math.min(learningRows.results.length,2000);
+  const learning=buildLearningReport(learningRows.records),learningTruncated=learningRows.truncated
   const materialTitles=new Map(mergeMaterials(materialRows.results).map(material=>[material.id,material.title]));
   const recentReading=readingRows.results.filter(row=>safe(row.workId)&&Number.isSafeInteger(row.revision)&&row.revision>0).map(row=>({workId:row.workId,title:materialTitles.get(row.workId)||works.find(work=>work.id===row.workId)?.title||row.workId,revision:row.revision,passageCount:Number(row.passageCount)||0,href:readerHref(row.workId)}));
   const recentAnalyses=analysisRows.results.filter(row=>safe(row.id)&&safe(row.textId)&&Number.isSafeInteger(row.revision)&&row.revision>0).map(row=>({...row,href:"/humanities?"+new URLSearchParams({run:row.id})}));

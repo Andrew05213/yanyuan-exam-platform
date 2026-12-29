@@ -64,7 +64,7 @@ export function resolver(db:Db,user:User){
    })??[];
    return {title:p.title,href:locate("openProject",id,"projects"),updatedAt:row.updatedAt,notes,...(row.owner===user.id?{sources}: {})};
   }
-  const row=await db.prepare("SELECT title,kind,updated_at AS updatedAt,json_extract(payload,'$.literatureWorkId') AS materialId FROM archive_records WHERE id=? AND (owner_id=? OR (owner_id IS NULL AND ?=1)) AND kind IN ("+attemptKinds+")").bind(id,user.id,user.legacyOwner?1:0).first<{title:string;kind:string;updatedAt:string;materialId?:string}>();
+  const row=await db.prepare("SELECT title,kind,updated_at AS updatedAt,json_extract(CASE WHEN json_valid(payload) THEN payload END,'$.literatureWorkId') AS materialId FROM archive_records WHERE id=? AND (owner_id=? OR (owner_id IS NULL AND ?=1)) AND kind IN ("+attemptKinds+")").bind(id,user.id,user.legacyOwner?1:0).first<{title:string;kind:string;updatedAt:string;materialId?:string}>();
   return row?{...row,href:"/#"+(row.kind==="essay"?"essay":"attempt")+"/"+encodeURIComponent(id),domainId:row.materialId?identityForMaterial(row.materialId)?.id:undefined}:null;
  };
 }

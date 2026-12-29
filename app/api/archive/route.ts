@@ -51,7 +51,17 @@ export async function GET(request: Request) {
         .where(and(eq(archiveRecords.id, id), owned(archiveRecords.ownerId, user)))
         .get()
       if (!record) return reply({ error: '档案不存在' }, 404)
-      const payload = JSON.parse(record.payload)
+      let payload
+      try {
+        payload = JSON.parse(record.payload)
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw Error()
+      } catch {
+        // Return original bytes as JSON text only to the verified owner. They
+        // are not interpreted as HTML and never enter a new archive write.
+        if (params.get('format') === 'original')
+          return reply({ ...metadata(record), original: record.payload, unreadable: true })
+        return reply({ error: '这份旧档案格式异常，请在学习档案中导出原件核对。', unreadable: true }, 422)
+      }
       if (record.kind === 'oral-attempt' && typeof payload.audioId === 'string') {
         const audio = await db
           .select({ size: oralAudio.size })
@@ -81,10 +91,17 @@ export async function GET(request: Request) {
       if (!schools.has(schoolId)) return reply({ error: '无效的学校' }, 400)
       conditions.push(eq(archiveRecords.schoolId, schoolId))
     }
-    if (query)
-      conditions.push(
-        or(like(archiveRecords.title, '%' + query + '%'), like(archiveRecords.payload, '%' + query + '%'))!,
-      )
+    if (query) {
+      // Keep LIKE for existing integrations, expose literal matching to the archive form.
+      const match =
+        params.get('literal') === '1'
+          ? sql`(instr(lower(${archiveRecords.title}),lower(${query}))>0 OR instr(lower(${archiveRecords.payload}),lower(${query}))>0)`
+          : or(
+              like(archiveRecords.title, '%' + query + '%'),
+              like(archiveRecords.payload, '%' + query + '%'),
+            )!
+      conditions.push(match)
+    }
     const beforeTime = params.get('beforeTime'),
       beforeId = params.get('beforeId')
     if (
@@ -111,7 +128,13 @@ export async function GET(request: Request) {
         revision: archiveRecords.revision,
         createdAt: archiveRecords.createdAt,
         updatedAt: archiveRecords.updatedAt,
-        subtype: sql<string>`json_extract(${archiveRecords.payload}, '$.kind')`,
+        subtype: sql<
+          string | null
+        >`CASE WHEN json_valid(${archiveRecords.payload}) THEN json_extract(${archiveRecords.payload}, '$.kind') END`,
+        unreadable:
+          sql<number>`CASE WHEN NOT json_valid(${archiveRecords.payload}) THEN 1 WHEN json_type(${archiveRecords.payload})='object' THEN 0 ELSE 1 END`.mapWith(
+            Boolean,
+          ),
       })
       .from(archiveRecords)
       .where(and(...conditions))
@@ -211,7 +234,15 @@ export async function POST(request: Request) {
     )
       return reply({ error: '交卷编号或答卷快照无效，请保留原稿并核对。' }, 400)
     if (existing && expectedRevision !== existing.revision) return receipt(existing)
-    const previous = existing ? JSON.parse(existing.payload) : undefined
+    let previous
+    if (existing) {
+      try {
+        previous = JSON.parse(existing.payload)
+        if (!previous || typeof previous !== 'object' || Array.isArray(previous)) throw Error()
+      } catch {
+        return reply({ error: '旧档案格式异常，已停止覆盖。请导出原件核对。' }, 409)
+      }
+    }
     if (
       existing &&
       kind === 'review-attempt' &&
