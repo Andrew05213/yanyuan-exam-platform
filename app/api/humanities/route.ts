@@ -1,3 +1,4 @@
+import {adoptEditions} from "../../../lib/humanities/adopt-editions";
 import {suggestAssociations} from "../../../lib/library-center/suggestions";
 import {identityForMaterial} from "../../literature/atlas/identity";
 import {originalRecord,readOriginal,uploadOriginal} from "../../../lib/humanities/original-file";
@@ -64,6 +65,7 @@ export async function POST(request:Request){try{
   const raw=await readLimitedText(request,300000);
   let b;try{b=JSON.parse(raw);}catch{invalid("请求格式无效。");}
   if(!b||typeof b!=="object")invalid("请求格式无效。");
+  if(b.action==="adoptEditions")return reply(await adoptEditions(owner,b));
   if(b.action==="suggest"){
     return reply(await suggestAssociations(db,owner,field(b.title,180),field(b.body,32000,true),field(b.filename??"",180),field(b.author??"",180)));
   }
