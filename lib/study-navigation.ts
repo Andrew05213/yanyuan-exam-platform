@@ -4,6 +4,7 @@ export { activeModule, sectionFor, studyLabels, workspaceHref } from './workspac
 // handoffs from literature. Data requirements belong to destinations.
 export type Feature =
   | 'homeView'
+  | 'packetView'
   | 'admissions'
   | 'directory'
   | 'studioView'
@@ -33,7 +34,7 @@ const studio: Resource[] = [
   'catalog',
   'studioView',
 ]
-const attempts: Resource[] = ['schools', 'workflows']
+const attempts: Resource[] = ['schools', 'workflows', 'packetView']
 export const pages: Record<string, Page> = Object.create(null)
 
 function register(names: string[], data: Resource[] = [], personal = false) {

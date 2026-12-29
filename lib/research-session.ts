@@ -42,7 +42,7 @@ async function start() {
   } catch {}
   const [, , response] = await Promise.all([
     ensureScript('/offline-workspace.js?v=84f6d070dd75', () => typeof OfflineWorkspace !== 'undefined'),
-    ensureScript('/study-session.js?v=d122a28056cd', () => typeof StudySession !== 'undefined'),
+    ensureScript('/study-session.js?v=5d690f32a2e9', () => typeof StudySession !== 'undefined'),
     fetch('/api/session?check=1', {
       credentials: 'same-origin',
       cache: 'no-store',

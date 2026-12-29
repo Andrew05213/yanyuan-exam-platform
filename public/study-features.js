@@ -3,41 +3,43 @@
 // never derived from the current hash, the API response or user data.
 const StudyFeatures = (() => {
   const definitions = {
+    packetView: { label: '试卷作答', scripts: [] },
+    searchView: { label: '全站搜索', scripts: [] },
     homeView: {
       label: '今日学习',
-      scripts: [['study-home.js?v=36446f0e44ac', () => typeof StudyHome !== 'undefined' && typeof StudyHome.mount === 'function']],
+      scripts: [['study-home.js?v=aada76e065ba', () => typeof StudyHome !== 'undefined' && typeof StudyHome.mount === 'function']],
     },
     mistakeLibrary: {
       label: '错题库',
-      scripts: [['mistake-library.js?v=69651cfe783a', () => typeof MistakeLibrary !== 'undefined']],
+      scripts: [['mistake-library.js?v=4c3cf0a1db17', () => typeof MistakeLibrary !== 'undefined']],
     },
     reviewQueue: {
       label: '复习队列',
-      scripts: [['review-schedule.js?v=71a2c6620370', () => typeof ReviewSchedule !== 'undefined']],
+      scripts: [['review-schedule.js?v=1d6e65bba51f', () => typeof ReviewSchedule !== 'undefined']],
     },
     archiveView: {
       label: '学习档案',
-      scripts: [['study-archive.js?v=b3649b2c03cd', () => typeof StudyArchive !== 'undefined']],
+      scripts: [['study-archive.js?v=756793371292', () => typeof StudyArchive !== 'undefined']],
     },
     reportView: {
       label: '学习报告',
       scripts: [
-        ['report-workspace.js?v=a28e0823af6a', () => typeof ReportWorkspace !== 'undefined'],
-        ['report-training.js?v=0eb5991fc1fc', () => typeof ReportTraining !== 'undefined'],
+        ['report-workspace.js?v=48afc6f8c4bf', () => typeof ReportWorkspace !== 'undefined'],
+        ['report-training.js?v=ef8aa5c782ee', () => typeof ReportTraining !== 'undefined'],
       ],
     },
     reviewView: {
       label: '错题复习',
-      scripts: [['mistake-review.js?v=4d6245325e74', () => typeof MistakeReview !== 'undefined']],
+      scripts: [['mistake-review.js?v=57282f3215b7', () => typeof MistakeReview !== 'undefined']],
     },
     writingView: {
       label: '作文与翻译',
       scripts: [
-        ['essay-photos.js?v=fc1881f932fe', () => typeof EssayPhotos !== 'undefined'],
-        ['essay-draft.js?v=c88e08bd0510', () => typeof EssayDraft !== 'undefined'],
-        ['essay-review.js?v=47a7e78f91a7', () => typeof EssayReview !== 'undefined'],
-        ['writing-workspace.js?v=1fc1c92c0a61', () => typeof WritingWorkspace !== 'undefined'],
-        ['writing.js?v=119a42dfaa8f', () => typeof WritingUI !== 'undefined'],
+        ['essay-photos.js?v=0fd1b4c19530', () => typeof EssayPhotos !== 'undefined'],
+        ['essay-draft.js?v=154b81cc91ec', () => typeof EssayDraft !== 'undefined'],
+        ['essay-review.js?v=0b29c9539bb8', () => typeof EssayReview !== 'undefined'],
+        ['writing-workspace.js?v=464a7351a22b', () => typeof WritingWorkspace !== 'undefined'],
+        ['writing.js?v=d7e2a56857eb', () => typeof WritingUI !== 'undefined'],
       ],
     },
     oralView: {
@@ -46,18 +48,18 @@ const StudyFeatures = (() => {
         ['oral-capture.js?v=8118b56eaff8', () => typeof OralCapture !== 'undefined'],
         ['oral-clock.js?v=4f8856c4fbff', () => typeof OralClock !== 'undefined'],
         ['oral-attempt.js?v=8ccf3c2d22f0', () => typeof OralAttempt !== 'undefined'],
-        ['oral-workspace.js?v=8cf82b459d23', () => typeof OralWorkspace !== 'undefined'],
+        ['oral-workspace.js?v=65d17170c195', () => typeof OralWorkspace !== 'undefined'],
       ],
     },
     fixedView: {
       label: '模拟卷作答与复盘',
-      scripts: [['fixed-workspace.js?v=7a50f90a5488', () => typeof FixedWorkspace !== 'undefined']],
+      scripts: [['fixed-workspace.js?v=ad04892da780', () => typeof FixedWorkspace !== 'undefined']],
     },
     studioView: {
       label: '组卷工作台',
       scripts: [
         ['school-directory.js?v=2fc60f106a43', () => typeof SchoolDirectory !== 'undefined'],
-        ['studio-workspace.js?v=39d197b0a0ca', () => typeof StudioView !== 'undefined'],
+        ['studio-workspace.js?v=4b66c2e9ee69', () => typeof StudioView !== 'undefined'],
       ],
     },
     directory: {
@@ -78,13 +80,13 @@ const StudyFeatures = (() => {
     projects: {
       label: '研究项目',
       scripts: [
-        ['project-workbench.js?v=255dc39db912', () => typeof ProjectWorkbench !== 'undefined'],
-        ['research-projects.js?v=981f8f1418a5', () => typeof ResearchProjects !== 'undefined'],
+        ['project-workbench.js?v=9d9394beb225', () => typeof ProjectWorkbench !== 'undefined'],
+        ['research-projects.js?v=4877af634d51', () => typeof ResearchProjects !== 'undefined'],
       ],
     },
     network: {
       label: '知识图谱',
-      scripts: [['knowledge-graph.js?v=5476e3823837', () => typeof KnowledgeGraph !== 'undefined']],
+      scripts: [['knowledge-graph.js?v=e42fd929d2d7', () => typeof KnowledgeGraph !== 'undefined']],
     },
     references: {
       label: '文献库',
@@ -106,6 +108,30 @@ const StudyFeatures = (() => {
         ['exam-imports.js?v=4e7ab985b3de', () => typeof ExamImports !== 'undefined'],
       ],
     },
+  }
+  // A route can require several independent React panels. Load the shared
+  // renderer once, even when the visitor opens a deep link before Today.
+  const views = {
+    exams: ['study-view-exams.js?v=7da97d3fa7d1', () => typeof StudyExams !== 'undefined'],
+    feedback: ['study-view-feedback.js?v=13918df1f3ed', () => typeof StudyFeedback !== 'undefined'],
+    progress: ['study-view-progress.js?v=eaa9fd8938b9', () => typeof StudyProgress !== 'undefined'],
+    research: ['study-view-research.js?v=0add29516db9', () => typeof StudyResearch !== 'undefined'],
+    search: ['study-view-search.js?v=d1797236ff13', () => typeof StudySearch !== 'undefined'],
+  }
+  const needs = {
+    searchView: ['search'],
+    packetView: ['exams', 'feedback'],
+    fixedView: ['exams'],
+    studioView: ['exams'],
+    writingView: ['feedback'],
+    oralView: ['feedback'],
+    reviewQueue: ['progress'],
+    mistakeLibrary: ['progress'],
+    reviewView: ['progress'],
+    reportView: ['progress'],
+    archiveView: ['progress'],
+    projects: ['research'],
+    network: ['research'],
   }
   const scripts = new Map()
   function load([file, registered]) {
@@ -138,7 +164,13 @@ const StudyFeatures = (() => {
   }
   function ready(key) {
     if (!has(key)) return Promise.reject(Error('页面没有登记。'))
-    return Promise.all(definitions[key].scripts.map(load))
+    const pending = definitions[key].scripts.map(load)
+    if (Object.hasOwn(needs, key)) {
+      pending.push(load(definitions.homeView.scripts[0]).then(() =>
+        Promise.all(needs[key].map(name => load(views[name]))),
+      ))
+    }
+    return Promise.all(pending)
   }
   return { has, label, ready }
 })()

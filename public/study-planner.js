@@ -193,6 +193,8 @@ const StudyPlanner = {
     if (!d || !root) return
     const e = (s) => this.e(s),
       p = d.plan
+    const previous = root.querySelector('[data-sp-body]')
+    if (previous && typeof StudyHome !== 'undefined') StudyHome.clear?.(previous)
     if (this.standaloneReview) {
       root.innerHTML =
         '<section class="today-panel study-planner"><p role="status" data-sp-message></p><div data-sp-body></div></section>'

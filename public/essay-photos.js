@@ -46,48 +46,24 @@ const EssayPhotos = (() => {
       '离开会停止识别，并清除未提交的照片和未应用的识别结果。已录入的原稿文字与已确认的照片保持不变。继续离开？',
     )
   }
-  function shell() {
-    return '<div id="essay-local-photos" hidden></div><p class="hub-form-note" id="essay-photo-note" role="status"></p>'
-  }
   function refresh() {
     const d = WritingUI.draft
     if (!active(d)) return
     const ui = WritingUI
-    const holder = $('#essay-local-photos')
     const busy = ui.ocrRunning || ui.uploading || Hub.busy
     const controls = document.querySelectorAll(
       '[data-flow="essay-gallery"],[data-flow="essay-camera"],[data-flow="essay-crop"],[data-flow="essay-crop-select"],[data-flow="essay-rotate"],[data-flow="remove-essay-image"]',
     )
     for (const b of controls) b.disabled = busy || staged() || !!d.firstReview || !!run?.preview
-    if (holder) {
-      holder.hidden = !staged()
-      holder.innerHTML = staged()
-        ? '<h3>本机预览</h3><div class="essay-film">' +
-          batch.items
-            .map(
-              (item) =>
-                '<figure><img src="' +
-                Hub.e(item.src) +
-                '" alt=""><figcaption>' +
-                Hub.e(item.name) +
-                '</figcaption></figure>',
-            )
-            .join('') +
-          '</div><p>只向本账号上传所选照片。上传后请保存原稿，完成档案关联。</p><div class="toolbar"><button data-flow="essay-send" class="btn primary" ' +
-          (busy ? 'disabled' : '') +
-          '>' +
-          (ui.uploading
-            ? '保存中…'
-            : batch.retry
-              ? '重试未确认的照片'
-              : batch.original
-                ? '上传并替换本页'
-                : '确认上传 ' + batch.items.length + ' 张') +
-          '</button><button data-flow="essay-discard" class="btn secondary" ' +
-          (busy ? 'disabled' : '') +
-          '>取消</button></div>'
-        : ''
-    }
+    ui.showStagedImages(staged() ? {
+      items: batch.items.map(({ id, name, src, file }) => ({ id, name, src, mime: file.type })),
+      busy: !!busy,
+      uploading: !!ui.uploading,
+      retry: !!batch.retry,
+      replace: !!batch.original,
+    } : null)
+    const summary = $('#essay-pictures-summary')
+    if (summary) summary.textContent = '照片与文字识别 · ' + d.images.length + ' / 12 页'
     const button = $('#essay-ocr-button')
     if (button) button.disabled = !!d.firstReview || busy || staged() || !d.images.length || !!run?.preview
     const link = $('[data-flow="undo-photo"]')
@@ -100,13 +76,7 @@ const EssayPhotos = (() => {
   function showImages() {
     const ui = WritingUI
     if (!active(ui.draft)) return
-    $('#essay-photos').innerHTML = ui.imagesHTML()
-    const history = undo.has(ui.draft)
-    if (history)
-      $('#essay-photos').insertAdjacentHTML(
-        'beforeend',
-        '<button class="text-link" type="button" data-flow="undo-photo">撤销上次照片改动</button>',
-      )
+    ui.showImages(undo.has(ui.draft))
     refresh()
   }
   function prepare(files, replace = null) {
@@ -245,9 +215,6 @@ const EssayPhotos = (() => {
       ui.uploading = false
       if (active(d)) refresh()
     }
-  }
-  function previewHTML() {
-    return '<section id="essay-ocr-preview" hidden><h3>待核对的识别结果</h3><p>识别结果尚未写入原稿。应用后请逐字确认。手写和混排文字可能出现识别错误。</p><textarea id="essay-ocr-output" aria-label="识别建议" rows="8" readonly></textarea><div class="toolbar"><button type="button" class="btn primary" data-flow="essay-ocr-use">应用到原稿</button><button type="button" class="btn secondary" data-flow="essay-ocr-drop">保留手动原稿</button></div></section>'
   }
   function stop() {
     if (!run) return
@@ -410,8 +377,6 @@ const EssayPhotos = (() => {
     showImages,
     leave,
     workerActive,
-    shell,
-    previewHTML,
     action,
     route,
     blocked,

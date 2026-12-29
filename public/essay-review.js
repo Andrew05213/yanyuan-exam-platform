@@ -59,14 +59,15 @@ const EssayReview = (() => {
       toast('批改文件过大。')
       return
     }
-    const old = $('#essay-review-json')?.value
+    const box = $('#essay-review-json')
+    if (!box) return
+    const old = box.value
     f.text().then(
       (text) => {
-        if (current(ui, r, token) && $('#essay-review-json').value === old)
-          $('#essay-review-json').value = text
+        if (current(ui, r, token) && box === $('#essay-review-json') && box.value === old) box.value = text
       },
       () => {
-        if (current(ui, r, token)) toast('无法读取批改文件。')
+        if (current(ui, r, token) && box === $('#essay-review-json')) toast('无法读取批改文件。')
       },
     )
   }
@@ -130,7 +131,7 @@ const EssayReview = (() => {
       if (record?.id !== r.id || record.revision !== r.revision + 1)
         throw Error('回执版本不符，请刷新云端记录核对。')
       remember(r, null)
-      if (!current(ui, r, token)) return
+      if (!current(ui, r, token) || box !== $('#essay-review-json')) return
       if (ui.uploading || ui.ocrRunning || (typeof EssayPhotos !== 'undefined' && EssayPhotos.blocked())) {
         node.textContent = '原批改已保存。照片与识别结果还在本页，请核对后另存为修改稿。'
         return
@@ -142,7 +143,7 @@ const EssayReview = (() => {
       await ui.load(r.id)
       if (ui.record?.id === r.id && StudySession.current()) toast('逐句批改已归档，首次批改保留。')
     } catch (e) {
-      if (!current(ui, r, token)) return
+      if (!current(ui, r, token) || box !== $('#essay-review-json')) return
       if ([400, 404, 409, 413].includes(e.status)) remember(r, null)
       node.textContent = e instanceof SyntaxError ? 'JSON 格式不完整，请核对完整代码块。' : e.message
     } finally {

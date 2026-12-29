@@ -1,9 +1,14 @@
 'use client'
-import { useEffect, useState, type ReactNode } from 'react'
-import { researchSession } from '@/lib/research-session'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { researchActive, researchRequest, researchSession } from '@/lib/research-session'
 
 import { modules } from '@/lib/workspace-navigation'
 import { WorkspaceLink, WorkspaceLinks } from './workspace-links'
+
+import type { SearchOpen } from './study/search'
+
+const SearchDialog = lazy(() => import('./study/search').then(module => ({ default: module.SearchDialog })))
+const searchServices = { request: researchRequest, current: researchActive }
 
 function loadAsset(path: string, kind: 'script' | 'link', name: string) {
   if (document.querySelector("[data-wachi-asset='" + name + "']")) return
@@ -25,14 +30,20 @@ export function WorkspaceChrome({
   children: ReactNode
 }) {
   const [connection, setConnection] = useState<'checking' | 'ready' | 'failed'>('checking')
+  const [opening, setOpening] = useState<SearchOpen>()
   const [retry, tryAgain] = useState(0)
   useEffect(() => {
     let active = true
+    function search(event: Event) {
+      if (researchActive() && event instanceof CustomEvent)
+        setOpening({ trigger: event.detail instanceof HTMLElement ? event.detail : null })
+    }
+    window.addEventListener('hezhi:open-search', search)
     void researchSession()
       .then(() => {
         if (!active) return
         loadAsset('/workspace-activity.js?v=6b3b3b9b6f20', 'script', 'activity')
-        loadAsset('/global-search.js?v=ca9ef7b94991', 'script', 'search')
+        loadAsset('/global-search.js?v=5723aed95f59', 'script', 'search')
         loadAsset('/global-search.css?v=1c45ee23d42c', 'link', 'search-style')
         setConnection('ready')
       })
@@ -41,6 +52,7 @@ export function WorkspaceChrome({
       })
     return () => {
       active = false
+      window.removeEventListener('hezhi:open-search', search)
     }
   }, [retry])
   return (
@@ -48,6 +60,11 @@ export function WorkspaceChrome({
       <a className="wachi-skip" href="#wachi-content">
         跳到主要内容
       </a>
+      {opening && connection === 'ready' && (
+        <Suspense fallback={<p role="status">正在加载搜索…</p>}>
+          <SearchDialog opening={opening} services={searchServices} />
+        </Suspense>
+      )}
       <header className="wachi-header">
         <WorkspaceLink className="wachi-brand" to="today">
           <span

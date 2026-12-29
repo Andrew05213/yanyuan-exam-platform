@@ -31,6 +31,7 @@ const eslintConfig = defineConfig([
     "public/literature-app/**",
     "public/study-entry/**",
     "public/study-home.js",
+    "public/study-view-*.js",
   ]),
   { linterOptions: { noInlineConfig: true } },
 ]);

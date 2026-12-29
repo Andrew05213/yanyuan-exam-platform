@@ -39,64 +39,26 @@ const MistakeUI = {
   renderHome() {
     const selected = this.sourceKey || 'base:' + bank.papers[0].id
     MistakeLibrary.render(this, selected)
-    const corrections = StudyFlow.corrections()
-    if (corrections.length) {
-      const recent = document.createElement('section')
-      recent.className = 'hub-panel flow-space'
-      recent.innerHTML =
-        '<h2>本机近期订正</h2>' +
-        corrections
-          .map(
-            (row) =>
-              `<p><a class="text-link" href="#attempt/${StudyFlow.e(row.attempt)}/q/${row.question}">${StudyFlow.e(row.title)} · 第 ${row.question} 题</a> · ${row.correct ? '本次答对' : '待再练'}</p>`,
-          )
-          .join('')
-      $('#screen').querySelector('.page-heading').after(recent)
-    }
     this.subjective = []
     this.loadSources(selected)
     this.search()
     this.loadSubjective()
   },
   async loadSubjective() {
-    const box = $('#subjective-review-list'),
-      owner = PublicApp.session.userId,
-      token = Hub.routeToken
-    if (!box) return
-    box.textContent = '正在读取复习建议…'
+    const view = MistakeLibrary.session()
+    if (!view) return
+    const request = this.subjectiveRequest = Symbol()
+    const current = () => view.live() && request === this.subjectiveRequest
+    view.update({ suggestions: { items: [], message: '正在读取复习建议…' } })
     try {
-      const r = await StudySession.request('/api/subjective-review', {
-          credentials: 'same-origin',
-          cache: 'no-store',
-        }),
-        data = await r.json()
-      if (!r.ok) throw Error(data.error || '读取失败')
-      if (
-        $('#subjective-review-list') !== box ||
-        Hub.routeToken !== token ||
-        PublicApp.session.userId !== owner
-      )
-        return
+      const response = await StudySession.request('/api/subjective-review', { credentials: 'same-origin', cache: 'no-store' })
+      const data = await response.json()
+      if (!response.ok || !Array.isArray(data.items)) throw Error(data.error || '读取失败')
+      if (!current()) return
       this.subjective = data.items
-      box.innerHTML =
-        (data.items.length
-          ? data.items
-              .map(
-                (item, index) =>
-                  `<article class="flow-paragraph-note"><strong>${StudyFlow.e(item.kind === 'essay' ? '作文' : '口语')} · ${StudyFlow.e(item.title)}</strong><p>${StudyFlow.e(item.focus)}</p><div class="toolbar"><a class="text-link" href="#${item.kind === 'essay' ? 'essay' : 'attempt'}/${StudyFlow.e(item.id)}">查看原始档案</a><button type="button" class="btn secondary" data-flow="subjective-plan" data-index="${index}">加入今日任务草稿</button>${item.kind === 'essay' || item.language === 'English' ? `<button type="button" class="btn secondary" data-flow="subjective-practice" data-index="${index}">准备专项题</button>` : ''}</div></article>`,
-              )
-              .join('')
-          : '<p>尚无已保存的改进建议；可先保存作文批改或口语复盘。</p>') +
-        (data.truncated
-          ? '<p class="hub-form-note">仅检查最近 100 份作文及口语档案，其余请在原模块查看。</p>'
-          : '')
-    } catch (e) {
-      if (
-        $('#subjective-review-list') === box &&
-        Hub.routeToken === token &&
-        PublicApp.session.userId === owner
-      )
-        box.textContent = '读取失败：' + e.message
+      view.update({ suggestions: { items: this.subjective, truncated: data.truncated } })
+    } catch (error) {
+      if (current()) view.update({ suggestions: { items: [], message: '读取失败：' + error.message } })
     }
   },
   async loadSources(selected) {
@@ -110,6 +72,7 @@ const MistakeUI = {
       current = this.packet
     this.packet = null
     this.sourceKey = key
+    MistakeLibrary.source(key, '正在核对原卷…')
     try {
       let packet
       if (key.startsWith('base:')) {
@@ -127,12 +90,11 @@ const MistakeUI = {
       else throw Error('无效的试卷来源')
       if (epoch !== this.sourceEpoch || !live()) return
       this.packet = packet
-      if ($('#mistake-source-note'))
-        $('#mistake-source-note').textContent = packet.title + ' · ' + packet.count + '题'
+      MistakeLibrary.source(key, packet.title + ' · ' + packet.count + '题')
     } catch (e) {
       if (epoch !== this.sourceEpoch || !live()) return
       this.packet = null
-      if ($('#mistake-source-note')) $('#mistake-source-note').textContent = e.message
+      MistakeLibrary.source(key, e.message)
     }
   },
   fromPacket(packet) {
@@ -299,30 +261,25 @@ const MistakeUI = {
     }
     const context = this.context(),
       input = $('#mistake-input'),
-      status = $('#mistake-status'),
-      target = $('#mistake-quick-results'),
-      button = $('#mistake-analyse')
-    if (!context.live() || !input || !status || !target || !button) return
+      view = MistakeLibrary.session()
+    if (!context.live() || !input || !view) return
     const epoch = this.sourceEpoch,
       raw = input.value,
       packet = this.packet
     const live = () =>
       context.live() && input === $('#mistake-input') && epoch === this.sourceEpoch && raw === input.value
     let parsed
-    target.innerHTML = ''
+    view.update({ preview: null })
     try {
       parsed = WorkflowEngine.parseErrors(raw, packet)
     } catch (error) {
-      status.textContent = error.message
+      view.update({ result: error.message })
       return
     }
     if (!parsed.entries.length) {
-      status.textContent =
-        '所报 ' +
-        parsed.reported +
-        ' 题与参考答案一致，未建立错题记录。其他 ' +
-        parsed.unreported +
-        ' 题未记录。'
+      view.update({
+        result: '所报 ' + parsed.reported + ' 题与参考答案一致，未建立错题记录。其他 ' + parsed.unreported + ' 题未记录。',
+      })
       return
     }
     const fingerprint = packet.id + '|' + JSON.stringify(parsed.entries.map((e) => [e.sourceId, e.selected]))
@@ -343,13 +300,12 @@ const MistakeUI = {
       .join(' · ')
       .slice(0, 170)
     Hub.busy = true
-    button.disabled = true
-    status.textContent = '正在核对历史记录并保存题目快照…'
+    view.update({ saving: true, result: '正在核对历史记录并保存题目快照…' })
     try {
       const saved = await this.persistGroup(payload, title, context)
       if (!saved || !context.live() || input !== $('#mistake-input')) return
       if (!live()) {
-        status.textContent = '上一组已归档，当前输入已保留。'
+        view.update({ result: '上一组已归档，当前输入已保留。' })
         this.search()
         return
       }
@@ -358,18 +314,10 @@ const MistakeUI = {
       location.hash = 'mistake/' + this.record.id
     } catch (error) {
       if (!context.live() || input !== $('#mistake-input')) return
-      status.textContent = '上一组未确认。' + error.message
-      if (!live()) return
-      target.innerHTML =
-        '<button class="btn secondary" id="error-local-file">导出未确认的题目与解析</button>' +
-        this.analysisHTML(payload, false)
-      $('#error-local-file').onclick = () => {
-        if (context.live())
-          Hub.download('未确认的错题.json', JSON.stringify(payload, null, 2), 'application/json')
-      }
+      view.update({ result: '上一组未确认。' + error.message, preview: live() ? payload : null })
     } finally {
       Hub.busy = false
-      if (context.live() && button === $('#mistake-analyse')) button.disabled = false
+      view.update({ saving: false })
     }
   },
   async search() {
@@ -380,7 +328,7 @@ const MistakeUI = {
       owner = PublicApp.session.userId
     const here = () =>
       token === Hub.routeToken && owner === PublicApp.session.userId && StudySession.current()
-    $('#screen').innerHTML = '<div class="loading">正在读取错题与原卷快照…</div>'
+    StudyHome.show($('#screen'), StudyProgress.ProgressMessage, { text: '正在读取错题与原卷快照…' })
     let r
     try {
       r = await Hub.api('?id=' + encodeURIComponent(id))
@@ -390,69 +338,19 @@ const MistakeUI = {
     } catch (error) {
       if (!here()) return
       if (r?.id === id && r.kind === 'error-set') {
-        $('#screen').innerHTML =
-          '<a class="back-link" href="#mistakes">← 错题库</a><h1>请核对旧档案格式</h1><p>此记录暂时无法重新计分，已保留原卷和首次记录。</p><button type="button" class="btn secondary" id="review-source">导出档案原件</button>'
-        $('#review-source').onclick = () => {
-          if (here()) Hub.download('错题档案原件.json', JSON.stringify(r, null, 2), 'application/json')
-        }
+        StudyHome.show($('#screen'), StudyProgress.ReviewOriginal, {
+          onDownload: () => {
+            if (here()) Hub.download('错题档案原件.json', JSON.stringify(r, null, 2), 'application/json')
+          },
+        })
         return
       }
       Hub.errorPage(error.message)
     }
   },
   renderRecord() {
-    const r = this.record,
-      p = r.payload
-    this.entries = p.entries
-    $('#screen').innerHTML =
-      `<a class="back-link" href="#mistakes">← 返回错题快录</a><header class="exam-header"><div><h1>错题分析与复习</h1><div class="meta">${StudyFlow.e(p.packet.title)} · 已报${StudyFlow.e(p.reported ?? p.entries.length)}题 · 错题${p.entries.length}题 · ${StudyFlow.e(p.unreported ?? '未知')}题未记录</div></div><span class="hub-cloud-state saved">✓ 首次报错已归档</span></header><div class="toolbar no-print"><a class="btn secondary" href="/?reviewError=${encodeURIComponent(r.id)}#today">安排下一次复习</a><button class="btn primary" data-flow="toggle-redo" aria-pressed="${this.redo}">${this.redo ? '返回首次选项与解析' : '遮住答案重做'}</button><button class="btn secondary" data-flow="export-errors">导出原题与分析</button><button class="btn secondary" data-flow="print-errors">打印 / 存为PDF</button></div>${p.consistent?.length ? `<div class="hub-form-note">第 ${StudyFlow.e(p.consistent.join('、'))} 题的所填选项与当前参考答案一致，未列入错题。</div>` : ''}${MistakeReview.tools()}${this.redo ? this.redoHTML(p) : this.analysisHTML(p, true)}<section class="hub-panel flow-space no-print"><h2>补充自己的错因与改进</h2><textarea class="flow-full-textarea" id="mistake-reflection" aria-label="个人复盘" maxlength="40000" rows="4">${StudyFlow.e(MistakeReview.reflection())}</textarea><button class="btn secondary flow-space" data-flow="save-error-reflection">保存复盘补充</button><span id="mistake-reflection-status" class="hub-form-note" role="status"></span></section>`
-    MistakeReview.display()
-  },
-  analysisHTML(p, variants) {
-    return p.entries
-      .map((entry, index) => {
-        const q = entry.question,
-          attempt =
-            typeof p.sourceAttemptId === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(p.sourceAttemptId)
-              ? p.sourceAttemptId
-              : '',
-          qid = String(entry.qid),
-          original =
-            attempt && /^\d{1,6}$/.test(qid)
-              ? `<a class="text-link no-print" href="#attempt/${encodeURIComponent(attempt)}/q/${qid}">返回原始作答中的这道题 ↗</a>`
-              : ''
-        if (['fill', 'order'].includes(q.kind))
-          return `<article class="hub-panel flow-error-card flow-space"><div class="flow-error-heading"><span class="question-num">${StudyFlow.e(entry.qid)}</span><h2>${StudyFlow.e(q.tag || '知识点')}</h2></div>${original}<p>${Hub.safeRich(q.stemHtml || StudyFlow.e(q.stem))}</p>${entry.context ? `<details><summary>查看原材料</summary>${Hub.paragraphs(entry.context.text)}</details>` : ''}${
-            q.paragraphs
-              ? Object.entries(q.paragraphs)
-                  .map(([k, v]) => `<p>${StudyFlow.e(k)} · ${StudyFlow.e(v)}</p>`)
-                  .join('')
-              : ''
-          }<p>首次作答：${StudyFlow.e(entry.selected)}</p><p>参考答案：${StudyFlow.e(entry.correct)}</p><p>${StudyFlow.e(q.analysis || '')}</p></article>`
-        const f = WorkflowEngine.feedback(entry, StudyFlow.data)
-        return `<article class="hub-panel flow-error-card flow-space"><div class="flow-error-heading"><span class="question-num">${StudyFlow.e(entry.qid)}</span><h2>${StudyFlow.e(q.tag || '知识点')}</h2><span class="flow-error-choice">首次所填 ${StudyFlow.e(entry.selected)} → 参考 ${StudyFlow.e(entry.correct)}</span></div>${original}<div class="flow-question-source">${Hub.safeRich(q.stemHtml || StudyFlow.e(q.stem))}</div>${entry.context ? `<details class="flow-context"><summary>必要原文 · ${StudyFlow.e(entry.context.title)}</summary><div class="english-copy">${(entry.context.paragraphs || entry.context.text.split('\n\n')).map((t) => `<p>${Hub.safeRich(t)}</p>`).join('')}</div><div class="hub-source-note">${StudyFlow.e(entry.context.source || '')}${Hub.safeUrl(entry.context.sourceUrl) ? ` <a href="${StudyFlow.e(entry.context.sourceUrl)}" target="_blank" rel="noopener">原文 ↗</a>` : ''}</div></details>` : ''}<div class="flow-error-options">${q.options.map((o, i) => `<div class="${entry.correct.includes('ABCD'[i]) ? 'is-correct' : entry.selected.includes('ABCD'[i]) ? 'is-selected' : ''}"><b>${'ABCD'[i]}</b><span>${Hub.safeRich(q.optionsHtml?.[i] || StudyFlow.e(o))}</span><small>${entry.correct.includes('ABCD'[i]) ? '参考答案' : entry.selected.includes('ABCD'[i]) ? '首次所填' : ''}</small></div>`).join('')}</div><div class="flow-feedback-grid"><section><h3>定位 / 规则依据</h3><div>${Hub.safeRich(q.analysisHtml || StudyFlow.e(q.analysis))}</div><h3>所填项的差别</h3><p>${StudyFlow.e(f.optionAnalysis)}</p></section><section><h3>下一次怎样判断</h3><ol>${f.method.map((m) => `<li>${StudyFlow.e(m)}</li>`).join('')}</ol><h3>本题知识点 / 语料</h3><ul>${f.learningPoints.map((m) => `<li>${StudyFlow.e(m)}</li>`).join('')}</ul></section></div>${variants ? `<button class="btn secondary no-print" data-flow="error-variant" data-entry="${index}">生成同知识点练习 ↗</button>` : ''}</article>`
-      })
-      .join('')
-  },
-  redoHTML(p) {
-    return `<div class="notice">本轮为复习，首次作答与记录会保留。只核对这组已报告题。</div>${p.entries
-      .map(
-        (e) =>
-          `<article class="question" aria-label="第 ${StudyFlow.e(e.qid)} 题"><div class="question-head"><span class="question-num">${StudyFlow.e(e.qid)}</span><div class="question-stem">${Hub.safeRich(e.question.stemHtml || StudyFlow.e(e.question.stem))}</div></div>${e.context ? `<details class="flow-context"><summary>查看原文</summary><div class="english-copy">${Hub.paragraphs(e.context.text)}</div></details>` : ''}${
-            ['fill', 'order'].includes(e.question.kind)
-              ? `${
-                  e.question.paragraphs
-                    ? Object.entries(e.question.paragraphs)
-                        .map(([k, v]) => `<p>${StudyFlow.e(k)} · ${StudyFlow.e(v)}</p>`)
-                        .join('')
-                    : ''
-                }<label>本次答案<input maxlength="40000" type="text" data-redo-answer="${StudyFlow.e(e.qid)}" value="${StudyFlow.e(this.redoAnswers[e.qid] || '')}"></label>`
-              : `<div class="options">${e.question.options.map((o, i) => `<label class="option"><input type="${['multiple', 'indefinite'].includes(e.question.kind) ? 'checkbox' : 'radio'}" name="redo-${StudyFlow.e(e.qid)}" data-redo-answer="${StudyFlow.e(e.qid)}" value="${'ABCD'[i]}" ${(this.redoAnswers[e.qid] || '').includes('ABCD'[i]) ? 'checked' : ''}><span class="option-letter">${'ABCD'[i]}</span>${Hub.safeRich(e.question.optionsHtml?.[i] || StudyFlow.e(o))}</label>`).join('')}</div>`
-          }</article>`,
-      )
-      .join(
-        '',
-      )}<button class="btn primary no-print" data-flow="submit-redo">核对并另存本轮复习</button><div id="mistake-redo-result" class="hub-form-note" role="status"></div>`
+    this.entries = this.record.payload.entries
+    MistakeReview.mount()
   },
   async submitRedo() {
     return MistakeReview.submit()
@@ -514,9 +412,14 @@ const MistakeUI = {
     await Hub.createPacket(packet)
   },
   async click(action, button) {
+    // StudyFlow still forwards all delegated actions from legacy pages.
+    if (button.closest?.('[data-mistake-controls]')) return
+    return this.act(action, Number(button.dataset.index ?? button.dataset.entry))
+  },
+  async act(action, index) {
     if (action === 'refresh-subjective') await this.loadSubjective()
     if (action === 'subjective-plan' || action === 'subjective-practice') {
-      const item = this.subjective?.[Number(button.dataset.index)]
+      const item = this.subjective?.[index]
       if (!item) return
       if (action === 'subjective-plan') {
         ReportPractice.suggestion = {
@@ -541,12 +444,11 @@ const MistakeUI = {
         location.pathname + location.search + '#mistake/' + this.record.id + (this.redo ? '/redo' : ''),
       )
       MistakeReview.checkpoint()
-      this.renderRecord()
       const focus = $('[data-flow="toggle-redo"]')
       focus?.focus({ preventScroll: true })
     }
     if (action === 'submit-redo') await this.submitRedo()
-    if (action === 'error-variant') await this.makeVariant(Number(button.dataset.entry))
+    if (action === 'error-variant') await this.makeVariant(index)
     if (action === 'export-errors')
       Hub.download(
         '错题整理_' + this.record.id + '.md',
@@ -559,7 +461,13 @@ const MistakeUI = {
       MistakeReview.exportDraft(action === 'review-original')
     if (action === 'review-compare') MistakeReview.reconcile()
   },
+  answer(id, value) {
+    if (value) this.redoAnswers[id] = value
+    else delete this.redoAnswers[id]
+    MistakeReview.checkpoint()
+  },
   change(event) {
+    if (event.target.closest?.('[data-mistake-controls]')?.hasAttribute?.('data-mistake-controls')) return
     if (event.target.id === 'mistake-source') this.selectSource(event.target.value)
     if (event.target.hasAttribute('data-redo-answer')) {
       const el = event.target,
@@ -570,12 +478,11 @@ const MistakeUI = {
               .sort()
               .join('')
           : el.value
-      if (value) this.redoAnswers[id] = value
-      else delete this.redoAnswers[id]
-      MistakeReview.checkpoint()
+      this.answer(id, value)
     }
   },
   input(event) {
+    if (event.target.closest?.('[data-mistake-controls]')) return
     if (event.target.id === 'mistake-reflection') MistakeReview.note(event.target.value)
     if (event.target.hasAttribute('data-redo-answer') && event.target.type === 'text') this.change(event)
   },

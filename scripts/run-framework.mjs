@@ -6,7 +6,7 @@ const [command, ...args] = process.argv.slice(2);
 if (!["dev", "build"].includes(command)) throw new Error("Expected dev or build.");
 // The browser imports PDF.js and the OCR worker as same-origin static assets.
 await import("./prepare-ocr.mjs");
-for (const script of ['prepare-today.mjs', 'prepare-study-entry.mjs']) {
+for (const script of ['prepare-today.mjs', 'prepare-study-views.mjs', 'prepare-study-entry.mjs']) {
   const result = spawnSync(process.execPath, [fileURLToPath(new URL(script, import.meta.url)), '--write'], {stdio:'inherit'});
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status ?? 1);

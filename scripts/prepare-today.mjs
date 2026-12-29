@@ -14,7 +14,7 @@ const file = new URL('../public/study-home.js', import.meta.url)
 export function buildHome() {
   const bytes = buildSync({
     absWorkingDir: root,
-    entryPoints: ['components/study-home.tsx'],
+    entryPoints: ['components/study/runtime.ts'],
     bundle: true,
     platform: 'browser',
     target: 'es2020',

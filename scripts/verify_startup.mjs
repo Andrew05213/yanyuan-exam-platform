@@ -89,6 +89,11 @@ function harness(hash) {
         options.signal.addEventListener('abort', () => reject(new Error('aborted')))
       }),
     StudyHome: { mount() {} },
+    StudyExams: stub,
+    StudyFeedback: stub,
+    StudyProgress: stub,
+    StudyResearch: stub,
+    StudySearch: stub,
     Hub: { ...stub },
     StudyFlow: { ...stub },
     TierStudio: { ...stub },

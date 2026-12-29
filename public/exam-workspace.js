@@ -69,12 +69,9 @@ const ExamWorkspace = {
         this.index = target
       }
     }
-    const tools = document.createElement('section')
-    tools.className = 'exam-mode-tools no-print'
-    tools.setAttribute('aria-label', '答题视图')
-    tools.innerHTML =
-      '<div class="exam-mode-row"><button type="button" data-exam-mode="all" class="btn secondary">整卷</button><button type="button" data-exam-mode="single" class="btn secondary">单题</button><button type="button" data-exam-mode="split" class="btn secondary">材料分屏</button><button type="button" data-exam-action="focus" class="btn secondary" aria-pressed="false">专注模式</button><button type="button" data-exam-action="material" class="btn secondary" aria-expanded="true">收起材料</button><label class="exam-ratio">材料宽度 <input type="range" min="30" max="65" value="46" aria-label="材料栏宽度"></label></div><div class="exam-mode-row exam-pagination"><button type="button" class="btn secondary" data-exam-action="prev">上一题</button><span id="exam-position" role="status"></span><button type="button" class="btn secondary" data-exam-action="next">下一题</button><button type="button" class="btn secondary" data-exam-action="flag" aria-pressed="false">标记本题</button><button type="button" class="btn secondary" data-exam-action="find-flag">找标记</button><button type="button" class="btn secondary" data-exam-action="unanswered">找未答</button><button type="button" class="btn secondary" data-exam-action="card" aria-expanded="false">答题卡</button><button type="button" class="btn secondary" data-exam-action="wrong" hidden>只看错题</button><button type="button" class="btn secondary" data-exam-action="redo" hidden>重新练习（另存）</button></div><div class="exam-progress"><progress id="exam-answered" aria-label="已答题目"></progress><span id="exam-answered-count"></span></div><div id="exam-card" class="exam-answer-card" hidden></div><p id="exam-draft-state" role="status"></p><p id="exam-empty" hidden>没有需要订正或未答的客观题。</p>'
-    paper.before(tools)
+    const tools = document.querySelector('.exam-mode-tools')
+    if (!tools) return
+    this.cardOpen = false
     this.tools = tools
     tools.addEventListener('click', (e) => {
       const b = e.target.closest('button')
@@ -91,9 +88,8 @@ const ExamWorkspace = {
       if (action === 'prev') this.step(-1)
       if (action === 'next') this.step(1)
       if (action === 'card') {
-        const card = tools.querySelector('#exam-card')
-        card.hidden = !card.hidden
-        b.setAttribute('aria-expanded', String(!card.hidden))
+        this.cardOpen = !this.cardOpen
+        this.updateCard()
       }
       if (action === 'material') {
         this.remember()
@@ -119,12 +115,12 @@ const ExamWorkspace = {
         }
       }
     })
-    tools.querySelector('input[type=range]').addEventListener('input', (e) => {
+    tools.addEventListener('input', (e) => {
+      if (e.target.type !== 'range') return
       paper.style.setProperty('--exam-material-width', e.target.value + '%')
       this.ratio = e.target.value
     })
     if (this.ratio) {
-      tools.querySelector('input[type=range]').value = this.ratio
       paper.style.setProperty('--exam-material-width', this.ratio + '%')
     }
     if (!this.bound) {
@@ -299,82 +295,24 @@ const ExamWorkspace = {
     const reading = paper.querySelector('.exam-active-section > .reading')
     if (reading && this.positions.has(current?.section))
       reading.scrollTop = this.positions.get(current.section)
-    const t = this.tools
-    for (const b of t.querySelectorAll('[data-exam-mode]')) {
-      b.setAttribute('aria-pressed', String(b.dataset.examMode === this.mode))
-      b.hidden = b.dataset.examMode === 'split' && this.isMobile()
-    }
-    t.querySelector('[data-exam-action=focus]').setAttribute('aria-pressed', String(this.focusMode))
-    const material = t.querySelector('[data-exam-action=material]')
-    material.hidden = !single || !reading
-    material.setAttribute('aria-expanded', String(this.materialOpen))
-    material.textContent = this.materialOpen ? '收起材料' : '查看材料'
-    t.querySelector('[data-exam-action=focus]').textContent = this.focusMode ? '退出专注' : '专注模式'
-    const wrong = t.querySelector('[data-exam-action=wrong]')
-    wrong.hidden = this.legacy || !Hub.review || !StudyFlow.mixedResult
-    wrong.textContent = this.wrongOnly ? '查看全部题' : '只看错题'
-    wrong.setAttribute('aria-pressed', String(this.wrongOnly))
-    t.querySelector('[data-exam-action=redo]').hidden = !Hub.review
-    t.querySelector('#exam-empty').hidden = !!list.length
-    const pos = list.findIndex((q) => q.id === current?.id)
-    t.querySelector('#exam-position').textContent = list.length
-      ? '第 ' + (pos + 1) + ' / ' + list.length + ' 题（原题 ' + current.id + '）'
-      : '0 题'
-    t.querySelector('[data-exam-action=prev]').disabled = pos <= 0
-    t.querySelector('[data-exam-action=next]').disabled = pos < 0 || pos >= list.length - 1
     this.updateCard()
   },
   updateCard() {
     if (!this.active()) return
-    const all = this.items(Hub.packet),
-      current = all[this.index],
-      list = this.visibleItems(Hub.packet, StudyFlow.mixedResult, this.wrongOnly),
-      card = this.tools.querySelector('#exam-card')
-    const keep = document.activeElement?.dataset.examJump
+    const all = this.items(Hub.packet)
+    const current = all[this.index]
+    const list = this.visibleItems(Hub.packet, StudyFlow.mixedResult, this.wrongOnly)
     const answered = all.filter((q) => String(Hub.answers[q.id] ?? '').trim()).length
-    const progress = this.tools.querySelector('#exam-answered')
-    progress.max = Math.max(1, all.length)
-    progress.value = answered
-    this.tools.querySelector('#exam-answered-count').textContent = '已答 ' + answered + ' / ' + all.length
-    const flags = WrittenAttempt.current().flags
-    const flag = this.tools.querySelector('[data-exam-action=flag]')
-    flag.hidden = Hub.review || !!Hub.writtenMeta
-    flag.setAttribute('aria-pressed', String(flags.has(current?.id)))
-    flag.textContent = flags.has(current?.id) ? '取消标记' : '标记本题'
-    const nextFlag = this.tools.querySelector('[data-exam-action=find-flag]')
-    nextFlag.textContent = '找标记（' + flags.size + '）'
-    nextFlag.disabled = !flags.size
-    this.tools.querySelector('[data-exam-action=unanswered]').disabled = answered === all.length
-    const layout = list.map((q) => q.id).join(',')
-    if (card.dataset.layout !== layout) {
-      card.dataset.layout = layout
-      card.replaceChildren(
-        ...list.map((q) => {
-          const b = document.createElement('button')
-          b.type = 'button'
-          b.className = 'exam-card-number'
-          b.dataset.examJump = q.id
-          b.textContent = q.id
-          return b
-        }),
-      )
-      if (keep)
-        Array.from(card.children)
-          .find((b) => b.dataset.examJump === keep)
-          ?.focus()
-    }
-    for (const b of card.children) {
-      const id = b.dataset.examJump
-      const hasAnswer = !!String(Hub.answers[id] || '').trim()
-      b.classList.toggle('answered', hasAnswer)
-      b.classList.toggle('exam-flagged', flags.has(id))
-      b.setAttribute(
-        'aria-label',
-        '第 ' + id + ' 题，' + (hasAnswer ? '已答' : '未答') + (flags.has(id) ? '，已标记' : ''),
-      )
-      if (current?.id === id) b.setAttribute('aria-current', 'true')
-      else b.removeAttribute('aria-current')
-    }
+    StudyHome.show(this.tools, StudyExams.ExamControls, {
+      mode: this.mode, mobile: this.isMobile(), focusMode: this.focusMode, ratio: this.ratio,
+      hasMaterial: !!this.paper.querySelector('.exam-active-section > .reading'),
+      materialOpen: this.materialOpen, cardOpen: this.cardOpen,
+      current: current?.id, visible: list.map((q) => q.id),
+      answered, total: all.length, answers: Hub.answers, flags: WrittenAttempt.current().flags,
+      canMark: !Hub.review && !Hub.writtenMeta,
+      canFilter: !this.legacy && !!Hub.review && !!StudyFlow.mixedResult,
+      canRedo: !!Hub.review, wrongOnly: this.wrongOnly,
+    })
     WrittenAttempt.renderStatus(this.tools.querySelector('#exam-draft-state'))
   },
   draftSaved() {

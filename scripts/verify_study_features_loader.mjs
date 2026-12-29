@@ -88,8 +88,14 @@ for (const page of Object.values(pages))
     assert.ok(registry.label(key))
     await Promise.all([registry.ready(key), registry.ready(key)])
   }
+assert.ok(!seen.includes('study-view-search.js'))
+await registry.ready('searchView')
 const scripts = new Set(seen)
-assert.equal(scripts.size, 31)
+assert.equal(scripts.size, 36)
+for (const feature of ['exams', 'progress', 'research', 'feedback', 'search']) {
+  const file = 'study-view-' + feature + '.js'
+  assert.ok(seen.indexOf(file) > seen.indexOf('study-home.js'), 'React before ' + file)
+}
 assert.ok(scripts.has('study-home.js'))
 for (const script of scripts)
   assert.equal(seen.filter((f) => f === script).length, script === 'exam-pdf.js' ? 2 : 1, script)

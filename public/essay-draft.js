@@ -404,12 +404,13 @@ const EssayDraft = (() => {
   function unreadable(record) {
     if (!active()) return
     const token = Hub.routeToken
-    $('#screen').innerHTML =
-      '<section class="hub-panel"><h1>这份原稿需要核对</h1><p>暂时无法安全读取原稿、照片或批改结构。云端内容已保留。</p><button type="button" class="btn secondary" id="download-unreadable-essay">导出原始档案</button> <a class="text-link" href="#writing">返回写作练习</a></section>'
-    $('#download-unreadable-essay').onclick = () => {
-      if (active() && Hub.routeToken === token)
-        Hub.download('写作原档案.json', JSON.stringify(record, null, 2), 'application/json')
-    }
+    StudyHome.clear($('#screen'))
+    StudyHome.show($('#screen'), StudyFeedback.UnreadableEssay, {
+      onDownload: () => {
+        if (active() && Hub.routeToken === token)
+          Hub.download('写作原档案.json', JSON.stringify(record, null, 2), 'application/json')
+      },
+    })
   }
   function reset(ui){
     const s=state(ui)
@@ -421,9 +422,6 @@ const EssayDraft = (() => {
     ui.dirty=false
     navigate(s.id?'essay/'+s.id:'writing')
   }
-  function tools() {
-    return '<div class="essay-checkpoint"><p id="essay-draft-status" role="status"></p><div class="toolbar"><button class="text-link" data-flow="download-essay">导出当前原稿</button><button class="text-link" data-flow="reset-essay-draft" hidden>放弃本机修改</button><button class="text-link" data-flow="raw-essay" hidden>导出本机原件</button><button class="btn secondary" data-flow="fork-essay" hidden>另存修改稿，保留原档案</button></div><details id="essay-diff" hidden><summary>查看云端原稿，和下方本机版本对照</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details></div>'
-  }
   return Object.freeze({
     attach,
     persist,
@@ -433,7 +431,6 @@ const EssayDraft = (() => {
     state,
     separate,
     exported,
-    tools,
     validate,
     decode,
     unreadable,
