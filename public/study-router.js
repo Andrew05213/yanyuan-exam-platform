@@ -13,7 +13,10 @@ function openStudyDestination(hash, push) {
   if (typeof ResearchResults !== 'undefined') ResearchResults.leave()
   if (typeof ExamImports !== 'undefined') ExamImports.leave()
   Hub.leave()
-  if (currentPaper) pauseAll()
+  if (currentPaper) {
+    pauseAll()
+    FixedWorkspace.leave()
+  }
   currentPaper = null
   if (push && location.hash !== next) history.pushState(null, '', next)
   return StudyResources.show(destination, presentStudyDestination)
@@ -50,9 +53,9 @@ function openStudyDetail({ key, parts, target }) {
   const id = parts[1]
   switch (key) {
     case 'paper':
-      if (!allPapers().some((p) => p.id === id)) return false
-      openPaper(id)
-      break
+      return FixedWorkspace.open(id, parts[3])
+    case 'fixed-review':
+      return FixedWorkspace.showReceipt(id, parts[3])
     case 'material':
       Hub.page('community', id === 'new' ? '发布资料' : '共享资料')
       if (id === 'new') PublicApp.form()
