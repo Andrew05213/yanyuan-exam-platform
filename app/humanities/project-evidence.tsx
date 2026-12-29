@@ -1,4 +1,5 @@
 'use client'
+import { WorkspaceLink } from "../../components/workspace-links";
 import { useRef, useState } from 'react'
 import { researchRequest, researchActive } from '../../lib/research-session'
 import type { Receipt } from './parallel-report'
@@ -138,7 +139,7 @@ export function ProjectEvidence({ record }: { record: Receipt }) {
               </label>
             ) : (
               <p>
-                请先<a href="/#projects">创建项目</a>，或使用下方的关联入口。
+                请先<WorkspaceLink to="projects">创建项目</WorkspaceLink>，或使用下方的关联入口。
               </p>
             ))}
           {selected && (

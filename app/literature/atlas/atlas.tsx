@@ -40,7 +40,7 @@ function ReadingLinks({author}:{author:string}){
   const abort=new AbortController();
   researchRequest("/api/literature/domain?"+new URLSearchParams({atlasAuthor:author}),{signal:abort.signal})
    .then(r=>{if(!r.ok)throw Error("地图作品请求失败");return r.json() as Promise<AtlasReadings>;})
-   .then(setData,()=>{if(!abort.signal.aborted)setFailed(true);});
+   .then(value=>{if(!abort.signal.aborted)setData(value);},()=>{if(!abort.signal.aborted)setFailed(true);});
   return()=>abort.abort();
  },[author]);
  return <section className="atlas-reading-links" aria-label="精选作品">
@@ -71,9 +71,8 @@ function readPosition(){
 }
 
 export function LiteraryAtlas(){
- const [position,setPosition]=useState<Position>(defaults);
+ const [position,setPosition]=useState<Position>(()=>typeof window==="undefined"?defaults:readPosition());
  const details=useRef<HTMLElement>(null);
- useEffect(()=>setPosition(readPosition()),[]);
  const {view,language,country,era,query,kind,fromYear,toYear}=position;
  const update=(patch:Partial<Position>)=>{
   const next={...position,...patch};

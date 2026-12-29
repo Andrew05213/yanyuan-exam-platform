@@ -4,7 +4,8 @@ import {AccessError,fail,principal,privateHeaders,readLimitedText,sameOrigin} fr
 import {readLibrary} from "../../../lib/references/store";
 import {studyAIProvider,runStudyAI} from "../../../lib/study-ai";
 import {digest,makeEvidence,parseResearch,researchPrompt,parseExpansion,clean,type Evidence} from "../../../lib/research-assistant-contract";
-import {draft,selection,review,keywords,safeId,type Run,type Selection} from "../../../lib/deep-research/contract";
+import {isRecord} from "../../../lib/value-guards";
+import {draft,selection,review,keywords,safeId,projectSources,type Run,type Selection} from "../../../lib/deep-research/contract";
 export const dynamic="force-dynamic";
 type Db=ReturnType<typeof storage>;
 type Row={id:string;version:string;payload:string;updated_at:string};
@@ -34,10 +35,8 @@ async function search(db:Db,uid:string,words:string[],projectId:string){
  await checkProject(db,uid,projectId);
  const p=projectId?await db.prepare("SELECT payload FROM research_projects WHERE owner_id=? AND id=? AND status='active'").bind(uid,projectId).first<{payload:string}>():null;
  if(projectId&&!p)throw missing();
- const parsed=p?JSON.parse(p.payload):null,ids=parsed?(Array.isArray(parsed.links)?parsed.links:[]).filter((l:any)=>l.ownerId===uid&&safeId(l.noteId)).map((l:any)=>l.noteId):null;
- const benchSources=parsed?[...(parsed.workbench?.review??[]),...(parsed.workbench?.hypotheses??[]).flatMap((h:any)=>h.evidence??[])].map((r:any)=>r.source):[];
- const relatedRefs=new Set(benchSources.filter((r:any)=>r?.kind==="reference").map((r:any)=>r.id));
- if(ids)ids.push(...benchSources.filter((r:any)=>r?.kind==="note"&&safeId(r.id)).map((r:any)=>r.id));
+ const linked=p?projectSources(JSON.parse(p.payload),uid):null;
+ const ids=linked?.ids,relatedRefs=linked?.relatedRefs??new Set<string>();
  const hay="title||' '||content||' '||coalesce(tags,'')||' '||coalesce(language,'')",match=words.map(()=>"instr(lower("+hay+"),lower(?))>0").join(" OR ");
  const ns=await db.prepare("SELECT id,title,content,revision FROM entries WHERE user_id=? AND folder='active' AND ("+match+")"+(ids?" AND id IN (SELECT value FROM json_each(?))":"")+" ORDER BY updated_at DESC,id LIMIT 31").bind(uid,...words,...(ids?[JSON.stringify(ids)]:[])).all<{id:string;title:string;content:string;revision:number}>();
  const hits=await Promise.all(ns.results.slice(0,30).filter(n=>safeId(n.id)&&n.content.trim()).map(async n=>({kind:"private",id:n.id,title:n.title,version:await digest([n.title,n.content,n.revision]),excerpt:n.content.slice(0,200)})));
@@ -93,7 +92,7 @@ export async function GET(request:Request){try{
  return reply({tasks:rows.results,projects:pr.slice(0,200),projectsTruncated:pr.length>200,detail});
 }catch(e){return fail(e,"研究工作台暂不可用。");}}
 export async function POST(request:Request){try{
- const actor=principal(request);sameOrigin(request);const db=storage(),b=JSON.parse(await readLimitedText(request,32000));if(!b||typeof b!=="object"||Array.isArray(b))throw new AccessError("输入无效。",400);
+ const actor=principal(request);sameOrigin(request);const db=storage(),b:unknown=JSON.parse(await readLimitedText(request,32000));if(!isRecord(b))throw new AccessError("输入无效。",400);
  if(b.action==="create"){
   const run=checked(()=>draft(b));await checkProject(db,actor.id,run.projectId);if(run.selection.length)await evidence(db,actor.id,run.selection);
   const id=crypto.randomUUID(),version=crypto.randomUUID(),q=await db.prepare("INSERT INTO private_research_runs(user_id,id,version,payload,updated_at) SELECT ?,?,?,?,? WHERE (SELECT count(*) FROM private_research_runs WHERE user_id=?)<20").bind(actor.id,id,version,JSON.stringify(run),new Date().toISOString(),actor.id).run();if(!q.meta.changes)throw new AccessError("最多保存20个研究任务，请先整理已有任务。",409);return reply({ok:true,id,version});
@@ -127,7 +126,7 @@ export async function POST(request:Request){try{
   await unused(db,actor.id,p.target.provider.id,"deep-"+p.fingerprint);
   const result=await runStudyAI(p.target,actor,"deep-"+p.fingerprint,"research-assistant",[{role:"system",content:researchPrompt(run.task)+" 私人文献库的reference仅为未核验书目记录，不是全文。"}, {role:"user",content:JSON.stringify({question:run.question,language:run.language,sources:p.sources})}],text=>parseResearch(text,p.sources),{since:new Date(Date.now()-86400000).toISOString(),limit:12},{template:"deep-research-"+run.task+"-v1",source:{kind:"research",id:r.id,revision:r.version},output:{kind:"research",id:r.id}});
   const current=await row(db,actor.id,r.id);if(current.version!==r.version)throw conflict();const now=await prepared(db,actor.id,current,read(current),nonce);if(now.fingerprint!==p.fingerprint)throw conflict();
-  return persist(db,actor.id,r,{...run,analysis:{executionId:"deep-"+p.fingerprint,result,sourceDigest:await digest(p.sources),sources:p.sources.map(({text,...s})=>s),model:p.destination.model,host:p.destination.host,at:new Date().toISOString(),reviews:[]}});
+  return persist(db,actor.id,r,{...run,analysis:{executionId:"deep-"+p.fingerprint,result,sourceDigest:await digest(p.sources),sources:p.sources.map(({key,kind,title,version,truncated})=>({key,kind,title,version,truncated})),model:p.destination.model,host:p.destination.host,at:new Date().toISOString(),reviews:[]}});
  }
  throw new AccessError("未知研究操作。",400);
 }catch(e){return fail(e instanceof SyntaxError?new AccessError("请求格式无效。",400):e,"研究操作未完成，请检查模型配置或重试。");}}

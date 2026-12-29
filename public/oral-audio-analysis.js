@@ -1,5 +1,4 @@
 'use strict';
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- Shared classic-script global.
 const OralAudioAnalysis={
  busy:false,loading:false,config:null,boundSource:null,mountVersion:0,requests:new Map(),
  init(){document.addEventListener('click',event=>{if(event.target.closest('[data-audio-analyze]'))this.analyze();if(event.target.closest('[data-audio-refresh]'))this.mount(Hub.draft);if(event.target.closest('[data-audio-use-transcript]'))this.useTranscript();const seek=event.target.closest('[data-audio-seek]');if(seek)this.seek(Number(seek.dataset.audioSeek));if(event.target.closest('[data-audio-use-practice]'))this.usePractice();if(event.target.closest('[data-audio-plan]'))this.planPractice();if(event.target.closest('[data-audio-ai-practice]'))this.preparePractice();});},

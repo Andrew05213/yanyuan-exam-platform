@@ -1,3 +1,5 @@
+import {isRecord,isSafeInteger} from './value-guards.ts';
+
 export const PROTOCOLS=['openai-compatible','openai-responses','anthropic','gemini','custom'] as const;
 export const isOpenAIProtocol=(protocol:unknown)=>protocol==='openai-compatible'||protocol==='openai-responses';
 export const CURRENCIES=['USD','CNY','EUR'] as const;
@@ -16,19 +18,21 @@ export function publicBaseUrl(value:unknown){
  if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||u.port&&u.port!=='443'||!host.includes('.')||/^[\d.]+$/.test(host)||host.includes(':')||host.startsWith('[')||/(?:^|\.)(?:localhost|local|internal|lan)$/.test(host))throw Error();
  u.hostname=host;return u.toString().replace(/\/+$/,'');}catch{throw new AdminInputError('Provider 地址须为公开 HTTPS 地址，不得包含密钥、账号、查询参数或内网地址。');}
 }
-export function providerInput(body:any){
- if(!body||typeof body!=='object'||Array.isArray(body))throw new AdminInputError('配置字段不完整。');
+export function providerInput(body:unknown){
+ if(!isRecord(body))throw new AdminInputError('配置字段不完整。');
  const fields=new Set(['id','expectedRevision','name','protocol','baseUrl','model','currency','enabled','apiKey','clearKey','inputPrice','cachedInputPrice','outputPrice']);
  if(Object.keys(body).some(k=>!fields.has(k)))throw new AdminInputError('存在不支持的配置字段。');
  const text=(name:string,max:number)=>{const v=body[name];if(typeof v!=='string'||!v.trim()||v.length>max||/[\r\n\u0000]/.test(v))throw new AdminInputError('请检查名称、接口协议和模型等配置。');return v.trim();};
  const id=body.id;if(id!==undefined&&(typeof id!=='string'||!/^provider-[a-f0-9-]{36}$/.test(id)))throw new AdminInputError('Provider 编号不正确。');
- const revision=body.expectedRevision??0;if(!Number.isSafeInteger(revision)||revision<0||(!id&&revision!==0))throw new AdminInputError('配置版本不正确。');
- if(!PROTOCOLS.includes(body.protocol)||!CURRENCIES.includes(body.currency)||typeof body.enabled!=='boolean')throw new AdminInputError('接口协议、币种或启用状态不正确。');
+ const revision=body.expectedRevision??0;if(!isSafeInteger(revision)||revision<0||(!id&&revision!==0))throw new AdminInputError('配置版本不正确。');
+ const protocol=PROTOCOLS.find(value=>value===body.protocol);
+ const currency=CURRENCIES.find(value=>value===body.currency);
+ if(!protocol||!currency||typeof body.enabled!=='boolean')throw new AdminInputError('接口协议、币种或启用状态不正确。');
  if(body.clearKey!==undefined&&typeof body.clearKey!=='boolean')throw new AdminInputError('密钥操作不正确。');
  let key:string|undefined;
  if(body.apiKey!==undefined){if(typeof body.apiKey!=='string')throw new AdminInputError('密钥格式不正确。');const candidate=body.apiKey.trim();if(candidate.length>4096||candidate&&(/\s/.test(candidate)||candidate.length<8))throw new AdminInputError('密钥格式不正确。');key=candidate||undefined;}
  if(key&&body.clearKey)throw new AdminInputError('更换和清除密钥不能同时提交。');
- return {id,revision,name:text('name',80),protocol:body.protocol as string,baseUrl:publicBaseUrl(body.baseUrl),model:text('model',150),currency:body.currency as string,enabled:body.enabled,key,clearKey:!!body.clearKey,inputPriceMicros:priceToMicros(body.inputPrice),cachedInputPriceMicros:priceToMicros(body.cachedInputPrice),outputPriceMicros:priceToMicros(body.outputPrice)};
+ return {id,revision,name:text('name',80),protocol,baseUrl:publicBaseUrl(body.baseUrl),model:text('model',150),currency,enabled:body.enabled,key,clearKey:!!body.clearKey,inputPriceMicros:priceToMicros(body.inputPrice),cachedInputPriceMicros:priceToMicros(body.cachedInputPrice),outputPriceMicros:priceToMicros(body.outputPrice)};
 }
 export type UsageCounts={inputTokens:number|null;cachedInputTokens:number|null;outputTokens:number|null};
 export type Pricing={inputPriceMicros:number|null;cachedInputPriceMicros:number|null;outputPriceMicros:number|null};

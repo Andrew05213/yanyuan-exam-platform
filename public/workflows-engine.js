@@ -58,7 +58,7 @@
   remainders.sort((a,b)=>b.fraction-a.fraction);for(let i=0;i<100-assigned;i++)remainders[i].q.points++;
  }
  function makePacket(args){
-  const {bank,hub,data,config:c,rng=Math.random}=args;validateConfig(c);const s=hub.schools.find(s=>s.id===c.schoolId);if(!s)throw Error('学校不存在。');if(s.outlineOnly)throw Error('该学校暂不生成样卷。');const p=pools(args);let blocks=[];
+  const {hub,data,config:c,rng=Math.random}=args;validateConfig(c);const s=hub.schools.find(s=>s.id===c.schoolId);if(!s)throw Error('学校不存在。');if(s.outlineOnly)throw Error('该学校暂不生成样卷。');const p=pools(args);let blocks=[];
   const ranked=a=>{const shuffled=shuffle(a,rng);return c.level==='挑战'?shuffled.sort((a,b)=>(ranks[b.level]||2)-(ranks[a.level]||2)):shuffled;};
   // Whole reading/cloze units are selected intact. No shortfall is hidden.
   if(p.reading.length<c.readingCount)choose(p.reading,c.readingCount,'阅读篇章',rng);

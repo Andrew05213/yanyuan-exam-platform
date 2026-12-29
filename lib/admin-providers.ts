@@ -1,11 +1,19 @@
 import {env} from 'cloudflare:workers';
+import {isRecord,isSafeInteger} from './value-guards';
 import {adminDb} from './admin-access';
 import {AccessError} from './user-access';
 import {providerInput,microsToPrice,AdminInputError} from './admin-contracts';
 import {encryptProviderKey,encryptionReady,decryptProviderKey} from './secret-crypto';
 
 const columns='id,name,protocol,base_url,model,currency,enabled,is_default,revision,key_updated_at,input_price_micros,cached_input_price_micros,output_price_micros,created_at,updated_at,(encrypted_key IS NOT NULL) AS has_key';
-type Row=Record<string,any>;
+// Deliberately separate display-only rows from execution credentials.
+type ProviderRow={
+ id:string; name:string; protocol:string; base_url:string; model:string; currency:string;
+ enabled:number; is_default:number; revision:number; key_updated_at:string|null;
+ input_price_micros:number|null; cached_input_price_micros:number|null; output_price_micros:number|null;
+ created_at:string; updated_at:string;
+};
+type Row=ProviderRow & {has_key:number};
 const present=(r:Row)=>({id:r.id,name:r.name,protocol:r.protocol,baseUrl:r.base_url,model:r.model,currency:r.currency,enabled:!!r.enabled,isDefault:!!r.is_default,revision:r.revision,hasKey:!!r.has_key,keyUpdatedAt:r.key_updated_at,inputPrice:microsToPrice(r.input_price_micros),cachedInputPrice:microsToPrice(r.cached_input_price_micros),outputPrice:microsToPrice(r.output_price_micros),createdAt:r.created_at,updatedAt:r.updated_at});
 export function keyStorageReady(){return encryptionReady(env.AI_CREDENTIALS_ENCRYPTION_KEY);}
 export async function listProviders(){
@@ -34,8 +42,8 @@ export async function saveProvider(body:unknown,actorId:string){
  await audit(actorId,id,p.key?'provider.key_replaced':p.clearKey?'provider.key_cleared':'provider.config_saved').run();
  return providerMetadata(id);
 }
-export async function selectDefaultProvider(body:any,actorId:string){
- if(!body||Object.keys(body).some(k=>!['action','id','expectedRevision'].includes(k))||typeof body.id!=='string'||!/^provider-[a-f0-9-]{36}$/.test(body.id)||!Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<1)throw new AdminInputError('默认 Provider 配置不正确。');
+export async function selectDefaultProvider(body:unknown,actorId:string){
+ if(!isRecord(body)||Object.keys(body).some(k=>!['action','id','expectedRevision'].includes(k))||typeof body.id!=='string'||!/^provider-[a-f0-9-]{36}$/.test(body.id)||!isSafeInteger(body.expectedRevision)||body.expectedRevision<1)throw new AdminInputError('默认 Provider 配置不正确。');
  const p=await providerMetadata(body.id);if(!p.enabled)throw new AdminInputError('请先启用该 Provider。');if(p.revision!==body.expectedRevision)throw new AccessError('配置已更新，请刷新后重试。',409);
  const now=new Date().toISOString(),db=adminDb();
  const results=await db.batch([
@@ -46,10 +54,10 @@ export async function selectDefaultProvider(body:any,actorId:string){
  await audit(actorId,p.id,'provider.default_selected').run();return providerMetadata(p.id);
 }
 
-export async function deleteProvider(body:any,actorId:string){
- if(!body||Object.keys(body).some(k=>!['action','id','expectedRevision'].includes(k))||
+export async function deleteProvider(body:unknown,actorId:string){
+ if(!isRecord(body)||Object.keys(body).some(k=>!['action','id','expectedRevision'].includes(k))||
     typeof body.id!=='string'||!/^provider-[a-f0-9-]{36}$/.test(body.id)||
-    !Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<1){
+    !isSafeInteger(body.expectedRevision)||body.expectedRevision<1){
   throw new AdminInputError('删除 Provider 的请求不正确。');
  }
 
@@ -83,7 +91,7 @@ export async function deleteProvider(body:any,actorId:string){
 // into route responses, errors, logs, client state or usage/audit records.
 export async function providerForExecution(id?:string){
  const query=adminDb().prepare(id?'SELECT * FROM ai_providers WHERE id=? AND enabled=1':'SELECT * FROM ai_providers WHERE is_default=1 AND enabled=1');
- const row=await (id?query.bind(id):query).first<Row>();
+ const row=await (id?query.bind(id):query).first<ProviderRow & {encrypted_key:string|null}>();
  if(!row||!row.encrypted_key)throw new AccessError('尚未配置可用的 AI Provider。',503);
  const apiKey=await decryptProviderKey(row.encrypted_key,row.id,env.AI_CREDENTIALS_ENCRYPTION_KEY||'');
  return {id:row.id,name:row.name,protocol:row.protocol,baseUrl:row.base_url,model:row.model,currency:row.currency,revision:row.revision,apiKey,pricing:{inputPriceMicros:row.input_price_micros,cachedInputPriceMicros:row.cached_input_price_micros,outputPriceMicros:row.output_price_micros}};

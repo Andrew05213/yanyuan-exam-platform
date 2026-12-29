@@ -4,9 +4,14 @@ import {categories,type Finding} from "../../lib/humanities/interpretation";
 import {passages} from "../../lib/humanities/statistics";
 import {graphLink} from "./links";
 export type LiteratureRun={id:string;kind:string;result:{items:Finding[];model?:string;sourceRun?:string}};
-type Props={body:string;record:LiteratureRun|null;busy:boolean;submit:(action:string,extra?:object)=>Promise<any>;show:(key:string)=>Promise<void>;act:(label:string,fn:()=>Promise<void>)=>void};
+type Preview={destination:{host:string;model:string};nonce:string;fingerprint:string};
+type Submit={
+  (action:"literaryPreview"):Promise<Preview>;
+  (action:"literaryAI"|"literaryReview",extra:object):Promise<{run:string}>;
+};
+type Props={body:string;record:LiteratureRun|null;busy:boolean;submit:Submit;show:(key:string)=>Promise<void>;act:(label:string,fn:()=>Promise<void>)=>void};
 export function Literary({body,record,busy,submit,show,act}:Props){
-  const [items,setItems]=useState<Finding[]>(record?.result.items??[]),[preview,setPreview]=useState<any>(null),[focus,setFocus]=useState<{id:string;quote:string}|null>(null);
+  const [items,setItems]=useState<Finding[]>(record?.result.items??[]),[preview,setPreview]=useState<Preview|null>(null),[focus,setFocus]=useState<{id:string;quote:string}|null>(null);
   const ps=passages(body),p=ps.find(p=>p.id===focus?.id);
   function update(id:string,delta:Partial<Finding>){setItems(items.map(i=>i.id===id?{...i,...delta,status:delta.status??"candidate"}:i));}
   function add(kind:Finding["kind"]){

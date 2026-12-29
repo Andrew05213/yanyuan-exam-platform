@@ -92,8 +92,10 @@ main {
   gap: 5px;
   letter-spacing: 1px;
 }
-.logo img {
+.logo .logo-mark {
   width: 36px;
+  aspect-ratio: 1;
+  background: center / contain no-repeat;
   margin-right: 7px;
 }
 .logo small {
@@ -757,7 +759,7 @@ dialog a,
   .logo {
     font-size: 20px;
   }
-  .logo img {
+  .logo .logo-mark {
     width: 30px;
   }
   .bar .right {

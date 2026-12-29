@@ -1,3 +1,4 @@
+import {isList,isRecord,isSafeInteger} from "../study-contracts.ts";
 import {AccessError} from "../user-access";
 import {planDay,progress,reviewNext,type Candidate,type Scheduled,type Status} from "./core.mjs";
 export const subjects=["英语","语文","数学","国别","日语","法语","其他语种","研究","其他"];
@@ -23,13 +24,14 @@ export type Reflection={challenge:string;judgment:string;next:string};
 export type DayPlan={date:string;budgetMinutes:number;tasks:Task[];deferred:{id:string;reason:string}[];extra:Extra[];reflection:Reflection;ruleVersion:string};
 export const empty=(date:string):DayPlan=>({date,budgetMinutes:60,tasks:[],deferred:[],extra:[],reflection:{challenge:"",judgment:"",next:""},ruleVersion:"HEZHI-STUDY-V1"});
 const subject=(v:unknown)=>{if(typeof v!=="string"||!subjects.includes(v))throw bad();return v;};
-export function manual(v:any):Source{
- if(!v||typeof v!=="object"||!safeId(v.id)||!v.id.startsWith("manual-")||!Number.isSafeInteger(v.minutes)||v.minutes<5||v.minutes>25||v.minutes%5!==0||!Number.isInteger(v.priority)||v.priority<0||v.priority>2)throw bad();
+export function manual(v:unknown):Source{
+ if(!isRecord(v)||!safeId(v.id)||!v.id.startsWith("manual-")||!isSafeInteger(v.minutes)||v.minutes<5||v.minutes>25||v.minutes%5!==0||!isSafeInteger(v.priority)||v.priority<0||v.priority>2)throw bad();
  return {id:v.id,kind:"manual",sourceId:v.id,title:text(v.title,200,true),minutes:v.minutes,priority:v.priority,due:null,subject:subject(v.subject),track:text(v.track,80,true),href:"",sourceLabel:"自定义任务",level:0};
 }
-export function draft(current:DayPlan,body:any,sources:Source[]):DayPlan{
- const budget=body?.budgetMinutes;
- if(!Number.isSafeInteger(budget)||budget<0||budget>180||!Array.isArray(body?.selected)||body.selected.length>160||body.selected.some((id:unknown)=>!safeId(id))||new Set(body.selected).size!==body.selected.length||!Array.isArray(body?.manual)||body.manual.length>40)throw bad();
+export function draft(current:DayPlan,body:unknown,sources:Source[]):DayPlan{
+ if(!isRecord(body))throw bad();
+ const budget=body.budgetMinutes;
+ if(!isSafeInteger(budget)||budget<0||budget>180||!isList(body.selected)||body.selected.length>160||!body.selected.every(safeId)||new Set(body.selected).size!==body.selected.length||!isList(body.manual)||body.manual.length>40)throw bad();
  const manuals:Source[]=body.manual.map(manual);
  if(new Set(manuals.map(t=>t.id)).size!==manuals.length)throw bad();
  const locked=current.tasks.filter(t=>t.status!=="planned"||t.actualMinutes!==null||!!t.note||!!t.evidence||!!t.review);
@@ -59,27 +61,29 @@ export function appendManualTask(plan:DayPlan,input:{id:unknown;title:unknown;mi
   tasks:[...plan.tasks,{...task,reason:"available_time",status:"planned",breakBefore,actualMinutes:null,note:""}],
  };
 }
-export function feedback(plan:DayPlan,b:any,source:Source|undefined):DayPlan{
- if(!safeId(b?.taskId)||!["planned","done","partial","skipped"].includes(b?.status)||plan.date>today())throw bad();
+const isStatus=(v:unknown):v is Status=>v==="planned"||v==="done"||v==="partial"||v==="skipped";
+const isOutcome=(v:unknown)=>v==="again"||v==="hard"||v==="good"||v==="skip";
+export function feedback(plan:DayPlan,b:unknown,source:Source|undefined):DayPlan{
+ if(!isRecord(b)||!safeId(b.taskId)||!isStatus(b.status)||plan.date>today())throw bad();
  const old=plan.tasks.find(t=>t.id===b.taskId);if(!old)throw bad();
- const status=b.status as Status,actualMinutes=minutes(b.actualMinutes,true),note=text(b.note??"",1000);
+ const status=b.status,actualMinutes=minutes(b.actualMinutes,true),note=text(b.note??"",1000);
  // A review event can be recorded only once per date/source; corrections of task status preserve the historical review.
  let review=old.review;
  if(b.outcome!==undefined&&b.outcome!==""){
-  if(!source||!["note-review","error-review"].includes(old.kind)||plan.date!==today()||old.review||status==="planned"||status==="skipped"||!["again","hard","good","skip"].includes(b.outcome))throw bad();
+  if(!source||!["note-review","error-review"].includes(old.kind)||plan.date!==today()||old.review||status==="planned"||status==="skipped"||!isOutcome(b.outcome))throw bad();
   const r=reviewNext({date:plan.date,level:source.level,outcome:b.outcome});
   if(r.changed&&r.due){const due=b.reviewDate?day(b.reviewDate):r.due;if(due<=plan.date||due>shift(plan.date,365))throw bad();review={outcome:b.outcome,level:r.level,due,at:new Date().toISOString()};}
  }
  return {...plan,tasks:plan.tasks.map(t=>t.id===old.id?{...t,status,actualMinutes,note,...(review?{review}:{})}:t)};
 }
-export function extra(plan:DayPlan,b:any):DayPlan{
- if(plan.date>today()||plan.extra.length>=40||!safeId(b?.id)||!b.id.startsWith("extra-")||plan.extra.some(x=>x.id===b.id))throw bad();
+export function extra(plan:DayPlan,b:unknown):DayPlan{
+ if(plan.date>today()||plan.extra.length>=40||!isRecord(b)||!safeId(b.id)||!b.id.startsWith("extra-")||plan.extra.some(x=>x.id===b.id))throw bad();
  const value={id:b.id,title:text(b.title,200,true),subject:subject(b.subject),track:text(b.track,80,true),actualMinutes:minutes(b.actualMinutes,true),note:text(b.note??"",1000)};
  return {...plan,extra:[...plan.extra,value]};
 }
-export function reflection(plan:DayPlan,b:any):DayPlan{
- if(plan.date>today())throw bad();
- return {...plan,reflection:{challenge:text(b?.challenge,2000),judgment:text(b?.judgment,2000),next:text(b?.next,2000)}};
+export function reflection(plan:DayPlan,b:unknown):DayPlan{
+ if(!isRecord(b)||plan.date>today())throw bad();
+ return {...plan,reflection:{challenge:text(b.challenge,2000),judgment:text(b.judgment,2000),next:text(b.next,2000)}};
 }
 export function stats(plans:DayPlan[]){
  const totals=plans.map(p=>progress(p.tasks));const count=(key:"planned"|"done"|"partial"|"skipped"|"total")=>totals.reduce((n,t)=>n+t[key],0);const total=count("total"),done=count("done");const counts={planned:count("planned"),done,partial:count("partial"),skipped:count("skipped"),total,completion:total?done/total:null};

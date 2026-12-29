@@ -139,3 +139,29 @@ export function drafts(storage: Store, key: string, edition: string, qs: Questio
     },
   }
 }
+
+// The storage transaction belongs to the user action or clock tick. React
+// subscribes to the confirmed revision and never writes while rendering.
+export function draftSession(initial: State, cache?: ReturnType<typeof drafts>) {
+  let snapshot = { value: initial, saved: !!cache }
+  const readers = new Set<() => void>()
+  return {
+    subscribe(read: () => void) {
+      readers.add(read)
+      return () => { readers.delete(read) }
+    },
+    snapshot: () => snapshot,
+    update(action: State | ((prior: State) => State)) {
+      const previous = snapshot.value
+      const next = typeof action === 'function' ? action(previous) : action
+      if (next === previous) return
+      const value = { ...next, rev: previous.rev }
+      try {
+        snapshot = cache ? { value: cache.write(value), saved: true } : { value, saved: false }
+      } catch {
+        snapshot = { value, saved: false }
+      }
+      for (const read of readers) read()
+    },
+  }
+}

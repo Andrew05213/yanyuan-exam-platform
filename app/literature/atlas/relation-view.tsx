@@ -1,4 +1,5 @@
 'use client'
+import { WorkspaceLink } from "../../../components/workspace-links";
 import { useState } from 'react'
 import { researchRequest, researchActive } from '../../../lib/research-session'
 import {
@@ -232,7 +233,7 @@ export function TraceNote({
       <button type="button" disabled={busy} onClick={() => void act(list)}>
         读取我的进行中项目
       </button>{' '}
-      <a href="/#projects">管理项目</a>
+      <WorkspaceLink to="projects">管理项目</WorkspaceLink>
       {options.length > 0 && (
         <form
           onChange={() => {

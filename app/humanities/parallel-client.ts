@@ -37,22 +37,29 @@ export function versionLabel(d: ReadingText) {
 export type Draft = { documents: VersionPin[]; protocol: Protocol; requestId: string }
 export type Listed = { text_id: string; metadata: string; revision: number }
 export type Selected = { id: string; revision: number }
-export async function request(query = '', payload?: object) {
+export async function request<T = unknown>(query = '', payload?: object) {
   const response = await researchRequest(
     '/api/humanities' + query,
     payload
       ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
-      : {},
+      : { cache: 'no-store' },
   )
-  const data = await response.json<any>()
-  if (!response.ok) throw Error(data.error || '请检查网络后重试。')
+  const data = await response.json<T>()
   if (!researchActive()) throw Error('账号已更改。')
+  if (!response.ok) {
+    const message = data && typeof data === 'object' && 'error' in data && data.error
+    throw Error(typeof message === 'string' && message ? message : '请检查网络后重试。')
+  }
   return data
 }
 export async function loadDocs(refs: Selected[], mode: ReadingMode) {
   const docs: ReadingText[] = await Promise.all(
     refs.map(async ({ id, revision }) => {
-      const { doc } = await request('?' + new URLSearchParams({ id, revision: String(revision) }))
+      const { doc } = await request<{ doc: Omit<ReadingText, 'id'> & { text_id?: string } }>(
+        '?' + new URLSearchParams({ id, revision: String(revision) }),
+      )
+      if (doc.revision !== revision || (doc.text_id !== undefined && doc.text_id !== id))
+        throw Error('原文版本与所选版本不符，请重新核对。')
       return { id, revision: doc.revision, body: doc.body, metadata: doc.metadata, digest: doc.digest }
     }),
   )

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { route, verify, drafts, newState, lock, grade, finished, restart, toggle } from '../core/session.ts'
+import { route, verify, drafts, draftSession, newState, lock, grade, finished, restart, toggle } from '../core/session.ts'
 const blocks = JSON.parse(readFileSync('public/bank.json')).papers.find((p) => p.id === 'chinese-a-literary')
   .sections[0].blocks
 const qs = blocks.flatMap((b) => b.questions)
@@ -93,4 +93,24 @@ test('notes and bookmarks stay with the selected row through reload and redo', (
   assert.equal(b.current, 1)
   assert.deepEqual(b.notes, ['', '读音待核'])
   assert.deepEqual(b.pinned, [false, true])
+})
+
+test('a clock tick reads the latest revision and a failed write preserves the current work', () => {
+  const store = drafts(stub, 'live-session', 'revA', qs)
+  const session = draftSession(seed(), store)
+  let reads = 0
+  const leave = session.subscribe(() => { reads++ })
+  session.update(answered())
+  session.update(old => ({ ...old, active: { ...old.active, seconds: old.active.seconds + 1 } }))
+  assert.equal(reads, 2)
+  assert.equal(session.snapshot().value.rev, 2)
+  assert.equal(store.load().active.seconds, 16)
+  leave()
+  store.write({ ...store.load(), index: 1 })
+  session.update(lock)
+  assert.equal(session.snapshot().saved, false)
+  assert.equal(session.snapshot().value.history.length, 1)
+  assert.equal(store.load().index, 1)
+  assert.equal(store.load().history.length, 0)
+  assert.equal(reads, 2)
 })

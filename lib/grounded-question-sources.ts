@@ -1,3 +1,4 @@
+import {isRecord,isList} from "./value-guards.ts";
 import {trainingSource} from "./humanities/training-source";
 import {storage} from "../db/store";
 import {requireCommunity} from "./community-access";
@@ -9,12 +10,12 @@ type ReviewedSource=GroundSource & {notice?:string};
 type GroundRef=ResearchSource|{kind:"text"|"report";id:string;version:string};
 export function groundSelection(value:unknown){
  try{
-  if(!value||typeof value!=="object"||Array.isArray(value))throw Error("材料选择无效。");
-  const v=value as Record<string,unknown>,s=scope(v.scope);
-  const raw=v.sources;
-  if(!Array.isArray(raw)||raw.length<1||raw.length>4)throw Error("请选择一至四份来源。");
+  if(!isRecord(value))throw Error("材料选择无效。");
+  const s=scope(value.scope);
+  const raw=value.sources;
+  if(!isList(raw)||raw.length<1||raw.length>4)throw Error("请选择一至四份来源。");
   const sources:GroundRef[]=raw.map(item=>{
-   if(item?.kind!=="text"&&item?.kind!=="report")return sourceSelection([item],s)[0];
+   if(!isRecord(item)||(item.kind!=="text"&&item.kind!=="report"))return sourceSelection([item],s)[0];
    if(s!=="private"||typeof item.id!=="string"||!/^[-A-Za-z0-9_]{1,100}$/.test(item.id)||typeof item.version!=="string"||item.version.length>80||
     !(item.kind==="text"?/^[1-9]\d{0,8}$/.test(item.version):Number.isFinite(Date.parse(item.version))))throw Error("来源版本无效。");
    return {kind:item.kind,id:item.id,version:item.version};
@@ -40,7 +41,9 @@ export async function loadGroundSources(request:Request,uid:string,selection:{sc
  if(access){const current=await requireCommunity(request,uid);if(current.role!==access.role||current.member?.revision!==access.member?.revision)throw new AccessError("社区权限已变化。",409);}
  return result;
 }
-export const modelGroundSources=(sources:ReviewedSource[])=>sources.map(({id,kind,notice,...safe})=>safe);
+export const modelGroundSources=(sources:ReviewedSource[])=>sources.map(
+ ({key,title,version,language,paragraphs,truncated})=>({key,title,version,language,paragraphs,truncated})
+);
 export async function verifySavedGroundEvidence(request:Request,uid:string,evidence:QuestionEvidence[]){
  const cached=new Map<string,GroundSource>();
  for(const e of evidence){

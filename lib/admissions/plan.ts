@@ -60,7 +60,8 @@ export function assessAdmissions(plan:AdmissionPlan,now=Date.now()){
     const type=plan.trainingFocus||(plan.profile?.[0]?.some(v=>v!==null&&v<=1)?'reading':'personal');
     const target=trainingTarget(school.id,plan.language);
     const task=target.hasSchoolHub&&!target.trainingLanguageUnavailable?trainingTask(school.id,type):undefined;
-    const {training,...details}=school;
+    const details={...school};
+    Reflect.deleteProperty(details, "training");
     return {...details,status,policy:reference??null,historical:!!reference&&!current,reasons,firstChoice:school.id===plan.preferredSchool,task,...target};
 
   });

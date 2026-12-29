@@ -81,7 +81,7 @@ export async function POST(request:Request){try{
   if(b.action==="suggest"){
     return reply(await suggestAssociations(db,owner,field(b.title,180),field(b.body,32000,true),field(b.filename??"",180),field(b.author??"",180)));
   }
-  const id=field(b.id,100,true),rev=b.revision,now=new Date().toISOString();
+  const id=field(b.id,100,true),rev=b.revision;
   if(!Number.isSafeInteger(rev)||rev<0)invalid("版本无效。");
   if(["literaryPreview","literaryAI","literaryReview"].includes(b.action))return reply(await literaryAction(principal(request),id,rev,b));
   if(b.action==="comparisonSave")return reply(await comparisonAction(principal(request),id,rev,b));

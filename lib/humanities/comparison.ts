@@ -1,3 +1,5 @@
+import {isRecord,isList,isSafeInteger} from "../value-guards.ts";
+import type {Finding,Citation} from "./interpretation.ts";
 import {passages,statistics,type Language} from "./statistics.ts";
 
 export type ComparisonMode="cross-language"|"translation-versions";
@@ -8,6 +10,47 @@ export type ComparisonDocument={
 };
 export type AlignmentInput={sourcePassage:string;firstPassage:string|null;secondPassage?:string|null};
 type Span={text:string;start:number;end:number};
+type ConfirmedItem=Pick<Finding,"kind"|"name"|"category"|"explanation"|"note"|"evidence">;
+type ComparisonFindings={
+  document:{id:string;revision:number;title:string};
+  analysisId:string;
+  createdAt:string;
+  items:ConfirmedItem[];
+};
+
+export function isAlignment(value:unknown):value is AlignmentInput{
+  return isRecord(value)&&typeof value.sourcePassage==="string"&&
+    (value.firstPassage===null||typeof value.firstPassage==="string")&&
+    (value.secondPassage==null||typeof value.secondPassage==="string");
+}
+
+// Check saved offsets against this exact document. Retain an item only when
+// every citation resolves and reconstruct the chapter from the source itself.
+export function confirmedComparisonItems(review:unknown,body:string):ConfirmedItem[]{
+  const confirmed:ConfirmedItem[]=[];
+  if(!isRecord(review)||!isList(review.items))return confirmed;
+  const paragraphs=new Map(passages(body).map(p=>[p.id,p]));
+  const citation=(entry:unknown):Citation|null=>{
+    if(!isRecord(entry)||typeof entry.passage!=="string"||typeof entry.quote!=="string"||
+      !entry.quote.trim()||!isSafeInteger(entry.start)||!isSafeInteger(entry.end))return null;
+    const {passage,quote,start,end}=entry;
+    const p=paragraphs.get(passage);
+    if(!p||start<p.start||end>p.start+p.text.length||start>=end||body.slice(start,end)!==quote)return null;
+    return {passage,chapter:p.chapter,quote,start,end};
+  };
+  for(const item of review.items){
+    if(!isRecord(item)||item.status!=="confirmed"||(item.kind!=="imagery"&&item.kind!=="theme")||
+      typeof item.name!=="string"||!item.name.trim()||typeof item.explanation!=="string"||!item.explanation.trim()||
+      (item.category!=null&&typeof item.category!=="string")||(item.note!=null&&typeof item.note!=="string")||
+      !isList(item.evidence)||!item.evidence.length||item.evidence.length>12)continue;
+    const evidence=item.evidence.map(citation);
+    if(!evidence.every(e=>e!==null))continue;
+    confirmed.push({kind:item.kind,name:item.name,category:item.category??"",
+      explanation:item.explanation,note:item.note??"",evidence});
+    if(confirmed.length===20)break;
+  }
+  return confirmed;
+}
 
 function checked(value:unknown,max:number,label:string,required=true):string{
   if(typeof value!=="string"||value.length>max||(required&&!value.trim()))throw Error(label+"无效。");
@@ -83,8 +126,11 @@ export function buildComparison(input:{
   if(documents.length!==(mode==="cross-language"?2:3))throw Error("所选文本数量不正确。");
   if(new Set(documents.map(d=>d.id+"@"+d.revision)).size!==documents.length)throw Error("请勿重复选择同一文本版本。");
   if(documents.some(d=>!d.body.trim()||d.body.length>32000))throw Error("文本为空或超过长度限制。");
-  const langs=documents.map(d=>d.metadata.language);
-  if(langs.some(l=>l==="und"))throw Error("请先确认每份文本的语言。");
+  const langs=documents.map(d=>{
+    const lang=d.metadata.language;
+    if(lang==="und")throw Error("请先确认每份文本的语言。");
+    return lang;
+  });
   if(mode==="cross-language"&&langs[0]===langs[1])throw Error("跨语言比较需要选择两种不同语言的文本。");
   if(mode==="translation-versions"&&(langs[0]===langs[1]||langs[1]!==langs[2])){
     throw Error("译本对照要求原文与译文语言不同，两个译本使用相同目标语言。");
@@ -118,15 +164,16 @@ export function buildComparison(input:{
       first:first?{id:first.id,chapter:first.chapter,start:first.start,text:first.text}:null,
       second:second?{id:second.id,chapter:second.chapter,start:second.start,text:second.text}:null,
       translationDiff:mode==="translation-versions"&&first&&second
-        ?tokenDiff(first.text,second.text,langs[1] as Exclude<Language,"und">):null
+        ?tokenDiff(first.text,second.text,langs[1]):null
     };
   });
-  if(!Array.isArray(input.keywordMappings)||input.keywordMappings.length>12){
+  if(!isList(input.keywordMappings)||input.keywordMappings.length>12){
     throw Error("关键词对应关系最多 12 组。");
   }
   const leftDoc=documents[mode==="cross-language"?0:1];
   const rightDoc=documents[mode==="cross-language"?1:2];
-  const keywordMappings=input.keywordMappings.map((item:any,index:number)=>{
+  const keywordMappings=input.keywordMappings.map((item,index)=>{
+    if(!isRecord(item))throw Error("关键词对应关系无效。");
     const left=checked(item?.left,80,"左侧词语"),right=checked(item?.right,80,"右侧词语");
     const leftMatches=occurrences(leftDoc.body,left),rightMatches=occurrences(rightDoc.body,right);
     if(!leftMatches.hits.length||!rightMatches.hits.length){
@@ -139,9 +186,10 @@ export function buildComparison(input:{
       rightOccurrences:rightMatches.hits,rightMoreOccurrences:rightMatches.truncated};
   });
   const alignmentLimit=sourceParts.length>60;
+  const findings:ComparisonFindings[]=[];
   return {
     algorithm:"wachi-cross-language/1",mode,workTitle,createdAt:new Date().toISOString(),
-    documents:documents.map(summarize),alignments:aligned,keywordMappings,note,findings:[],
+    documents:documents.map(summarize),alignments:aligned,keywordMappings,note,findings,
     method:{
       frequency:"每份文本独立使用 passage-tfidf/1；每千词频率=词语次数÷该文本有效词次×1000；默认排除各语言常见虚词。",
       alignment:"段落对应由用户确认；初始顺序匹配不代表译文必然逐段对应。"+(alignmentLimit?"原文超过 60 段，本次只提供前 60 段的对应编辑。":""),

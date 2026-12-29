@@ -3,6 +3,7 @@
 // (the browser receives the same shapes, so the checks are deliberately plain
 // and dependency free).
 
+import { isRecord, isList } from "./value-guards.ts";
 import {validateQuestionEvidence,type QuestionEvidence} from "./grounded-question-contract.ts";
 
 export const AI_SUBJECTS = ["英语", "日本国别", "文学口试", "语文", "数学"] as const;
@@ -64,7 +65,21 @@ const MAX_ANALYSIS = 3000;
 const MAX_REFERENCE = 4000;
 const MAX_TITLE = 160;
 const MAX_TAG = 80;
-const MAX_ITEMS = 20;
+export const MAX_ITEMS = 20;
+
+// Jobs written before the review step stored the item list directly. Preserve
+// those records verbatim. Saving still applies the full bank and evidence checks.
+export function readQuestionJob(result: string) {
+  const stored: unknown = JSON.parse(result);
+  const items = isRecord(stored) ? stored.items : stored;
+  if (!isList(items) || !items.length || !items.every(isRecord) ||
+      !items.every(item => typeof item.id === "string" && item.id.length > 0 &&
+        isList(item.questions) && item.questions.length > 0 && item.questions.every(isRecord))) {
+    throw new Error("invalid stored question result");
+  }
+  const qualityAudit = isRecord(stored) && isList(stored.qualityAudit) ? stored.qualityAudit : [];
+  return { items, qualityAudit };
+}
 const MAX_QUESTIONS = 30;
 
 const translationSections = new Set(["zh-en","en-zh"]);

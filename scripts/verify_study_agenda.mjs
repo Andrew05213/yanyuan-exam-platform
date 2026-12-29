@@ -154,3 +154,20 @@ const ordered = daySummary(
 )
 assert.equal(ordered.reviews, 2)
 assert.equal(ordered.reviewPath, '#mistake/older')
+
+// A pre-format local draft may be resumed only if the current context owns it.
+const legacy = { answers: { 1: 'A' } }
+const latest = { id: 'recent', title: '最近一次' }
+const recent = summarizeLocal('recent', legacy, latest)
+assert.equal(recent.title, latest.title)
+assert.deepEqual([recent.flagged, recent.elapsedSeconds, recent.count, recent.position], [0, 0, null, null])
+assert.equal(summarizeLocal('other', legacy, latest), null)
+const open = summarizeLocal('open', { ...legacy, title: '字'.repeat(200) }, latest, 'open')
+assert.equal(open.title, '字'.repeat(180))
+assert.equal(preferred(null, recent), recent)
+assert.equal(preferred(recent, open), recent)
+assert.equal(preferred(open, fixture({ updatedAt: 1 })).updatedAt, 1)
+assert.equal(preferred(pending, fixture({ pending: {}, updatedAt: 3 })).updatedAt, 3)
+assert.deepEqual(daySummary(date, null, { items: [] }), daySummary(date, [], []))
+assert.deepEqual(daySummary(date, [null, { status: 'planned', minutes: -1 }], false).next,
+  [{ title: '学习任务', status: '待完成', minutes: 0, href: null }])

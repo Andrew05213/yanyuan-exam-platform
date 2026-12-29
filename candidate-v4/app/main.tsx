@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowRight,
@@ -25,6 +25,7 @@ import {
 } from 'lucide-react'
 import {
   drafts,
+  draftSession,
   finished,
   grade,
   lock,
@@ -93,10 +94,10 @@ try {
 } catch {
   cache = undefined
 }
+const session = draftSession(initial, cache)
 function App() {
-  const [s, set] = useState(initial),
-    persisted = useRef(initial.rev),
-    [ok, status] = useState(!!cache)
+  const { value: s, saved: ok } = useSyncExternalStore(session.subscribe, session.snapshot)
+  const set = session.update
   const [page, display] = useState<Page>(route(location.hash)),
     [size, resize] = useState(18)
   const [running, tick] = useState(false),
@@ -143,15 +144,6 @@ function App() {
     document.title = routeTitles[page] + ' · 和知 AI 设计原型'
   }, [page])
   useEffect(() => {
-    if (s === initial || !cache) return
-    try {
-      persisted.current = cache.write({ ...s, rev: persisted.current }).rev
-      status(true)
-    } catch {
-      status(false)
-    }
-  }, [s])
-  useEffect(() => {
     if (!running || done || page !== 'paper') return
     let last = Date.now()
     const id = setInterval(() => {
@@ -164,7 +156,7 @@ function App() {
       }
     }, 500)
     return () => clearInterval(id)
-  }, [running, done, page])
+  }, [running, done, page, set])
   function download() {
     const raw = JSON.stringify(
       {
@@ -215,7 +207,7 @@ function App() {
       <header>
         <div className="bar">
           <a className="logo" href={isStudy ? '#study' : '#research'}>
-            <img alt="" src={art.logo} />
+            <span className="logo-mark" aria-hidden="true" style={{ backgroundImage: `url(${art.logo})` }} />
             和知 <small>AI</small>
           </a>
           <nav aria-label="切换空间">

@@ -19,11 +19,14 @@ const entityHref=(entity:Entity)=>"/literature?"+new URLSearchParams({entity:ent
 function Citation({source}:{source:Source}){
  return <a href={source.url} target="_blank" rel="noreferrer">{source.editor} · {source.title} · {source.year} · {source.locator}</a>;
 }
+function currentRoute(){
+ if(typeof window==="undefined"||location.hash!=="#transmission")return "tang-heian";
+ return new URLSearchParams(location.search).get("route")||"tang-heian";
+}
 export function Transmission(){
- const [id,setId]=useState("tang-heian");
+ const [id,setId]=useState(currentRoute);
  useEffect(()=>{
-   const sync=()=>{if(location.hash==="#transmission")setId(new URLSearchParams(location.search).get("route")||"tang-heian")};
-   sync();
+   const sync=()=>{if(location.hash==="#transmission")setId(currentRoute());};
    window.addEventListener("popstate",sync);
    return ()=>window.removeEventListener("popstate",sync);
  },[]);
@@ -32,21 +35,25 @@ export function Transmission(){
    setId(next);
  }
  const [selected,setSelected]=useState(["work:everlasting-sorrow","work:genji"]);
- const [data,setData]=useState<Snapshot|null>(null);
- const [error,setError]=useState("");
- const [loading,setLoading]=useState(true);
+ const params=new URLSearchParams({transmission:id});
+ selected.filter(Boolean).forEach(key=>params.append("compare",key));
+ const query=params.toString();
+ const [response,accept]=useState<{query:string;data?:Snapshot;error?:string}>();
+ // Keep the selector options available, but show evidence only for the requested route.
+ const data=response?.data;
+ const loading=response?.query!==query;
+ const error=response?.query===query?response.error:"";
  useEffect(()=>{
    const ctrl=new AbortController();
-   const query=new URLSearchParams({transmission:id});
-   selected.filter(Boolean).forEach(key=>query.append("compare",key));
-   setLoading(true);setError("");
    researchRequest("/api/literature/domain?"+query,{signal:ctrl.signal}).then(async response=>{
      if(!response.ok)throw Error("读取传播资料失败。");
      const payload=await response.json<Snapshot>();
-     if(!ctrl.signal.aborted){setData(payload);setLoading(false);}
-   }).catch(e=>{if(!ctrl.signal.aborted){setError(e.message);setLoading(false);}});
+     if(!ctrl.signal.aborted)accept({query,data:payload});
+   }).catch(e=>{
+     if(!ctrl.signal.aborted)accept(previous=>({query,error:e.message,data:previous?.data}));
+   });
    return ()=>ctrl.abort();
- },[id,selected]);
+ },[query]);
  return <section className="atlas-detail-panel domain-transmission" aria-busy={loading}>
    <h2>思想传播与跨文化比较</h2>
    <p role="status">{error||(loading?"读取资料…":"")}</p>

@@ -1,5 +1,6 @@
 // Pure planning/prompt/parse logic for AI topic generation. This module has no
 // Cloudflare runtime imports so it can be unit tested with plain Node.
+import { isRecord, isList } from "./value-guards.ts";
 import {
   AI_DIFFICULTIES,
   AI_SUBJECTS,
@@ -217,10 +218,12 @@ export function upstreamError(status: number): string {
   return "DeepSeek 服务暂时不可用，请稍后重试。";
 }
 
-export function readContent(payload: any): string {
-  const content = payload?.choices?.[0]?.message?.content;
+export function readContent(payload: unknown): string {
+  const choice = isRecord(payload) && isList(payload.choices) ? payload.choices[0] : null;
+  if (!isRecord(choice) || !isRecord(choice.message)) throw new BankContractError("模型没有返回内容。");
+  const content = choice.message.content;
   if (typeof content !== "string" || !content.trim()) throw new BankContractError("模型没有返回内容。");
-  if (payload.choices[0].finish_reason !== "stop") throw new BankContractError("模型输出被截断，请减少题量后重试。");
+  if (choice.finish_reason !== "stop") throw new BankContractError("模型输出被截断，请减少题量后重试。");
   return content;
 }
 

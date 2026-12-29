@@ -3,8 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import { researchRequest, researchActive, researchSession } from '../../lib/research-session'
 import { planBook, chapterVersion, maxBook, partSize } from '../../lib/humanities/chapters'
 import { textDigest } from '../../lib/humanities/parallel-bundle'
+import { verifyReceipt } from './save-receipt'
+import type { DocumentResponse } from './text-state'
 import { sourceLink } from './links'
-import { request, download } from './parallel-client'
+import { request, download, type Listed } from './parallel-client'
 type Meta = {
   title: string
   fileId: string
@@ -31,6 +33,13 @@ type Snapshot = {
   confirm: true
 }
 type Plan = Awaited<ReturnType<typeof planBook>>
+type Preview = {
+  body: string
+  id: string
+  revision: number
+  index: Plan
+  rights: string
+}
 type Props = {
   id: string
   revision: number
@@ -49,7 +58,9 @@ const restore = (raw: string): Snapshot | null => {
       !op.metadata ||
       typeof op.metadata.title !== 'string' ||
       typeof op.body !== 'string' ||
+      typeof op.digest !== 'string' ||
       !Array.isArray(op.parts) ||
+      !op.parts.every((digest: unknown) => typeof digest === 'string') ||
       !Number.isSafeInteger(op.revision) ||
       typeof op.id !== 'string' ||
       typeof op.requestId !== 'string'
@@ -61,8 +72,14 @@ const restore = (raw: string): Snapshot | null => {
   }
 }
 export function SaveMaterial({ id, revision, meta, body, file, act, complete }: Props) {
-  const [index, show] = useState<Plan>()
-  const [rights, acknowledge] = useState('')
+  const [preview, show] = useState<Preview>()
+  // A plan is valid only for the exact source reviewed, including after an async preview.
+  const current = preview?.body === body && preview.id === id && preview.revision === revision
+    ? preview
+    : undefined
+  if (preview && !current) show(undefined)
+  const index = current?.index
+  const rights = current?.rights ?? ''
   const [pending, preserve] = useState(''),
     [name, bind] = useState('')
   const [problem, fail] = useState(''),
@@ -71,10 +88,6 @@ export function SaveMaterial({ id, revision, meta, body, file, act, complete }: 
   const sending = useRef(false)
   const multi = body.length > partSize
   const local = pending ? restore(pending) : null
-  useEffect(() => {
-    show(undefined)
-    acknowledge('')
-  }, [body, id, revision])
   useEffect(() => {
     let alive = true
     void researchSession()
@@ -131,17 +144,17 @@ export function SaveMaterial({ id, revision, meta, body, file, act, complete }: 
     }
     preserve(raw)
     const book = op.action === 'volumes'
-    let saved
+    let saved: unknown
     try {
       saved = await request(book ? '?mode=volumes' : '', op)
     } catch (e) {
       if (!book && researchActive())
         try {
-          const latest = ((await request()) as { text_id: string; revision: number }[]).find(
+          const latest = (await request<Listed[]>()).find(
             (x) => x.text_id === op.id,
           )
           if (latest) {
-            const record = await request(
+            const record = await request<DocumentResponse>(
               '?' + new URLSearchParams({ id: op.id, revision: String(latest.revision) }),
             )
             showRemote({
@@ -155,28 +168,13 @@ export function SaveMaterial({ id, revision, meta, body, file, act, complete }: 
       throw e
     }
     if (!researchActive()) return
-    if (
-      saved.digest !== op.digest ||
-      (!book &&
-        (saved.id !== op.id || saved.requestId !== op.requestId || saved.revision !== op.revision + 1)) ||
-      (book &&
-        (!Array.isArray(saved.documents) ||
-          saved.documents.length !== op.parts.length ||
-          saved.documents.some(
-            (r: any, i: number) =>
-              r.digest !== op.parts[i] ||
-              r.revision !== 1 ||
-              r.id !== 'vol-' + op.requestId + '-' + String(i + 1).padStart(3, '0'),
-          )))
-    )
-      throw Error('回执与本次内容不符，请重试核对。')
-    const ref = book ? saved.documents[0] : saved
+    const ref = verifyReceipt(saved, op)
     await complete(ref.id, ref.revision)
     release()
     return book
       ? '整组已核对并保存，共 ' + op.parts.length + ' 卷。'
-      : saved.latest > ref.revision
-        ? '已确认保存为 v' + ref.revision + '，另有 v' + saved.latest + '，请核对后再编辑。'
+      : ref.latest && ref.latest > ref.revision
+        ? '已确认保存为 v' + ref.revision + '，另有 v' + ref.latest + '，请核对后再编辑。'
         : '已确认保存 v' + ref.revision + '。'
   }
   async function save() {
@@ -193,9 +191,11 @@ export function SaveMaterial({ id, revision, meta, body, file, act, complete }: 
         headers: { 'X-File-Name': encodeURIComponent(file.name) },
         body: file,
       })
-      const saved = await r.json<any>()
-      if (!r.ok || !saved.id) throw Error(saved.error || '原文件回执未能核对，保留页面后可重试。')
-      metadata = { ...metadata, fileId: saved.id, filename: saved.filename || file.name }
+      const saved = await r.json<{ id?: unknown; error?: unknown; filename?: unknown }>()
+      if (!r.ok || typeof saved?.id !== 'string' || !saved.id)
+        throw Error(typeof saved?.error === 'string' ? saved.error : '原文件回执未能核对，保留页面后可重试。')
+      const filename = typeof saved.filename === 'string' && saved.filename ? saved.filename : file.name
+      metadata = { ...metadata, fileId: saved.id, filename }
     }
     return deliver({
       id: id || crypto.randomUUID(),
@@ -298,13 +298,13 @@ export function SaveMaterial({ id, revision, meta, body, file, act, complete }: 
             data-preview-volumes
             onClick={() =>
               lock('分卷预览', async () => {
-                show(await planBook(body))
+                show({ body, id, revision, index: await planBook(body), rights: '' })
               })
             }
           >
             核对分卷
           </button>
-          {index && (
+          {current && index && (
             <>
               <p>
                 可完整拼回 · {index.parts.length} 卷 · 正文摘要 {index.digest}
@@ -323,7 +323,7 @@ export function SaveMaterial({ id, revision, meta, body, file, act, complete }: 
                   data-volume-rights
                   value={rights}
                   maxLength={500}
-                  onChange={(e) => acknowledge(e.target.value)}
+                  onChange={(e) => show({ ...current, rights: e.target.value })}
                 />
               </label>
               <button

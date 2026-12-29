@@ -86,7 +86,7 @@ for (const school of data.schools) {
       Array.from(summary.steps, (item) => item.count),
       Array.from(recipe, (type) => pool.filter((item) => item.type === type).length),
     )
-    tracks.useLink(id, lang)
+    tracks.setLinkedLanguage(id, lang)
     Hub.renderSchool(school)
     const html = nodes.get('#screen').innerHTML
     assert.ok(html.includes('data-sch-count="' + pool.length + '"'))
@@ -133,7 +133,7 @@ for (const school of data.schools) {
       assert.ok(anchor.includes('href="#task/' + id + '/' + Hub.filteredItems[0].id + '/' + lang + '"'))
     pairs.add(id + '/' + lang)
   }
-  tracks.useLink(id, undefined)
+  tracks.setLinkedLanguage(id, undefined)
   assert.equal(tracks.language(id), school.defaultLanguageId)
 }
 assert.equal(pairs.size, counts)

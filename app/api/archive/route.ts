@@ -32,8 +32,8 @@ const schools = new Set([...schoolsData.schools.map((s) => s.id), 'legacy'])
 const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers })
 const metadata = (r: typeof archiveRecords.$inferSelect) => {
-  const { payload, ownerId, ...meta } = r
-  return meta
+  const { id, kind, schoolId, title, revision, createdAt, updatedAt } = r
+  return { id, kind, schoolId, title, revision, createdAt, updatedAt }
 }
 
 // Every private query is scoped to the verified Sites visitor identity.

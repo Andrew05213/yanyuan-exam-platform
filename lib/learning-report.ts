@@ -1,18 +1,25 @@
 import { objective, evaluateSubjective, scoringVersion } from './study-scoring.ts'
+import { isList, isRecord, isSafeInteger } from './study-contracts.ts'
+import { historicalQuestion, isMark } from './written-score.ts'
+
+type Fields = Record<string, unknown>
+const fields = (value: unknown): Fields => (isRecord(value) ? value : {})
+const list = (value: unknown) => (isList(value) ? value : [])
 type MistakeSource = { id: string; kind: string; qid?: number; date: string }
-type RecordRow = { id: string; kind: string; updatedAt: string; createdAt?: string; payload: any }
-function reviewResponse(entry: any, answer: unknown, subject?: string) {
-  const q = entry?.question
+type RecordRow = { id: string; kind: string; updatedAt: string; createdAt?: string; payload: unknown }
+function reviewResponse(entry: Fields, answer: unknown, subject?: string) {
+  const q = historicalQuestion(entry.question)
   if (!q) return null
-  const source = ['fill', 'order'].includes(q.kind) ? q : { ...q, answer: entry.correct ?? q.answer }
-  return objective(source, answer, subject)
+  if (q.kind === 'fill' || q.kind === 'order') return objective(q, answer, subject)
+  const correct = entry.correct ?? q.answer
+  return typeof correct === 'string' ? objective({ ...q, answer: correct }, answer, subject) : null
 }
 const time = (r: RecordRow) => {
-  const p = r.payload || {},
+  const p = fields(r.payload),
     v = r.kind === 'error-set' ? p.reportedAt : r.kind === 'review-attempt' ? p.reviewedAt : p.completedAt
   return r.createdAt || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) ? v : r.updatedAt)
 }
-const questionKey = (q: any, p: any, b: any = {}) =>
+const questionKey = (q: Fields, p: Fields, b: Fields = {}) =>
   JSON.stringify([
     p.subject || '未标注科目',
     q.sourceId || [b.text || '', q.id],
@@ -35,41 +42,39 @@ const validScore = (v: unknown): v is number =>
   typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100
 const short = (v: unknown, fallback: string) =>
   typeof v === 'string' && v.trim() ? v.trim().slice(0, 100) : fallback
-function oralRating(p: any): number | null {
+function oralRating(p: Fields): number | null {
   const max = [30, 25, 20, 15, 10]
-  if (!Array.isArray(p.ratings) || p.ratings.length !== max.length) return null
-  const values = p.ratings.map((v: any, i: number) =>
+  if (!isList(p.ratings) || p.ratings.length !== max.length) return null
+  const values = p.ratings.map((v) =>
     typeof v === 'number' || (typeof v === 'string' && /^\d{1,3}$/.test(v)) ? Number(v) : NaN,
   )
   if (values.some((v: number, i: number) => !Number.isInteger(v) || v < 0 || v > max[i])) return null
   const total = values.reduce((n: number, v: number) => n + v, 0)
   return p.total === total ? total : null
 }
-function essayRating(review: any, confirmed: boolean): number | null {
+function essayRating(review: unknown, confirmed: boolean): number | null {
   if (
     !confirmed ||
-    !review ||
+    !isRecord(review) ||
     !validScore(review.total) ||
     review.provisional === true ||
-    !Array.isArray(review.dimensions) ||
+    !isList(review.dimensions) ||
     review.dimensions.length !== 6
   )
     return null
   const max = [20, 25, 15, 20, 15, 5]
-  if (
-    review.dimensions.some(
-      (d: any, i: number) =>
-        d?.max !== max[i] ||
-        typeof d.score !== 'number' ||
-        !Number.isFinite(d.score) ||
-        d.score < 0 ||
-        d.score > d.max,
+  let sum = 0
+  for (const [i, dimension] of review.dimensions.entries()) {
+    if (
+      !isRecord(dimension) ||
+      dimension.max !== max[i] ||
+      !validScore(dimension.score) ||
+      dimension.score > max[i]
     )
-  )
-    return null
-  return review.dimensions.reduce((n: number, d: any) => n + d.score, 0) === review.total
-    ? review.total
-    : null
+      return null
+    sum += dimension.score
+  }
+  return sum === review.total ? review.total : null
 }
 function performanceTrends(ordered: RecordRow[]) {
   const oral: TrendPoint[] = [],
@@ -79,41 +84,44 @@ function performanceTrends(ordered: RecordRow[]) {
     essayRecords = 0
   for (const r of ordered) {
     if (!validId(r.id)) continue
-    const p = r.payload || {},
+    const p = fields(r.payload),
       date = time(r)
     if (r.kind === 'oral-attempt') {
       oralRecords++
+      const item = fields(p.item)
       const base = {
         id: r.id,
         date,
-        type: short(p.item?.type, '未标注题型'),
-        language: short(p.item?.language, '未标注语种'),
+        type: short(item.type, '未标注题型'),
+        language: short(item.language, '未标注语种'),
         reviewDate: null,
       }
       const score = oralRating(p)
       oral.push({ ...base, reviewer: short(p.reviewer, '来源未标注'), score, latest: null })
-      const g = p.aiAssessment
+      const g = fields(p.aiAssessment)
+      const assessment = fields(g.assessment)
       const ai =
         typeof p.answer === 'string' &&
         p.answer.trim() &&
-        g?.answer === p.answer &&
-        validScore(g.assessment?.score)
-          ? g.assessment.score
+        g.answer === p.answer &&
+        validScore(assessment.score)
+          ? assessment.score
           : null
       oralAI.push({ ...base, reviewer: '文字转写 AI', score: ai, latest: null })
     } else if (r.kind === 'essay') {
       essayRecords++
       const first = essayRating(p.firstReview, p.textConfirmed === true),
         latest = essayRating(p.latestReview, p.textConfirmed === true)
+      const reviewDate = fields(p.latestReview).reviewedAt
       essay.push({
         id: r.id,
         date,
         type: short(p.type || p.kind, '作文'),
         language: short(p.language, '未标注语种'),
-        reviewer: short(p.firstReview?.reviewer, '来源未标注'),
+        reviewer: short(fields(p.firstReview).reviewer, '来源未标注'),
         score: first,
         latest,
-        reviewDate: typeof p.latestReview?.reviewedAt === 'string' ? p.latestReview.reviewedAt : null,
+        reviewDate: typeof reviewDate === 'string' ? reviewDate : null,
       })
     }
   }
@@ -148,7 +156,7 @@ export function buildLearningReport(records: RecordRow[]) {
       }
     >(),
     answered = new Set<string>()
-  const errorSets = new Map<string, any>(),
+  const errorSets = new Map<string, { entries: unknown[]; subject?: string }>(),
     firstSeen = new Set<string>(),
     byTag = new Map<
       string,
@@ -174,11 +182,10 @@ export function buildLearningReport(records: RecordRow[]) {
     pending: 0,
   }
   const byKind: Record<string, { answered: number; correct: number }> = Object.create(null)
-  const subject = (p: any) => String(p.subject || '未标注科目').slice(0, 40),
-    tag = (q: any) => String(q.tag || '未标注知识点').slice(0, 120)
-  const key = (q: any, p: any, b: any = {}) => questionKey(q, p, b)
-  const note = (q: any, p: any, occurred: string, r: RecordRow, b: any = {}) => {
-    const k = key(q, p, b),
+  const subject = (p: Fields) => String(p.subject || '未标注科目').slice(0, 40),
+    tag = (q: Fields) => String(q.tag || '未标注知识点').slice(0, 120)
+  const note = (q: Fields, p: Fields, occurred: string, r: RecordRow, b: Fields = {}) => {
+    const k = questionKey(q, p, b),
       old = wrong.get(k),
       sources = old?.sources || []
     if (validId(r.id) && !sources.some((s) => s.id === r.id)) {
@@ -186,7 +193,7 @@ export function buildLearningReport(records: RecordRow[]) {
       const qid =
         r.kind === 'written-attempt' &&
         p.schema === 2 &&
-        Number.isSafeInteger(q.id) &&
+        isSafeInteger(q.id) &&
         q.id >= 1 &&
         q.id <= 100
           ? q.id
@@ -203,51 +210,60 @@ export function buildLearningReport(records: RecordRow[]) {
     })
   }
   for (const r of ordered) {
-    const p = r.payload || {},
+    const p = fields(r.payload),
       occurred = time(r)
-    if (r.kind === 'error-set' && Array.isArray(p.entries)) {
-      errorSets.set(r.id, p)
+    if (r.kind === 'error-set' && isList(p.entries)) {
+      const packet = fields(p.packet)
+      const course = typeof packet.subject === 'string' ? packet.subject : undefined
+      errorSets.set(r.id, { entries: p.entries, subject: course })
       if (typeof p.sourceAttemptId === 'string' && visibleAttempts.has(p.sourceAttemptId)) continue
       for (const e of p.entries) {
-        if (!e?.question) continue
-        if (reviewResponse(e, e.selected, p.packet?.subject) !== false) continue
+        if (!isRecord(e) || !isRecord(e.question)) continue
+        if (reviewResponse(e, e.selected, course) !== false) continue
         if (p.sourceAttemptId) derivedOutsideWindow++
         else manualErrorObservations++
-        note(e.question, p.packet || {}, occurred, r, e.context || {})
+        note(e.question, packet, occurred, r, fields(e.context))
       }
     }
-    if (r.kind !== 'written-attempt' || !p.packet || !p.answers || typeof p.answers !== 'object') continue
-    for (const b of Array.isArray(p.packet.blocks) ? p.packet.blocks : [])
-      for (const q of Array.isArray(b?.questions) ? b.questions : []) {
-        if (!q) continue
-        const answer = p.answers[q.id],
-          kind = q.kind || 'mc'
+    if (r.kind !== 'written-attempt' || !isRecord(p.packet) || !isRecord(p.answers)) continue
+    const manualScores = fields(p.manualScores)
+    const marks = fields(p.aiGrades)
+    for (const b of list(p.packet.blocks).filter(isRecord))
+      for (const q of list(b.questions).filter(isRecord)) {
+        const question = historicalQuestion(q)
+        if (!question) {
+          unscorable++
+          continue
+        }
+        const answer = p.answers[question.id],
+          kind = question.kind || 'mc'
         if (typeof answer !== 'string' || !answer.trim()) {
           unanswered++
           continue
         }
         if (['writing', 'translation'].includes(kind)) {
+          const mark = marks[question.id]
           const result = evaluateSubjective(
-            q,
-            b.text || '',
+            question,
+            typeof b.text === 'string' ? b.text : '',
             answer,
-            p.manualScores?.[q.id],
-            p.aiGrades?.[q.id],
+            manualScores[question.id],
+            isMark(mark) ? mark : undefined,
           )
           if ('score' in result) {
             const counts = subjective[result.source]
             counts.count++
-            counts.max += q.points
+            counts.max += question.points
             counts.score += result.score
           } else subjective.pending++
           continue
         }
-        const good = objective(q, answer, subject(p.packet))
+        const good = objective(question, answer, subject(p.packet))
         if (good === null) {
           unscorable++
           continue
         }
-        const k = key(q, p.packet, b)
+        const k = questionKey(q, p.packet, b)
         const repeated = firstSeen.has(k)
         firstSeen.add(k)
         answered.add(k)
@@ -306,7 +322,8 @@ export function buildLearningReport(records: RecordRow[]) {
     if (r.kind === 'review-attempt') {
       // Ordered by creation. Editing an old reflection must not make it
       // supplant a newer round of answers in the learning report.
-      if (errorSets.has(r.payload?.parentId)) latestReviews.set(r.payload.parentId, r)
+      const parentId = fields(r.payload).parentId
+      if (typeof parentId === 'string' && errorSets.has(parentId)) latestReviews.set(parentId, r)
       else unmatchedReviews++
     }
   const reviewHistory: {
@@ -326,6 +343,8 @@ export function buildLearningReport(records: RecordRow[]) {
     reviewCorrect = 0
   for (const [id, r] of latestReviews) {
     const p = errorSets.get(id)
+    if (!p) continue
+    const answers = fields(fields(r.payload).answers)
     const summary = {
       id: r.id,
       parentId: id,
@@ -337,16 +356,16 @@ export function buildLearningReport(records: RecordRow[]) {
       total: p.entries.length,
     }
     for (const e of p.entries) {
-      if (!e?.question || e.qid == null) {
+      if (!isRecord(e) || !isRecord(e.question) || (typeof e.qid !== 'string' && typeof e.qid !== 'number')) {
         summary.unscorable++
         continue
       }
-      const answer = r.payload.answers?.[e.qid]
+      const answer = answers[e.qid]
       if (answer == null || (typeof answer === 'string' && !answer.trim())) {
         summary.unanswered++
         continue
       }
-      const result = reviewResponse(e, answer, p.packet?.subject)
+      const result = reviewResponse(e, answer, p.subject)
       if (result === null) {
         summary.unscorable++
         continue

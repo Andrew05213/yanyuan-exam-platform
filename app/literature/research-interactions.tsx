@@ -1,6 +1,7 @@
 "use client";
 import {researchRequest} from "@/lib/research-session";
 import {useEffect,useState,useRef} from "react";
+import {useCommunityPage} from "./use-community-page";
 import {paragraphs,type TargetKind} from "../../lib/research-community";
 const endpoint="/api/literature/interactions";
 async function api<T>(query="",body?:unknown):Promise<T>{
@@ -31,24 +32,30 @@ export function SafetyActions({target,onChange}:{target:Target;onChange:()=>void
 }
 export function ResearchThreads({publication,onBlocked}:{publication:{id:string;revision:number;content?:string;mine:boolean};onBlocked:()=>void}){
  const {id,revision,mine}=publication;
- const [threads,setThreads]=useState<Thread[]>([]),[history,setHistory]=useState(false),[offset,setOffset]=useState(0),[next,setNext]=useState<number|null>(null),[index,setIndex]=useState<number|null>(null),[body,setBody]=useState(""),[replyTo,setReplyTo]=useState(""),[reply,setReply]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
- const serial=useRef(0),lock=useRef(false);
- async function load(h=history,o=offset){
-  const ticket=++serial.current;setBusy(true);setError("");
-  try{const result=await api<{threads:Thread[];nextOffset:number|null}>("?"+new URLSearchParams({publication:id,revision:String(revision),history:h?"1":"0",offset:String(o)}));if(ticket!==serial.current)return;setThreads(result.threads);setNext(result.nextOffset);setOffset(o);setHistory(h);}
-  catch(e){if(ticket===serial.current){setThreads([]);setError(msg(e));}}finally{if(ticket===serial.current)setBusy(false);}
+ const [history,setHistory]=useState(false),[offset,setOffset]=useState(0);
+ const [index,setIndex]=useState<number|null>(null),[body,setBody]=useState(""),[replyTo,setReplyTo]=useState(""),[reply,setReply]=useState("");
+ const [writing,setBusy]=useState(false),[writeError,setError]=useState("");
+ const lock=useRef(false);
+ const params=new URLSearchParams({publication:id,revision:String(revision),history:history?"1":"0",offset:String(offset)});
+ const page=useCommunityPage<{threads:Thread[];nextOffset:number|null}>(endpoint+"?"+params);
+ const threads=page.data?.threads??[],next=page.data?.nextOffset??null;
+ const busy=writing||page.pending,error=writeError||page.error;
+ function load(h:boolean,o:number){
+  setError("");
+  setHistory(h);
+  setOffset(o);
+  page.refresh();
  }
- useEffect(()=>{void load(false,0);return()=>{serial.current++;};},[id,revision]);
  async function write(payload:Record<string,unknown>){
   if(lock.current)return;lock.current=true;setBusy(true);setError("");
-  try{await api("",payload);setBody("");setReply("");setReplyTo("");setIndex(null);await load(history,0);}
+  try{await api("",payload);setBody("");setReply("");setReplyTo("");setIndex(null);load(history,0);}
   catch(e){setError(msg(e));}finally{lock.current=false;setBusy(false);}
  }
  const lines=paragraphs(publication.content||"");
  return <section className="research-threads">
   <h4>正文与段落批注 · 第 {revision} 版</h4><p className="muted">批注只针对当前公开版本。请围绕文本与证据讨论，不交换联系方式。旧版批注仅笔记作者可在历史中查看，撤回笔记会移除讨论。</p>
   {!mine&&<SafetyActions target={{targetKind:"publication",targetId:id,revision}} onChange={onBlocked}/>}
-  {lines.map((p,i)=><div className="research-paragraph" key={i}><p className="community-body" dir="auto">{p}</p><button type="button" className="text-button" disabled={busy} onClick={()=>{setIndex(i);setHistory(false);setBody("");}}>批注第 {i+1} 段</button>{index===i&&<form className="community-panel" onSubmit={e=>{e.preventDefault();void write({action:"annotate",publicationId:id,revision,paragraphIndex:i,body});}}><label>对这一段的批注<textarea required maxLength={2000} rows={3} value={body} onChange={e=>setBody(e.target.value)}/></label><div className="community-controls"><button className="primary" disabled={busy||!body.trim()} type="submit">发表批注</button><button type="button" onClick={()=>setIndex(null)}>取消</button></div></form>}</div>)}
+  {lines.map((p,i)=><div className="research-paragraph" key={i}><p className="community-body" dir="auto">{p}</p><button type="button" className="text-button" disabled={busy} onClick={()=>{setIndex(i);if(history)load(false,0);setBody("");}}>批注第 {i+1} 段</button>{index===i&&<form className="community-panel" onSubmit={e=>{e.preventDefault();void write({action:"annotate",publicationId:id,revision,paragraphIndex:i,body});}}><label>对这一段的批注<textarea required maxLength={2000} rows={3} value={body} onChange={e=>setBody(e.target.value)}/></label><div className="community-controls"><button className="primary" disabled={busy||!body.trim()} type="submit">发表批注</button><button type="button" onClick={()=>setIndex(null)}>取消</button></div></form>}</div>)}
   {error&&<p className="form-error" role="alert">{error}</p>}
   <div className="community-controls"><h4>{history?"历史版本批注（仅本人可见）":"本版批注"}</h4><button type="button" className="text-button" disabled={busy} onClick={()=>void load(false,0)}>当前版本</button>{mine&&<button type="button" className="text-button" disabled={busy} onClick={()=>void load(true,0)}>旧版历史</button>}</div>
   {threads.map(t=><article className="community-panel" key={t.id}><p className="muted">{t.mine?"我的批注":t.authorAlias} · 第 {t.revision} 版 / 第 {t.paragraphIndex+1} 段</p><blockquote className="research-quote" dir="auto">{t.quote}</blockquote><p dir="auto" className="community-body">{t.body}</p>
