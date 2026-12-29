@@ -1,3 +1,4 @@
+import { editorReducer, closedEditor } from '../app/literature/note-editor-state.ts'
 import assert from 'node:assert/strict';
 import {validEntry,parseBackup,workReadingNote,workNotePrefix} from '../app/literature/notes.ts';
 const legacy={id:'note_legacy',title:'原笔记',content:'原文',status:'在读'};
@@ -24,3 +25,31 @@ assert.equal(workReadingNote([independent,attempt,legacyReplacement,archived],wo
 assert.equal(workReadingNote([independent,replacement,{...original,folder:'trash'}],work),replacement);
 assert.equal(workReadingNote([{...replacement,folder:'trash'},{...original,folder:'trash'}],work),undefined);
 console.log('PASS: legacy backups, multilingual metadata and work reading notes across archive, trash and replacement.');
+
+// A delayed response for a different note must not grant autosave consent,
+// replace the current draft or clear a conflict on the newly opened note.
+{
+  const first = editorReducer(closedEditor, { type: 'open', draft: original, work })
+  const consent = editorReducer(first, { type: 'auto', scope: 'owner-a/first' })
+  const update = editorReducer(consent, { type: 'edit', draft: { ...original, content: '新正文' } })
+  assert.equal(update.autoCloudScope, 'owner-a/first')
+  const conflict = editorReducer(update, {
+    type: 'conflict',
+    value: { current: archived, draft: update.draft },
+  })
+  assert.equal(conflict.conflict.current, archived)
+  const newer = editorReducer(conflict, { type: 'open', draft: independent, work: null })
+  assert.equal(newer.autoCloudScope, '')
+  assert.equal(newer.conflict, null)
+  assert.equal(newer.active, null)
+  assert.equal(editorReducer(newer, { type: 'saved', entry: original }), newer)
+  assert.equal(editorReducer(newer, { type: 'conflict', value: conflict.conflict }), newer)
+  const copied = editorReducer(conflict, { type: 'edit', draft: independent })
+  assert.equal(copied.autoCloudScope, '')
+  assert.equal(copied.conflict, null)
+  assert.equal(copied.active, null)
+  assert.equal(editorReducer(conflict, { type: 'close' }), closedEditor)
+  console.log(
+    'PASS: note draft and consent isolation across conflicts, copies and delayed save responses.',
+  )
+}
