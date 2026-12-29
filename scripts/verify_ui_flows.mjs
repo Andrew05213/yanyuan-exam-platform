@@ -22,9 +22,9 @@ function setup(){
   escapeHTML:s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
   $:s=>document.querySelector(s),toast(){},navigate(){},pauseAll(){}});
  ctx.StudySession={current:()=>true,request:(...args)=>ctx.fetch(...args)};
- for(const file of ['hub-engine.js','workflows-engine.js','difficulty-engine.js','hub.js','ai-grading.js','workflow-app.js','difficulty-ui.js','mistakes.js','writing.js','community.js'])vm.runInContext(read('public/'+file),ctx);
+ for(const file of ['hub-engine.js','workflows-engine.js','difficulty-engine.js','written-attempt.js','hub.js','ai-grading.js','workflow-app.js','difficulty-ui.js','mistakes.js','writing.js','community.js'])vm.runInContext(read('public/'+file),ctx);
  Object.assign(ctx,{HubEngine:ctx.window.HubEngine,WorkflowEngine:ctx.window.WorkflowEngine,DifficultyEngine:ctx.window.DifficultyEngine});
- const api=vm.runInContext('({Hub,AIGrading,StudyFlow,TierStudio,MistakeUI,WritingUI,PublicApp,DifficultyEngine,WorkflowEngine})',ctx);
+ const api=vm.runInContext('({Hub,WrittenAttempt,AIGrading,StudyFlow,TierStudio,MistakeUI,WritingUI,PublicApp,DifficultyEngine,WorkflowEngine})',ctx);
  const {Hub,StudyFlow,TierStudio}=api;Hub.data=schools;StudyFlow.data=workflows;TierStudio.data=difficulty;
  Hub.attemptContext=()=>{};Hub.pauseTimer=()=>{};Hub.renderPacket=()=>{};StudyFlow.renderMixed=()=>{api.renders=(api.renders||0)+1;};
  Hub.packet={id:'test',schema:2,kind:'written',schoolId:'pku',title:'Test',minutes:30,count:2,totalPoints:100,createdAt:new Date().toISOString(),blocks:[{questions:[{id:1,kind:'mc',points:50,answer:'A',options:['a','b','c','d']},{id:2,kind:'writing',points:50}]}]};
@@ -220,5 +220,91 @@ for(const fail of [false,true]){
  const f=setup(),item=schools.oralItems.find(x=>x.id==='jp-mono');f.PublicApp.session.authenticated=true;f.PublicApp.session.userId='A';f.Hub.languageFor=()=> 'ja';
  for(const id of ['#hub-save-attempt','#hub-save-status','#hub-draft-state'])f.nodes.set(id,{textContent:'',className:'',disabled:false});
  f.Hub.renderTask(item,'pku',null,null,{workId:'genji',languageId:'ja'});f.Hub.draft.answer='A saved response';let payload=null;f.Hub.store=async(_kind,_school,_title,p)=>{payload=p;return {id:'attempt-saved',revision:1};};await f.Hub.saveAttempt();check(payload.literatureWorkId,'genji');check(payload.targetLanguageId,'ja');
+}
+// Two tab-local workspaces share a device draft. A late network response must
+// never clear a newer snapshot. No implicit submission occurs on restore.
+function attemptStorage() {
+ const values=new Map()
+ return {getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)}
+}
+function attemptPage(device,tab=attemptStorage()){
+ const f=setup()
+ Object.assign(f.ctx,{localStorage:device,sessionStorage:tab})
+ f.PublicApp.session={userId:'synthetic',authenticated:true}
+ f.Hub.packet.createdAt='2026-01-03T02:59:00.000Z'
+ f.Hub.answers={}
+ f.WrittenAttempt.restore(f.Hub.packet)
+ return f
+}
+{
+ const device=attemptStorage(),a=attemptPage(device)
+ const key=a.StudyFlow.draftKey('test')
+ const clock=new Date('2026-01-03T23:59:45.000Z').valueOf()
+ a.Hub.writtenTimer={id:'test',running:true,lastStart:clock,elapsed:18}
+ check(a.WrittenAttempt.elapsed(a.Hub.packet,clock+25000),43)
+ check(a.WrittenAttempt.elapsed(a.Hub.packet,clock-9000),18)
+ check(a.WrittenAttempt.elapsed(a.Hub.packet,clock+3600000),1800)
+ a.Hub.writtenTimer.running=false
+ a.Hub.answers={1:'A',2:'draft'}
+ const request=[]
+ a.Hub.store=async(...args)=>{request.push(JSON.stringify(args));throw Error('gateway')}
+ await a.StudyFlow.submitMixed()
+ const failed=JSON.parse(device.getItem(key))
+ check(failed.pending.meta.id,failed.attemptId)
+ check(failed.elapsedSeconds,18)
+ const b=attemptPage(device)
+ check(b.StudyFlow.mixedResult.objectiveScore,50)
+ check(!!b.Hub.writtenMeta,false)
+ check(b.Hub.writtenTimer.running,false)
+ check(request.length,1)
+ b.Hub.store=async(...args)=>{request.push(JSON.stringify(args));return {id:args.at(-1).id,revision:1}}
+ await b.StudyFlow.submitMixed()
+ await b.StudyFlow.submitMixed()
+ check(request.length,2)
+ check(request[0],request[1])
+ check(device.getItem(key),null)
+ b.StudyFlow.answerInput({value:'30',dataset:{flowManual:'2'},hasAttribute:n=>n==='data-flow-manual'})
+ const marking=attemptPage(device)
+ check(marking.Hub.writtenMeta.id,failed.attemptId)
+ check(marking.StudyFlow.writtenDirty,true)
+ marking.Hub.store=b.Hub.store
+ await marking.StudyFlow.submitMixed()
+ const graded=JSON.parse(request[2])
+ check(graded.at(-1).revision,1)
+ check(graded.at(-1).id,failed.attemptId)
+ check(graded[3].completedAt,failed.pending.payload.completedAt)
+ check(graded[3].submission.requestId!==failed.pending.payload.submission.requestId,true)
+ b.StudyFlow.answerInput({value:'B',dataset:{flowAnswer:'1'},hasAttribute:n=>n==='data-flow-answer'})
+ check(b.Hub.writtenMeta,null)
+ check(b.WrittenAttempt.current().id!==failed.attemptId,true)
+}
+{
+ const device=attemptStorage(),session=attemptStorage(),a=attemptPage(device,session)
+ const key=a.StudyFlow.draftKey('test')
+ a.Hub.answers={1:'A'}
+ check(a.StudyFlow.saveDraft(),true)
+ const b=attemptPage(device)
+ b.Hub.answers={1:'B'}
+ check(b.StudyFlow.saveDraft(),true)
+ const newest=device.getItem(key)
+ a.Hub.answers={1:'C'}
+ check(a.StudyFlow.saveDraft(),false)
+ check(device.getItem(key),newest)
+ check(attemptPage(device,session).Hub.answers[1],'C')
+ check(attemptPage(device).Hub.answers[1],'B')
+ a.StudyFlow.clearDraft('test')
+ check(device.getItem(key),newest)
+ device.setItem(key,'{"format":8,"answers":{"1":"A"}}')
+ const old=device.getItem(key)
+ const c=attemptPage(device)
+ c.Hub.answers={1:'D'}
+ check(c.StudyFlow.saveDraft(),false)
+ check(device.getItem(key),old)
+ c.StudyFlow.clearDraft('test')
+ check(device.getItem(key),old)
+ device.setItem(key,JSON.stringify({answers:{1:'A'},elapsedSeconds:92}))
+ const legacy=attemptPage(device)
+ check(legacy.Hub.answers[1],'A')
+ check(legacy.Hub.writtenTimer.elapsed,92)
 }
 console.log('PASS: '+checks+' frontend grading, save failure, delayed request, essay edit, backup and template checks.');
