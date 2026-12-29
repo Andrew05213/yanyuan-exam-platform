@@ -356,7 +356,6 @@ for(const fail of [false,true]){
   school:{value:'all'},kind:{value:'all'},query:{value:''},more:{},
   results:{replaceChildren(){this.html=''},insertAdjacentHTML(_,html){this.html+=html},setAttribute(){}}
  }
- const screen=f.nodes.get('#screen')
  f.nodes.set('#archive-scope-link',{})
  f.nodes.set('#archive-filters',{})
  f.nodes.set('#archive-summary',{})

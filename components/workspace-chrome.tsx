@@ -2,14 +2,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { researchSession } from '@/lib/research-session'
 
-const modules = [
-  ['今日学习', '/#today'],
-  ['保送备考', '/#admissions'],
-  ['全球文学', '/literature'],
-  ['数字人文', '/humanities'],
-  ['研究工作台', '/#projects'],
-  ['我的资料', '/#library-center'],
-] as const
+import { modules } from '@/lib/workspace-navigation'
+import { WorkspaceLink, WorkspaceLinks } from './workspace-links'
 
 function loadAsset(path: string, kind: 'script' | 'link', name: string) {
   if (document.querySelector("[data-wachi-asset='" + name + "']")) return
@@ -50,18 +44,16 @@ export function WorkspaceChrome({
       active = false
     }
   }, [retry])
-  const current =
-    section === 'literature' ? '/literature' : section === 'humanities' ? '/humanities' : '/reading-notes'
   return (
     <div className="wachi-section">
       <a className="wachi-skip" href="#wachi-content">
         跳到主要内容
       </a>
       <header className="wachi-header">
-        <a className="wachi-brand" href="/#today">
+        <WorkspaceLink className="wachi-brand" to="today">
           <img src="/assets/mark.svg" width={32} height={32} alt="" />
           <strong>和知 AI</strong>
-        </a>
+        </WorkspaceLink>
         <div className="wachi-header-actions">
           <button
             type="button"
@@ -100,15 +92,7 @@ export function WorkspaceChrome({
       <div className="wachi-section-layout">
         <aside>
           <nav className="wachi-module-nav" aria-label="模块导航">
-            {modules.map(([label, href]) => (
-              <a key={href} href={href} aria-current={href === current ? 'page' : undefined}>
-                {label}
-              </a>
-            ))}
-            <a href="/reading-notes" aria-current={current === '/reading-notes' ? 'page' : undefined}>
-              研究与读书笔记
-            </a>
-            <a href="/#references">学术文献</a>
+            <WorkspaceLinks items={modules} current={section} />
           </nav>
         </aside>
         <div className="wachi-main" id="wachi-content" tabIndex={-1}>
@@ -148,27 +132,22 @@ export function WorkspaceChrome({
         </div>
       </div>
       <nav className="wachi-mobile-nav" aria-label="快捷导航">
-        <a href="/#today">首页</a>
-        <a href="/#studio">备考</a>
-        <a href="/literature" aria-current={current === '/literature' ? 'page' : undefined}>
-          文学
-        </a>
-        <a href="/#library-center">我的</a>
+        <WorkspaceLinks
+          items={[
+            ['today', '首页'],
+            ['studio', '备考'],
+            ['literature', '文学'],
+            ['library-center', '我的'],
+          ]}
+          current={section}
+        />
         <details>
           <summary>更多</summary>
           <div>
-            {modules
-              .slice(3)
-              .filter(([label]) => label !== '我的资料')
-              .map(([label, href]) => (
-                <a key={href} href={href}>
-                  {label}
-                </a>
-              ))}
-            <a href="/reading-notes" aria-current={current === '/reading-notes' ? 'page' : undefined}>
-              研究与读书笔记
-            </a>
-            <a href="/#references">学术文献</a>
+            <WorkspaceLinks
+              items={modules.filter(([id]) => !['today', 'literature', 'library-center'].includes(id))}
+              current={section}
+            />
           </div>
         </details>
       </nav>

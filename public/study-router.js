@@ -38,9 +38,13 @@ function presentStudyDestination(destination) {
     showAnswers = false
     wrongOnly = false
     const parent = ['report', 'feedback'].includes(view) ? 'saved' : view
+    const active = StudyRoutes.activeModule(view)
     document.querySelectorAll('[data-view]').forEach((el) => {
-      el.classList.toggle('active', el.dataset.view === parent)
-      el.setAttribute('aria-current', el.dataset.view === view ? 'page' : 'false')
+      el.classList.toggle('active', el.dataset.view === active)
+      el.setAttribute(
+        'aria-current',
+        el.dataset.view === view ? 'page' : el.dataset.view === active ? 'location' : 'false',
+      )
     })
     setBreadcrumb(parent, names[view])
     if (gate) PublicApp.gate(names[view])
@@ -75,7 +79,7 @@ function openStudyDetail({ key, parts, target }) {
       ExamStandards.render(id)
       break
     case 'projects':
-      Hub.page('projects','研究项目')
+      Hub.page('projects', '研究项目')
       ResearchProjects.render(id)
       return true
     case 'reviews':
@@ -115,6 +119,7 @@ function openStudyDetail({ key, parts, target }) {
 }
 
 function renderStudyView(view) {
+  // One router guards the React home and all legacy mount points.
   if (view === 'today') return Today.render()
   const member = PublicApp.session.authenticated
   switch (view) {

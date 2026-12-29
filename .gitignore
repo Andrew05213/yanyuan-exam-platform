@@ -53,3 +53,6 @@ yarn-error.log*
 # Reproducible OCR vendor assets copied from pinned dependencies
 /public/ocr/
 /public/literature-app/
+/public/study-home.js
+
+/public/study-entry/

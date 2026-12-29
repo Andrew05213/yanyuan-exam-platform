@@ -1,5 +1,7 @@
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
-const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');const bank=JSON.parse(read('public/bank.json')),hub=JSON.parse(read('public/schools.json')),data=JSON.parse(read('public/difficulty.json')),wf=JSON.parse(read('public/workflows.json'));
+const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+JSON.parse(read('public/bank.json')); // Validate the shared fixture before exercising the difficulty engine.
+const hub=JSON.parse(read('public/schools.json')),data=JSON.parse(read('public/difficulty.json')),wf=JSON.parse(read('public/workflows.json'));
 const ctx=vm.createContext({Math,Date,JSON,Number,Set,Map,Error,String,Array,Object});for(const p of ['study-scoring','hub-engine','workflows-engine','difficulty-engine'])vm.runInContext(read('public/'+p+'.js'),ctx);const E=ctx.DifficultyEngine;
 assert.equal(data.items.length,new Set(data.items.map(x=>x.id)).size);
 for(const item of data.items){assert(data.tiers[item.subject].some(t=>t.id===item.tier));assert(item.reason.length>12);assert(item.questions.every(q=>q.sourceId));}

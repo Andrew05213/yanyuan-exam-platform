@@ -4,15 +4,18 @@ import vm from 'node:vm'
 import assert from 'node:assert/strict'
 import { pages, resolve } from '../lib/study-navigation.ts'
 const read = (file) => readFileSync('public/' + file, 'utf8')
-const entry = read('index.html')
+import { eagerScripts } from './prepare-study-entry.mjs'
 const seen = []
 const failures = new Set(['exam-pdf.js'])
 const context = vm.createContext({
   console,
+  navigator: { userAgent: 'isolated-loader' },
   URL,
   window: {},
   document: {
     createElement: (tag) => {
+      // React DOM probes browser support during module registration.
+      if (tag === 'div') return { style: {}, setAttribute() {} }
       assert.equal(tag, 'script')
       return { remove() {} }
     },
@@ -22,7 +25,7 @@ const context = vm.createContext({
         assert.ok(match, script.src)
         const [, file, version] = match
         const source = read(file)
-        assert.ok(!entry.includes('"' + file + '?v='), file + ' must not be eager')
+        assert.ok(!eagerScripts.has(file), file + ' must not be eager')
         assert.equal(version, createHash('sha256').update(source).digest('hex').slice(0, 12), file)
         seen.push(file)
         queueMicrotask(() => {
@@ -86,7 +89,8 @@ for (const page of Object.values(pages))
     await Promise.all([registry.ready(key), registry.ready(key)])
   }
 const scripts = new Set(seen)
-assert.equal(scripts.size, 30)
+assert.equal(scripts.size, 31)
+assert.ok(scripts.has('study-home.js'))
 for (const script of scripts)
   assert.equal(seen.filter((f) => f === script).length, script === 'exam-pdf.js' ? 2 : 1, script)
 const total = [...scripts].reduce((sum, name) => sum + Buffer.byteLength(read(name)), 0)

@@ -3,6 +3,10 @@
 // never derived from the current hash, the API response or user data.
 const StudyFeatures = (() => {
   const definitions = {
+    homeView: {
+      label: '今日学习',
+      scripts: [['study-home.js?v=36446f0e44ac', () => typeof StudyHome !== 'undefined' && typeof StudyHome.mount === 'function']],
+    },
     mistakeLibrary: {
       label: '错题库',
       scripts: [['mistake-library.js?v=69651cfe783a', () => typeof MistakeLibrary !== 'undefined']],

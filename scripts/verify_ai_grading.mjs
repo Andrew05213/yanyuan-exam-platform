@@ -3,7 +3,7 @@ const require=createRequire(import.meta.url),wr=createRequire(require.resolve('w
 const root=path.resolve(import.meta.dirname,'..'),serverRoot=path.join(root,'dist/server'),paths=readdirSync(serverRoot,{recursive:true}).filter(f=>/\.(m?js)$/.test(f)&&f!=='index.js');
 const agent=new MockAgent();agent.disableNetConnect();
 const mf=new Miniflare({modules:[{type:'ESModule',path:path.join(serverRoot,'index.js')},...paths.map(f=>({type:'ESModule',path:path.join(serverRoot,f)}))],modulesRoot:serverRoot,compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],bindings:{ADMIN_USER_IDS:'admin',AI_CREDENTIALS_ENCRYPTION_KEY:randomBytes(32).toString('base64')},d1Databases:['DB'],r2Buckets:['BUCKET'],fetchMock:agent});
-let checks=0;const eq=(a,b)=>{assert.deepEqual(a,b);checks++;},key='fake-isolated-upstream-secret',admin={'oai-authenticated-user-id':'admin'};
+let checks=0;const eq=(a,b)=>{assert.deepEqual(a,b);checks++;},key='fake-isolated-upstream-secret';
 async function call(route,user,body){const r=await mf.dispatchFetch('https://study.test'+route,{method:body?'POST':'GET',headers:{...(user?{'oai-authenticated-user-id':user}:{}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});const text=await r.text();assert.ok(!text.includes(key));return {status:r.status,body:JSON.parse(text)};}
 const output={score:80,summary:'Evidence based review',criteria:[{name:'内容',max:40,score:32,reason:'Evidence'},{name:'结构',max:25,score:20,reason:'Evidence'},{name:'语言',max:35,score:28,reason:'Evidence'}],strengths:['Clear'],improvements:['More detail']};
 const oralOutput={...output,criteria:['grammar','vocabulary','structure','depth','completion'].map(id=>({

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
-import { pages, resolve } from '../lib/study-navigation.ts'
+import { activeModule, pages, resolve, sectionFor, studyLabels, workspaceHref } from '../lib/study-navigation.ts'
 
 const read = (name) => readFileSync('public/' + name, 'utf8')
 const context = vm.createContext({})
@@ -69,6 +69,36 @@ for (const link of links)
     if (session.authenticated) assert.equal(wanted.gate, false)
     if (wanted.gate) assert.deepEqual(wanted.data, [])
   }
+// Absolute handoffs from static research pages and direct hash navigation
+// take exactly the same path, including owner gates and lazy dependencies.
+for (const [id, label] of Object.entries(studyLabels)) {
+  assert.ok(label)
+  assert.ok(Object.hasOwn(pages, id), id)
+  const hash = workspaceHref(id, 'study')
+  assert.equal(workspaceHref(id), '/' + hash)
+  assert.equal(context.StudyRoutes.workspaceHref(id), '/' + hash)
+  for (const session of [member, visitor]) {
+    const destination = resolve(hash, session)
+    assert.deepEqual(resolve('/' + hash, session), destination)
+    assert.deepEqual(resolve('/index.html' + hash, session), destination)
+  }
+  for (const [target] of sectionFor(id)?.[4] ?? []) {
+    if (target !== 'notes') assert.ok(Object.hasOwn(pages, target))
+    else assert.equal(workspaceHref(target, 'study'), '/reading-notes')
+  }
+}
+for (const hash of ['#today', '#bad-link', '#constructor']) assert.deepEqual(resolve(hash, visitor).data, ['homeView'])
+assert.equal(activeModule('references'), 'projects')
+assert.equal(activeModule('reviews'), 'mistakes')
+assert.equal(activeModule('writing'), 'oral')
+assert.equal(activeModule('library'), 'studio')
+assert.equal(activeModule('saved'), 'library-center')
+assert.equal(workspaceHref('humanities', 'study'), '/humanities')
+assert.equal(workspaceHref('literature'), '/literature')
+assert.throws(() => workspaceHref('__proto__'))
+assert.throws(() => workspaceHref('https://untrusted.invalid'))
+assert.equal(resolve('https://untrusted.invalid/#saved', member).unknown, true)
+
 for (const link of ['#packet/packet-A', '#run/packet-A/1']) {
   assert.equal(resolve(link, visitor).gate, true)
   assert.equal(resolve(link, visitor, 'packet-A').gate, false)

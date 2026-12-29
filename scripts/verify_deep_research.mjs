@@ -4,20 +4,17 @@ import {createRequire} from 'node:module';
 import {readFileSync,readdirSync} from 'node:fs';
 import path from 'node:path';
 import {randomBytes} from 'node:crypto';
-import {parseResearch,parseExpansion,sourceSelection,makeEvidence} from '../lib/research-assistant-contract.ts';
 const require=createRequire(import.meta.url),wr=createRequire(require.resolve('wrangler'));
 const {Miniflare}=require(wr.resolve('miniflare')),{MockAgent}=require(wr.resolve('undici'));
 const root=path.resolve(import.meta.dirname,'..'),server=path.join(root,'dist/server');
 const modules=readdirSync(server,{recursive:true}).filter(x=>/\.(m?js)$/.test(x)&&x!=='index.js');
 const mock=new MockAgent();mock.disableNetConnect();
 const mf=new Miniflare({modules:[{type:'ESModule',path:path.join(server,'index.js')},...modules.map(x=>({type:'ESModule',path:path.join(server,x)}))],modulesRoot:server,compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],bindings:{ADMIN_USER_IDS:'admin',AI_CREDENTIALS_ENCRYPTION_KEY:randomBytes(32).toString('base64')},d1Databases:['DB'],r2Buckets:['BUCKET'],fetchMock:mock});
-const endpoint='/api/literature/research-ai',community='/api/literature/community',network='/api/literature/network',interactions='/api/literature/interactions',secret='qa-provider-secret-only';
+const secret='qa-provider-secret-only';
 async function call(route,user,body,method=body?'POST':'GET',extra={}){
  const response=await mf.dispatchFetch('https://study.test'+route,{method,headers:{...(user?{'oai-authenticated-user-id':user,'oai-authenticated-user-email':user+'@qa.invalid'}:{}),...(body?{'Content-Type':'application/json','Origin':'https://study.test'}:{}),...extra},body:body?JSON.stringify(body):undefined});
  const text=await response.text();assert.ok(!text.includes(secret));return {status:response.status,data:JSON.parse(text),cache:response.headers.get('cache-control')};
 }
-const ai=(user,body)=>call(endpoint,user,body);
-async function save(user,id,content){const r=await call('/api/literature/entries',user,{id,title:'研究 '+id,content,status:'在读',language:'日语'},'PUT');assert.equal(r.status,200,JSON.stringify(r.data));return r.data.updated_at;}
 let requests=0;const inspections=[];
 async function decodeBody(raw){
  if(typeof raw==="string")return raw;
