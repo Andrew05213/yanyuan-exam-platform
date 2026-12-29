@@ -111,6 +111,7 @@ function harness(hash) {
     ExamStandards: stub,
     SchoolDirectory: stub,
     StudioView: stub,
+    FixedWorkspace: stub,
     SchoolWorkspace: stub,
     SchoolTracks: stub,
     QualityUI: stub,

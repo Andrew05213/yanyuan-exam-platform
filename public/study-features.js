@@ -3,6 +3,10 @@
 // never derived from the current hash, the API response or user data.
 const StudyFeatures = (() => {
   const definitions = {
+    fixedView: {
+      label: '模拟卷作答与复盘',
+      scripts: [['fixed-workspace.js?v=7a50f90a5488', () => typeof FixedWorkspace !== 'undefined']],
+    },
     studioView: {
       label: '组卷工作台',
       scripts: [

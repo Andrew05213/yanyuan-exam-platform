@@ -26,6 +26,7 @@ const WorkTabs = {
         packet: '训练卷',
         attempt: '作答复盘',
         paper: '模拟卷',
+        'fixed-review': '本机复盘',
         school: '学校专区',
         essay: '作文档案',
         mistake: '错题复习',
