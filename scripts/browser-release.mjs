@@ -70,7 +70,26 @@ export async function verifyRelease({ base, send, js, until, screenshot, db }) {
     })()`)
     for (const value of Object.values(timings))
       assert.ok(value === null || (Number.isFinite(value) && value >= 0))
-    assert.ok(timings.resources > 0)
+    // Stable byte budgets on the actual routed pages. Timings are observational.
+    const budget = { today: 960000, editions: 1120000, versions: 2320000, editor: 2340000 }[route]
+    assert.ok(timings.resources > 0 && timings.decodedBytes > 0)
+    assert.ok(timings.decodedBytes <= budget, route + ' decoded ' + timings.decodedBytes + ' > ' + budget)
+    const violations = await js(String.raw`(()=>{
+      const errors=[],seen=new Set()
+      for(const {id} of document.querySelectorAll('[id]')){
+        if(id&&seen.has(id))errors.push('duplicate ID '+id)
+        seen.add(id)
+      }
+      for(const img of document.querySelectorAll('main img:not([alt])')) if(img.getClientRects().length)errors.push('image without alt')
+      for(const el of document.querySelectorAll('main [aria-labelledby],main [aria-describedby]')){
+        for(const k of ['aria-labelledby','aria-describedby']){
+          for(const ref of (el.getAttribute(k)||'').split(/\s+/).filter(Boolean))
+            if(!document.getElementById(ref))errors.push('missing '+k+' target '+ref)
+        }
+      }
+      return errors
+    })()`)
+    assert.deepEqual(violations, [], route + ' accessibility references: ' + violations.join(', '))
     assert.equal(timings.examPayloads, 0, route + ' should not preload exam data')
     assert.equal(timings.modelEndpoints, 0)
     console.log('RELEASE_METRICS ' + JSON.stringify({ route, width, ...timings }))
