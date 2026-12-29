@@ -5,6 +5,7 @@ function openStudyDestination(hash, push) {
   const next = '#' + destination.target
   if (!ExamWorkspace.allowNavigation(next, !push)) return
   WorkTabs.before(next)
+  if (currentView === 'studio' && typeof TierStudio !== 'undefined') TierStudio.leave?.()
   Today.leave()
   if (typeof KnowledgeGraph !== 'undefined') KnowledgeGraph.leave()
   if (typeof References !== 'undefined') References.leave()
