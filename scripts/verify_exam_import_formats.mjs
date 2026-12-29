@@ -48,7 +48,7 @@ ui.editor=()=>{};
 const original=[{questions:[]}];
 ui.groups=original;
 const extract=groups=>ui.extract({name:'fixture.json',text:async()=>JSON.stringify({groups})});
-for(const invalid of [Array(11).fill({questions:[]}),[null],[{questions:[{kind:'mc',options:42}]}],Array(3).fill({questions:Array(40).fill({kind:'fill'})})]){
+for(const invalid of [[],[{subject:'constructor',questions:[]}],[{pdfPages:['invented'],questions:[]}],Array(11).fill({questions:[]}),[null],[{questions:[{kind:'mc',options:42}]}],Array(3).fill({questions:Array(40).fill({kind:'fill'})})]){
  await extract(invalid);
  assert.equal(ui.groups,original);
  assert.match(message,/读取失败/);
@@ -84,6 +84,8 @@ recatalog.request=async(query,body)=>{assert.equal(body.approved,false);transiti
 recatalog.load=async()=>{transitions.push('reload');};
 await recatalog.extractPdf({});
 assert.deepEqual(transitions,['save','refresh','reload']);
+pdfUI.record.confirmed=false;
+await assert.rejects(pdfUI.extractPdf({}),/私人学习使用权限/);
 const {recognitionSnapshot}=await import('../lib/exam-import-recognition.ts');
 const snapshot={pdfPages:['original 1','original 2'],pdfRevised:{1:'corrected 1'},pdfWarnings:['QA warning']};
 assert.deepEqual(recognitionSnapshot([snapshot],[],false),snapshot);
@@ -92,3 +94,15 @@ assert.throws(()=>recognitionSnapshot([{...snapshot,pdfPages:['changed']}],[snap
 assert.throws(()=>recognitionSnapshot([{...snapshot,pdfRevised:{3:'invalid'}}],[],false),/页码/);
 assert.deepEqual(recognitionSnapshot([{pdfPages:['new'],pdfRevised:{},pdfWarnings:[]}],[snapshot],true),{pdfPages:['new'],pdfRevised:{},pdfWarnings:[]});
 console.log('PASS: cross-page PDF questions, multiline keys, repeated numbering, immutable OCR snapshot and lossless JSON validation.');
+
+const pdfSource=readFileSync(new URL('../public/exam-pdf.js',import.meta.url),'utf8')
+const pdfOpen=vm.runInNewContext(pdfSource+'\n({examPdfVariant,openExamPdf})')
+assert.equal(pdfOpen.examPdfVariant({prototype:{}}),'.legacy')
+const codecs={prototype:{toHex(){},toBase64(){}},fromBase64(){},fromHex(){}}
+assert.equal(pdfOpen.examPdfVariant(codecs),'')
+let reads=0
+const canceled=new AbortController()
+canceled.abort()
+await assert.rejects(pdfOpen.openExamPdf({arrayBuffer(){reads++}},canceled.signal),{name:'AbortError'})
+assert.equal(reads,0)
+console.log('PASS: feature-selected PDF engine and cancellation before reading bytes.')

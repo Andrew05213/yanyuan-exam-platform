@@ -34,6 +34,7 @@ const pdfOut=path.join(out,'pdf');
 await fs.mkdir(pdfOut,{recursive:true});
 for(const name of ['pdf','pdf.worker']){
  await fs.copyFile(path.join(pdfRoot,'build',name+'.min.mjs'),path.join(pdfOut,name+'.js'));
+ await fs.copyFile(path.join(pdfRoot,'legacy','build',name+'.min.mjs'),path.join(pdfOut,name+'.legacy.js'));
 }
 for(const name of ['cmaps','standard_fonts','wasm','LICENSE']){
  await fs.cp(path.join(pdfRoot,name),path.join(pdfOut,name),{recursive:true});
