@@ -832,6 +832,46 @@ try{
    await until("!!document.querySelector('.flow-error-choice')")
    assert.equal(await js("location.hash"),'#mistake/'+manualGroup)
    console.log('PASS: manual entry from a real fixed paper, linked archive, search, blind redo and original at width '+width)
+   await js("document.querySelector('a[href*=reviewError]').click()")
+   await until("!!document.querySelector('[data-review-target]')&&!!document.querySelector('[data-review-target] [data-review-reschedule]')")
+   assert.equal(await js("StudyPlanner.reviewSource"),manualGroup)
+   await js("document.querySelector('.queue-head a[href^=\\\"#reviews\\\"]').click()")
+   await until("location.hash.startsWith('#reviews/')&&!!document.querySelector('.schedule-page [data-review-target]')")
+   assert.equal(await js("document.querySelector('[data-review-target] a').getAttribute('href')"),'#mistake/'+manualGroup)
+   await js(`(()=>{
+     const form=document.querySelector('[data-review-target] form')
+     const post=window.fetch
+     window.__reschedule=[]
+     window.fetch=async(url,opts)=>{
+       if(String(url)!=='/api/study-plans'||opts?.method!=='POST'||JSON.parse(opts.body).action!=='reschedule')return post(url,opts)
+       window.__reschedule.push(JSON.parse(opts.body).requestId)
+       const res=await post(url,opts)
+       if(res.ok&&window.__reschedule.length===1)return Response.json({error:'模拟改期回执丢失'},{status:504})
+       window.fetch=post
+       return res
+     }
+     form.elements.due.value=ReviewSchedule.dayAfter(StudyPlanner.data.today,3)
+     form.requestSubmit()
+   })()`)
+   await until("document.querySelector('[data-sp-message]')?.innerText.includes('模拟改期回执丢失')")
+   await js("document.querySelector('[data-review-target] form').requestSubmit()")
+   await until("document.querySelector('[data-sp-message]')?.innerText.includes('复习日期已保存')&&!!document.querySelector('[data-review-target]')")
+   assert.equal(await js("window.__reschedule.length===2&&window.__reschedule[0]===window.__reschedule[1]"),true)
+   await send('Page.reload')
+   await until("!window.__reschedule&&!!document.querySelector('.schedule-page [data-review-target]')")
+   assert.equal(await js("document.querySelector('[data-review-target] input').value===ReviewSchedule.dayAfter(StudyPlanner.data.today,3)"),true)
+   await js("document.querySelector('[data-queue-due]').value='due';document.querySelector('[data-queue-due]').dispatchEvent(new Event('input'))")
+   assert.equal(await js("!!document.querySelector('[data-review-target]')"),false)
+   await js("document.querySelector('[data-queue-due]').value='future';document.querySelector('[data-queue-due]').dispatchEvent(new Event('input'))")
+   assert.equal(await js("!!document.querySelector('[data-review-target]')"),true)
+   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true)
+   await js("document.querySelector('[data-review-target]').scrollIntoView({block:'center',behavior:'instant'})")
+   assert.equal(await js("!!document.querySelector('.schedule-page .sp-week')"),false)
+   await screenshot('reviews-'+width)
+   await js("document.querySelector('[data-review-target] a[href$=redo]').click()")
+   await until("!!document.querySelector('[data-redo-answer]')")
+   assert.equal(await js('location.hash'),'#mistake/'+manualGroup+'/redo')
+   console.log('PASS: review deep link, real scheduling, replay after lost response, future filter and blind retest at width '+width)
    const oralPath='#task/'+(width===390?'pku':'thu')+'/jp-mono/ja'
    await js("location.hash="+JSON.stringify(oralPath))
    await until("!!document.querySelector('#hub-answer') && !!document.querySelector('#hub-save-attempt')")

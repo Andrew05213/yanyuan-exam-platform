@@ -74,6 +74,9 @@ function openStudyDetail({ key, parts, target }) {
       Hub.page('schools', '考试标准')
       ExamStandards.render(id)
       break
+    case 'reviews':
+      ReviewSchedule.open(id)
+      break
     case 'mistake':
       Hub.page('mistakes', '错题分析与复习')
       MistakeUI.load(id, parts[2] === 'redo')
@@ -134,6 +137,8 @@ function renderStudyView(view) {
       return TierStudio.render()
     case 'writing':
       return member ? WritingUI.renderHome() : WritingUI.renderGuest()
+    case 'reviews':
+      return ReviewSchedule.open()
     case 'mistakes':
       return member ? MistakeUI.renderHome() : StudyFlow.renderGuestCorrections()
     case 'saved':

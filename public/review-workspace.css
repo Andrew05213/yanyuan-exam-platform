@@ -227,3 +227,125 @@
     display: none;
   }
 }
+
+.review-schedule {
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.queue-head,
+.schedule-row,
+.queue-controls,
+.schedule-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+.queue-head,
+.schedule-row {
+  justify-content: space-between;
+}
+.schedule-row {
+  border-top: 1px solid #d6cbbf;
+  padding: 1.1rem 0.3rem;
+}
+.schedule-row h3 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 0.35rem 0;
+  line-height: 1.6;
+}
+.schedule-row small {
+  color: #4c6172;
+}
+.schedule-row[data-review-target] {
+  padding: 1.1rem;
+  margin: 1rem 0;
+  background: #eef4f9;
+  border-inline-start: 3px solid #365d76;
+  scroll-margin-top: 9rem;
+  outline-offset: 4px;
+}
+.queue-controls {
+  margin: 1rem 0;
+}
+.queue-controls label {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.queue-controls label:last-child {
+  flex: 1 0 min(100%, 14rem);
+}
+.schedule-row form {
+  display: flex;
+  gap: 0.6rem;
+  align-items: end;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.schedule-copy {
+  flex: 1 1 290px;
+  min-width: 0;
+}
+.schedule-row label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.91rem;
+}
+.review-schedule :is(input, select) {
+  border: 1px solid #ad9f91;
+  background: #fffefa;
+  color: #143350;
+  border-radius: 0.45rem;
+  font-size: 1rem;
+  min-height: 44px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.5rem;
+}
+.schedule-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.queue-controls [hidden] {
+  display: none;
+}
+.queue-previous {
+  margin: 1.5rem 0;
+  line-height: 1.8;
+}
+.queue-previous summary {
+  font-weight: 600;
+  padding: 0.6rem 0;
+  cursor: pointer;
+}
+.schedule-page {
+  max-width: 68rem;
+  margin-inline: auto;
+}
+@media (max-width: 640px) {
+  .schedule-row form {
+    width: 100%;
+  }
+  .schedule-row form label {
+    flex: 1 1 9rem;
+  }
+  .schedule-row form button {
+    flex: 0 1 auto;
+  }
+  .queue-controls label {
+    flex: 1 1 6rem;
+  }
+  .schedule-row[data-review-target] {
+    padding: 0.85rem;
+  }
+  .schedule-page .today-panel {
+    padding: 0.9rem;
+  }
+  .review-schedule .schedule-row:not([data-review-target]) {
+    padding-inline: 0;
+  }
+}

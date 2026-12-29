@@ -5,7 +5,11 @@ const StudyFeatures = (() => {
   const definitions = {
     mistakeLibrary: {
       label: '错题库',
-      scripts: [['mistake-library.js?v=e5022b06a361', () => typeof MistakeLibrary !== 'undefined']],
+      scripts: [['mistake-library.js?v=69651cfe783a', () => typeof MistakeLibrary !== 'undefined']],
+    },
+    reviewQueue: {
+      label: '复习队列',
+      scripts: [['review-schedule.js?v=71a2c6620370', () => typeof ReviewSchedule !== 'undefined']],
     },
     reviewView: {
       label: '错题复习',

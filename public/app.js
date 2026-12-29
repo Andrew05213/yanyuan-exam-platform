@@ -7,7 +7,7 @@ const $=s=>document.querySelector(s);
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const allQuestions=p=>p.sections.flatMap(s=>s.blocks.flatMap(b=>b.questions));
 const allPapers=()=>[...bank.papers,...(bank.archivedPapers||[])];
-const names={'library-center':'统一资料库','task-center':'任务中心',today:'今日学习',admissions:'保送择校',projects:'研究项目','knowledge-graph':'知识图谱',references:'学术文献','deep-research':'AI 深度研究','research-results':'研究成果','exam-imports':'试卷导入',community:'共享题库',schools:'学校中心',studio:'组卷工作台',oral:'口试训练',saved:'学习档案',mistakes:'错题库',writing:'作文与翻译',library:'三科模拟卷',sources:'原始样卷',blueprint:'题型蓝图',records:'旧版本机记录'};
+const names={'library-center':'统一资料库','task-center':'任务中心',today:'今日学习',reviews:'复习队列',admissions:'保送择校',projects:'研究项目','knowledge-graph':'知识图谱',references:'学术文献','deep-research':'AI 深度研究','research-results':'研究成果','exam-imports':'试卷导入',community:'共享题库',schools:'学校中心',studio:'组卷工作台',oral:'口试训练',saved:'学习档案',mistakes:'错题库',writing:'作文与翻译',library:'三科模拟卷',sources:'原始样卷',blueprint:'题型蓝图',records:'旧版本机记录'};
 let toastTimer;
 function toast(message){$('#toast').textContent=message;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),3200)}
 function persist(snapshot=practice){

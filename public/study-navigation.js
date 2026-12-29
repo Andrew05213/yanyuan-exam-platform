@@ -70,12 +70,13 @@ var StudyRoutes = (() => {
   register(["saved"], ["schools", "bank"], true);
   register(["feedback"], ["schools"], true);
   register(["report"], [], true);
+  register(["reviews"], ["reviewQueue"], true);
   function resolve(raw, session, currentPacket) {
     const target = raw.replace(/^#/, "") || "today";
     const parts = target.split("/");
     const key = parts[0];
     const page = pages[key];
-    const deep = key === "oral" && parts.length === 3 || key === "writing" && parts.length === 2 || [
+    const deep = key === "oral" && parts.length === 3 || (key === "writing" || key === "reviews") && parts.length === 2 || [
       "packet",
       "run",
       "attempt",
@@ -90,7 +91,7 @@ var StudyRoutes = (() => {
       "school"
     ].includes(key);
     const length = (key === "school" || key === "oral" || key === "mistake" && parts[2] === "redo") && parts.length === 3 ? 3 : key === "task" && parts.length === 4 ? 4 : key === "run" || key === "task" ? 3 : ["attempt", "paper", "fixed-review"].includes(key) && parts.length === 4 ? 4 : deep ? 2 : 1;
-    if (!page || parts.length !== length || parts.slice(1).some((p) => !/^[a-zA-Z0-9_-]{1,100}$/.test(p)) || ["attempt", "paper", "fixed-review"].includes(key) && length === 4 && (parts[2] !== "q" || !/^\d{1,6}$/.test(parts[3])) || key === "run" && !/^\d{1,4}$/.test(parts[2]))
+    if (!page || key === "reviews" && parts[1]?.length > 90 || parts.length !== length || parts.slice(1).some((p) => !/^[a-zA-Z0-9_-]{1,100}$/.test(p)) || ["attempt", "paper", "fixed-review"].includes(key) && length === 4 && (parts[2] !== "q" || !/^\d{1,6}$/.test(parts[3])) || key === "run" && !/^\d{1,4}$/.test(parts[2]))
       return {
         key: "today",
         target: "today",
