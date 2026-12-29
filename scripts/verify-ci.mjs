@@ -4,6 +4,8 @@ import {fileURLToPath} from 'node:url';
 // All suites use public fixtures or isolated identities/DBs. No real Provider,
 // deployed account, microphone, LAN gateway, or deployment secret is required.
 const suites=[
+ 'check-quality.mjs',
+ 'check-study-coverage.mjs',
  'prepare-study-scoring.mjs',
  'prepare-study-navigation.mjs',
  'prepare-study-agenda.mjs',
@@ -104,7 +106,7 @@ const suites=[
 const cwd=fileURLToPath(new URL('../',import.meta.url));
 for(const suite of suites){
  console.log('\nRunning '+suite);
- const result=spawnSync(process.execPath,['--experimental-strip-types',fileURLToPath(new URL(suite,import.meta.url))],{cwd,stdio:'inherit',timeout:120000});
+ const result=spawnSync(process.execPath,['--experimental-strip-types',fileURLToPath(new URL(suite,import.meta.url))],{cwd,stdio:'inherit',timeout:suite==='check-quality.mjs'?360000:120000});
  if(result.error){console.error(suite+': '+result.error.message);process.exit(1);}
  if(result.status!==0)process.exit(result.status||1);
 }

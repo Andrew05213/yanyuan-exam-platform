@@ -25,4 +25,5 @@ try{
  assert.equal((await request('/bank.json',{range:'bytes=0-9'})).body.toString(),'upstream');
  writeFileSync(join(root,'bank.json'),source+' ');const changed=await request('/bank.json?v='+version,{'accept-encoding':'br','if-none-match':br.headers.etag});assert.equal(changed.status,200);assert.match(changed.headers['cache-control'],/must-revalidate/);assert.notEqual(changed.headers.etag,br.headers.etag);assert.equal(brotliDecompressSync(changed.body).toString(),source+' ');
  console.log('PASS: public-only compression, negotiated encodings, immutable versions, conditional validation, HEAD, range fallback, traversal rejection and change invalidation.');
-}finally{await new Promise(r=>server.close(r));const safe=resolve(directory);if(!safe.startsWith(resolve(tmpdir())+sep+'yanyuan-public-assets-'))throw Error('Unexpected test cleanup directory');rmSync(safe,{recursive:true});}
+}finally{await new Promise(r=>server.close(r));cleanupFixture();}
+function cleanupFixture(){const safe=resolve(directory);if(!safe.startsWith(resolve(tmpdir())+sep+'yanyuan-public-assets-'))throw Error('Unexpected test cleanup directory');rmSync(safe,{recursive:true});}

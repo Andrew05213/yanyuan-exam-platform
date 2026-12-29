@@ -103,3 +103,14 @@ assert.match(Today.opening(null, null), /#library/)
 console.log(
   'PASS: real home rendering, pending receipt before later work, owner-only summaries, agenda states, unsafe links, time, draft position and flag counts.',
 )
+
+const ordered = daySummary(
+  '2026-10-04',
+  [],
+  [
+    { kind: 'error-review', due: '2026-10-03', href: '#mistake/newer' },
+    { kind: 'error-review', due: '2026-10-01', href: '#mistake/older' },
+  ],
+)
+assert.equal(ordered.reviews, 2)
+assert.equal(ordered.reviewPath, '#mistake/older')
