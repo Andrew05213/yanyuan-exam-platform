@@ -94,5 +94,48 @@ try{
   check((await call('/api/archive?schoolId='+schoolId,'A')).records.length,1);
  }
  check((await rpc('get_school_profile',{schoolId:'fudan'},'A')).result.isError,undefined);
+ {
+  // One broken item may not hide unrelated records. Preserve the exact bytes
+  // only for a verified owner, without exposing a raw column in search results.
+  const bad='{"recover":"旧版原件◯",'
+  const damaged={packet:bad,'written-attempt':'[1]', 'error-set':'{','review-attempt':'null','legacy-backup':'[]'}
+  const rows={...damaged,valid:JSON.stringify({kind:'written',blocks:[{materialId:'kept',questions:[{id:1,sourceId:'known'},'odd']},'odd']})}
+  for(const [kind,payload] of Object.entries(rows)){
+    const k=kind==='valid'?'packet':kind
+    await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)")
+     .bind('damaged-'+kind,'history',k,'pku','Fixture '+kind,payload,7,'2026-01-01T03:00:00.000Z','2026-01-01T03:00:00.000Z').run()
+  }
+  const list=await call('/api/archive','history')
+  check(list.status,200)
+  check((await call('/api/archive?q=%25&literal=1','history')).records.length,0)
+  check((await call('/api/archive?q=%25','history')).records.length,6)
+  check(list.records.filter(r=>r.unreadable).length,5)
+  check(list.records.find(r=>r.id==='damaged-valid').subtype,'written')
+  check(JSON.stringify(list).includes('旧版原件'),false)
+  const raw='/api/archive?id=damaged-packet&format=original'
+  check((await call('/api/archive?id=damaged-packet','history')).status,422)
+  check((await call(raw,'history')).original,bad)
+  check((await call(raw,'B')).status,404)
+  check((await call(raw,'admin-qa')).status,404)
+  check((await call(raw,null)).status,401)
+  check((await call('/api/archive','history',{id:'damaged-packet',expectedRevision:7,kind:'packet',schoolId:'pku',title:'replacement',payload:{kind:'written',blocks:[]}})).status,409)
+  check((await call(raw,'history')).original,bad)
+  const index=await call('/api/study-state','history')
+  check(index.status,200)
+  check(index.generatedMaterials,['kept'])
+  check(index.generatedIds,['known'])
+  check(index.skipped,5)
+  check(index.truncated,{generated:false,attempted:false,materials:false})
+  check((await call('/api/study-state','B')).generatedIds.includes('known'),false)
+  for(const path of ['learning-report','integration','knowledge-graph','global-search?q=Fixture&category=archives','global-search?q=Fixture&category=mistakes']){
+    const body=await call('/api/'+path,'history')
+    check(body.status,200)
+    check(JSON.stringify(body).includes('旧版原件'),false)
+    if(path==='learning-report')check(body.coverage.skipped,3)
+    if(path==='integration')check(body.recommendations.truncated,true)
+    if(path==='knowledge-graph')check(body.limits.wrongRecords,true)
+  }
+  console.log('PASS: malformed archive isolation across list, recovery, index, report, recommendations, graph and search.')
+ }
  console.log('Passed '+checks+' merged-feature checks: feedback handling, owner-only audio/archive, report privacy, pagination, new schools and bounded requests.');
 }finally{await mf.dispose();}

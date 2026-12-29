@@ -121,9 +121,16 @@ const TierStudio = {
   },
   async state(c) {
     if (!PublicApp.session.authenticated) return {}
-    return c.excludeAttempted || c.excludeGenerated || c.excludeMaterials
-      ? await StudyFlow.request('/api/study-state')
-      : {}
+    if (!c.excludeAttempted && !c.excludeGenerated && !c.excludeMaterials) return {}
+    const state = await StudyFlow.request('/api/study-state')
+    const scope = state.truncated
+    if (
+      (c.excludeAttempted && scope?.attempted) ||
+      (c.excludeGenerated && scope?.generated) ||
+      (c.excludeMaterials && scope?.materials)
+    )
+      throw Error('当前选择的去重范围超出索引容量，请核对历史档案，或手动调整去重选项。')
+    return state
   },
   leave() {
     this.cancelOperation()
@@ -200,7 +207,12 @@ const TierStudio = {
       this.confirmation = p.confirmation || null
       $('#tier-preview').hidden = false
       $('#tier-preview').innerHTML = StudioView.preview(this, p)
-      $('#tier-status').textContent = p.error ? '请按核对结果调整。' : '配置已核对，可以生成。'
+      $('#tier-status').textContent =
+        (p.error ? '请按核对结果调整。' : '配置已核对，可以生成。') +
+        (state.skipped
+          ? ' 有 ' + state.skipped + ' 份格式异常的历史档案未参与排重，可在学习档案中导出核对。'
+          : '')
+      this.skipped = state.skipped || 0
       const panel = $('#tier-preview')
       panel.tabIndex = -1
       panel.focus({ preventScroll: true })
@@ -220,6 +232,8 @@ const TierStudio = {
       const config = DifficultyEngine.clone(this.reviewed)
       const state = await this.inventory(config, operation)
       if (!operation.active()) return
+      if ((state.skipped || 0) !== (this.skipped || 0))
+        throw Error('可用于排重的历史档案已变化，请重新核对。')
       const packet = DifficultyEngine.confirmPacket(this.data, config, Hub.data, state, this.confirmation)
       await Hub.createPacket(packet, operation.active)
     } catch (error) {
