@@ -33,6 +33,8 @@ const links = [
   '#run/packet-A/2',
   '#attempt/attempt-X',
   '#attempt/attempt-X/q/21',
+  '#reviews',
+  '#reviews/id-2',
   '#mistake/n',
   '#mistake/n/redo',
   '#preset/preset-1',
@@ -72,6 +74,8 @@ for (const link of ['#packet/packet-A', '#run/packet-A/1']) {
 for (const link of [
   '#material/new',
   '#attempt/a/q/12',
+  '#reviews',
+  '#reviews/id-3',
   '#mistake/a',
   '#mistake/a/redo',
   '#essay/a',
@@ -91,6 +95,8 @@ for (const invalid of [
   '#run/p/1.2',
   '#oral/other',
   '#mistake/n/other',
+  '#reviews/id/other',
+  '#reviews/'+'x'.repeat(91),
 ]) {
   const result = resolve(invalid, member)
   assert.equal(result.unknown, true, invalid)

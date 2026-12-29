@@ -8,6 +8,7 @@ export type Feature =
   | 'oralView'
   | 'writingView'
   | 'reviewView'
+  | 'reviewQueue'
   | 'mistakeLibrary'
   | 'centers'
   | 'projects'
@@ -64,6 +65,7 @@ register(['attempt'], [...attempts, 'oralView', 'reviewView'], true)
 register(['saved'], ['schools', 'bank'], true)
 register(['feedback'], ['schools'], true)
 register(['report'], [], true)
+register(['reviews'], ['reviewQueue'], true)
 
 type Session = { authenticated: boolean }
 export function resolve(raw: string, session: Session, currentPacket?: string) {
@@ -73,7 +75,7 @@ export function resolve(raw: string, session: Session, currentPacket?: string) {
   const page = pages[key]
   const deep =
     (key === 'oral' && parts.length === 3) ||
-    (key === 'writing' && parts.length === 2) ||
+    ((key === 'writing' || key === 'reviews') && parts.length === 2) ||
     [
       'packet',
       'run',
@@ -102,6 +104,7 @@ export function resolve(raw: string, session: Session, currentPacket?: string) {
               : 1
   if (
     !page ||
+    (key === 'reviews' && parts[1]?.length > 90) ||
     parts.length !== length ||
     parts.slice(1).some((p) => !/^[a-zA-Z0-9_-]{1,100}$/.test(p)) ||
     (['attempt', 'paper', 'fixed-review'].includes(key) &&

@@ -25,7 +25,7 @@ const MistakeLibrary = (() => {
         ? `<option value="${e(selected)}" selected>当前卷 · ${e(ui.packet.title)}</option>`
         : ''
     $('#screen').innerHTML = `<div class="mistake-library">
-   <header class="page-heading page-heading--split"><div><h1>错题与复习</h1><p>回看初答、遮住答案重练，或安排下一次复习。</p></div><a class="btn secondary" href="#report">学习报告</a></header>
+   <header class="page-heading page-heading--split"><div><h1>错题与复习</h1><p>回看初答、遮住答案重练，或安排下一次复习。</p></div><div class="schedule-actions"><a class="btn primary" href="#reviews">复习队列</a><a class="btn secondary" href="#report">学习报告</a></div></header>
    <div class="mistake-jumps" aria-label="错题页定位"><button class="text-link" type="button" data-jump-review="mistake-query">查找错题 ↓</button><button class="text-link" type="button" data-jump-review="mistake-input">快速录入 ↓</button></div>
    <div class="review-columns">
    <section class="hub-panel mistake-archive" aria-label="错题档案">
@@ -130,7 +130,7 @@ const MistakeLibrary = (() => {
   function row(r) {
     return `<article class="review-row"><div><div class="meta">${e(Hub.schoolById(r.schoolId)?.short || '')} · ${e(Hub.dateText(r.createdAt))}</div>
       <h3><a href="#mistake/${e(r.id)}">${e(r.title)}</a></h3></div>
-      <div><a class="text-link" href="#mistake/${e(r.id)}/redo">重练</a><a class="text-link" href="/?reviewError=${encodeURIComponent(r.id)}#today">排期</a></div></article>`
+      <div><a class="text-link" href="#mistake/${e(r.id)}/redo">重练</a><a class="text-link" href="#reviews/${encodeURIComponent(r.id)}">排期</a></div></article>`
   }
   async function search(ui) {
     const box = $('#mistake-records'),
