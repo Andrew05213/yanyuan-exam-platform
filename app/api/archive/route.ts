@@ -1,3 +1,4 @@
+import { preserveMistakes, verifyReviewAttempt } from '../../../lib/review-attempt'
 import { verifyWrittenScore } from '../../../lib/written-score'
 import { validSubmission, validWrittenSnapshot, sameWrittenAttempt } from '../../../lib/written-submission'
 import schoolsData from '../../../public/schools.json'
@@ -211,6 +212,14 @@ export async function POST(request: Request) {
       return reply({ error: '交卷编号或答卷快照无效，请保留原稿并核对。' }, 400)
     if (existing && expectedRevision !== existing.revision) return receipt(existing)
     const previous = existing ? JSON.parse(existing.payload) : undefined
+    if (
+      existing &&
+      kind === 'review-attempt' &&
+      (previous?.reviewVersion !== undefined ||
+        payload.reviewVersion !== undefined ||
+        payload.parentId !== previous?.parentId)
+    )
+      return reply({ error: '本轮复习已提交，请另开一轮。' }, 409)
     if (existing && written && (tracked || previous?.submission)) {
       if (
         !tracked ||
@@ -224,7 +233,12 @@ export async function POST(request: Request) {
     }
     try {
       if (tracked) verifyWrittenScore(payload)
-      await checkPrivateReferences(kind, payload, user)
+      const parent = await checkPrivateReferences(kind, payload, user)
+      if (existing && kind === 'error-set') preserveMistakes(previous, payload)
+      if (kind === 'review-attempt' && payload.reviewVersion !== undefined) {
+        if (!parent) throw Error('原错题档案不存在。')
+        verifyReviewAttempt(parent, payload, schoolId)
+      }
       validateStudyPayload(kind, payload, previous)
       if (kind === 'essay') verifyEssayEdit(payload, previous)
     } catch (error) {

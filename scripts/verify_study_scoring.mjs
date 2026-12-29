@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
-import { grade, gradeFixed, objective, scoringVersion, choiceSet } from '../lib/study-scoring.ts'
+import { grade, gradeFixed, objective, reviewScore, scoringVersion, choiceSet } from '../lib/study-scoring.ts'
 import { verifyWrittenScore } from '../lib/written-score.ts'
 import { buildLearningReport } from '../lib/learning-report.ts'
 
@@ -149,4 +149,25 @@ console.log(
   'PASS: all ' +
     checked +
     ' fixed-paper answer positions, specialist and mixed browser grades, Worker validation, first/repeat, review, subjective identity and unscorable history.',
+)
+
+const reviewQuestions = [
+  { id: 1, kind: 'multiple', answer: 'AC', points: 10 },
+  { id: 2, kind: 'indefinite', answer: 'D', points: 15 },
+  { id: 4, kind: 'fill', accepted: ['Hello world'], points: 20 },
+  { id: 7, kind: 'order', accepted: ['BCA'], points: 5 },
+  { id: 8, kind: 'mc', answer: 'A', points: 1 },
+]
+const missed = reviewQuestions.map((question) => ({ qid: question.id, question, correct: question.answer }))
+const responses = { 1: 'CA', 2: 'A', 4: 'hello  WORLD.', 7: 'bca', 8: ' ' }
+const retest = reviewScore(missed, responses, '英语')
+assert.deepEqual([retest.answered, retest.correct, retest.wrong, retest.unanswered], [4, 3, 1, 1])
+assert.equal(reviewScore(missed, responses, '数学').correct, 1)
+assert.deepEqual(JSON.parse(JSON.stringify(ctx.StudyScoring.reviewScore(missed, responses, '英语'))), retest)
+assert.throws(() => reviewScore(missed, { 1: 'BC', 12: 'A' }))
+assert.throws(() => reviewScore(missed, { 1: 'AA' }))
+assert.throws(() => reviewScore([...missed, missed[0]], {}))
+assert.throws(() => reviewScore([{ ...missed[0], correct: 'B' }], {}))
+console.log(
+  'PASS: partial retests, multiple, indefinite, fill and order with matching browser/server scoring.',
 )
