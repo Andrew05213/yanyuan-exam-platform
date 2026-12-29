@@ -1,0 +1,1385 @@
+{
+  "contract": {
+    "base": "0f2e678366b4658c7603ebb119cfb3849bc5ae0a",
+    "pages": {
+      "scripts": 41,
+      "styles": 13
+    },
+    "database": {
+      "migrations": 36,
+      "tables": 54,
+      "triggers": 23,
+      "declaredIndexes": 49
+    },
+    "apiRoutes": 49,
+    "suites": 69,
+    "practice": {
+      "schoolIds": [
+        "pku",
+        "speit",
+        "thu",
+        "ruc",
+        "bfsu",
+        "zju",
+        "whu",
+        "sisu",
+        "nju",
+        "fudan"
+      ],
+      "pending": [
+        "whu",
+        "sisu",
+        "nju",
+        "fudan"
+      ],
+      "oral": 319,
+      "papers": [
+        {
+          "id": "chinese-a-literary",
+          "count": 25
+        },
+        {
+          "id": "math-a",
+          "count": 20
+        },
+        {
+          "id": "english-a",
+          "count": 50
+        }
+      ]
+    },
+    "catalog": {
+      "entities": 7710,
+      "relations": 10998,
+      "citations": 2380,
+      "eligibleUnique": 10715,
+      "zhToJa": 16,
+      "jaToZh": 0,
+      "articles": 200,
+      "mainnetNodes": 1251,
+      "mainnetEdges": 1324,
+      "authors": 200,
+      "creditedWorks": 600,
+      "uncreditedWorks": 15,
+      "authorshipOnly": 289,
+      "withLiteraryConnection": 311,
+      "withBranches": 70
+    },
+    "hashes": {
+      "entities": "e0e4b7753d3e5e415eb67eb8bb731b3b878e60fa218d003cd3d6fbdee47e8b2e",
+      "relations": "4e0817e8958e6aad07fad8bd603175476938f0eae9430a6ece20b06b26ade3a7",
+      "sources": "5cac791c1ee5a9b1dc52f95c09af11b61d52756cbf8d2367a6a5588d78229e09",
+      "graph": "3cbbad59db754ce50fdea2cd2db16ee2cfd2c4e6f2fa25595d0c5ba25f7e2fd1",
+      "articles": "5bc80be7665633bdf1a539563f5d998ecab1151469a628e21b1a69447c65a02c",
+      "migrations": "b3bb526dbb0b7ab6d5a8783e77d95679b0cb739c846f3451f63920d575161858",
+      "practice": {
+        "bank": "04a605b58eb3c4be925e74d5f0139fc20f93f3e2e60d3d95c738915d92c747c6",
+        "schools": "c524aa91bbc7add949bcca3addb307a1de60b8c22bbe8ae8e8933d3f1f4dcb86",
+        "difficulty": "5081773c46610123e20ed36d65ec2cca7386b9770f529e5d830a72f599495488",
+        "workflows": "2533e11abcd535b8dc1ca2a42f02c7081916ea23ea8b8fd95fb7a6775b1fb775",
+        "exam-standards": "c9fc7f8bf5ac24ee7c44b7c53d1e695332f55d92746d1f2de079ca16c620572f"
+      }
+    }
+  },
+  "tables": [
+    {
+      "name": "archive_records",
+      "migration": "0000",
+      "fields": [
+        "id",
+        "kind",
+        "school_id",
+        "title",
+        "payload",
+        "revision",
+        "created_at",
+        "updated_at",
+        "owner_id"
+      ]
+    },
+    {
+      "name": "attachments",
+      "migration": "0001",
+      "fields": [
+        "id",
+        "object_key",
+        "filename",
+        "mime",
+        "size",
+        "created_at",
+        "owner_id"
+      ]
+    },
+    {
+      "name": "community_materials",
+      "migration": "0002",
+      "fields": [
+        "id",
+        "owner_id",
+        "title",
+        "subject",
+        "section",
+        "tier",
+        "payload",
+        "author_alias",
+        "active",
+        "revision",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "material_files",
+      "migration": "0002",
+      "fields": [
+        "id",
+        "owner_id",
+        "material_id",
+        "object_key",
+        "filename",
+        "mime",
+        "size",
+        "created_at"
+      ]
+    },
+    {
+      "name": "admin_audit_events",
+      "migration": "0003",
+      "fields": [
+        "id",
+        "actor_id",
+        "action",
+        "provider_id",
+        "created_at"
+      ]
+    },
+    {
+      "name": "ai_providers",
+      "migration": "0003",
+      "fields": [
+        "id",
+        "name",
+        "protocol",
+        "base_url",
+        "model",
+        "currency",
+        "enabled",
+        "is_default",
+        "revision",
+        "encrypted_key",
+        "key_updated_at",
+        "input_price_micros",
+        "cached_input_price_micros",
+        "output_price_micros",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "ai_usage_events",
+      "migration": "0003",
+      "fields": [
+        "id",
+        "request_id",
+        "user_id",
+        "provider_id",
+        "provider_name",
+        "model",
+        "task",
+        "status",
+        "currency",
+        "input_tokens",
+        "cached_input_tokens",
+        "output_tokens",
+        "estimated_cost_micros",
+        "pricing_snapshot",
+        "elapsed_ms",
+        "created_at",
+        "execution_trace"
+      ]
+    },
+    {
+      "name": "site_users",
+      "migration": "0003",
+      "fields": [
+        "id",
+        "email",
+        "display_name",
+        "last_seen_at"
+      ]
+    },
+    {
+      "name": "admin_access_log",
+      "migration": "0004",
+      "fields": [
+        "id",
+        "actor_id",
+        "action",
+        "target_id",
+        "created_at"
+      ]
+    },
+    {
+      "name": "oral_audio",
+      "migration": "0004",
+      "fields": [
+        "id",
+        "owner_id",
+        "object_key",
+        "mime",
+        "size",
+        "created_at"
+      ]
+    },
+    {
+      "name": "quality_feedback",
+      "migration": "0004",
+      "fields": [
+        "id",
+        "owner_id",
+        "target_key",
+        "kind",
+        "title",
+        "payload",
+        "status",
+        "admin_note",
+        "handled_by",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "ai_grading_jobs",
+      "migration": "0005",
+      "fields": [
+        "id",
+        "owner_id",
+        "record_id",
+        "question_id",
+        "source_hash",
+        "kind",
+        "status",
+        "provider_id",
+        "model",
+        "result",
+        "error",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "ai_task_settings",
+      "migration": "0006",
+      "fields": [
+        "task",
+        "provider_id",
+        "model",
+        "revision",
+        "updated_at",
+        "updated_by"
+      ]
+    },
+    {
+      "name": "entries",
+      "migration": "0007",
+      "fields": [
+        "user_id",
+        "id",
+        "title",
+        "content",
+        "status",
+        "updated_at",
+        "work_id",
+        "tags",
+        "locator",
+        "review_on",
+        "revision",
+        "folder",
+        "language",
+        "source_language",
+        "discipline"
+      ]
+    },
+    {
+      "name": "materials",
+      "migration": "0007",
+      "fields": [
+        "user_id",
+        "id",
+        "data",
+        "deleted",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "question_bank",
+      "migration": "0010",
+      "fields": [
+        "id",
+        "owner_id",
+        "subject",
+        "section",
+        "difficulty",
+        "source",
+        "review_status",
+        "payload",
+        "revision",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "ai_question_jobs",
+      "migration": "0011",
+      "fields": [
+        "id",
+        "owner_id",
+        "request_hash",
+        "status",
+        "model",
+        "elapsed_ms",
+        "result",
+        "error",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "research_topics",
+      "migration": "0014",
+      "fields": [
+        "id",
+        "owner_id",
+        "title",
+        "description",
+        "created_at",
+        "language_id",
+        "discipline",
+        "catalog_id"
+      ]
+    },
+    {
+      "name": "research_publications",
+      "migration": "0014",
+      "fields": [
+        "id",
+        "topic_id",
+        "owner_id",
+        "entry_id",
+        "title",
+        "content",
+        "language",
+        "source_language",
+        "discipline",
+        "source_updated_at",
+        "revision",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "research_annotations",
+      "migration": "0015",
+      "fields": [
+        "id",
+        "publication_id",
+        "owner_id",
+        "revision",
+        "paragraph_index",
+        "quote",
+        "body",
+        "created_at"
+      ]
+    },
+    {
+      "name": "research_replies",
+      "migration": "0015",
+      "fields": [
+        "id",
+        "annotation_id",
+        "owner_id",
+        "body",
+        "created_at"
+      ]
+    },
+    {
+      "name": "research_blocks",
+      "migration": "0015",
+      "fields": [
+        "id",
+        "blocker_id",
+        "blocked_id",
+        "label",
+        "created_at"
+      ]
+    },
+    {
+      "name": "research_reports",
+      "migration": "0015",
+      "fields": [
+        "id",
+        "reporter_id",
+        "target_kind",
+        "target_id",
+        "target_revision",
+        "category",
+        "snapshot",
+        "status",
+        "created_at",
+        "resolved_by",
+        "resolved_at"
+      ]
+    },
+    {
+      "name": "research_hidden",
+      "migration": "0015",
+      "fields": [
+        "target_kind",
+        "target_id",
+        "report_id",
+        "created_at"
+      ]
+    },
+    {
+      "name": "research_links",
+      "migration": "0016",
+      "fields": [
+        "id",
+        "source_id",
+        "target_id",
+        "source_revision",
+        "target_revision",
+        "kind",
+        "created_at"
+      ]
+    },
+    {
+      "name": "research_references",
+      "migration": "0016",
+      "fields": [
+        "id",
+        "topic_id",
+        "owner_id",
+        "title",
+        "authors",
+        "year",
+        "identifier",
+        "created_at"
+      ]
+    },
+    {
+      "name": "research_memberships",
+      "migration": "0017",
+      "fields": [
+        "user_id",
+        "id",
+        "role",
+        "state",
+        "mute_until",
+        "reason",
+        "revision",
+        "change_id",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "research_invites",
+      "migration": "0017",
+      "fields": [
+        "id",
+        "code_hash",
+        "created_by",
+        "created_at",
+        "expires_at",
+        "revoked_at",
+        "used_by",
+        "used_at",
+        "claim_id"
+      ]
+    },
+    {
+      "name": "research_governance_audit",
+      "migration": "0017",
+      "fields": [
+        "id",
+        "actor_id",
+        "action",
+        "target_id",
+        "reason",
+        "created_at"
+      ]
+    },
+    {
+      "name": "research_appeals",
+      "migration": "0017",
+      "fields": [
+        "id",
+        "user_id",
+        "member_revision",
+        "body",
+        "status",
+        "resolution",
+        "resolved_by",
+        "created_at",
+        "resolved_at"
+      ]
+    },
+    {
+      "name": "admissions_plans",
+      "migration": "0018",
+      "fields": [
+        "user_id",
+        "payload",
+        "version",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "research_projects",
+      "migration": "0019",
+      "fields": [
+        "id",
+        "owner_id",
+        "payload",
+        "status",
+        "revision",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "note_versions",
+      "migration": "0020",
+      "fields": [
+        "user_id",
+        "note_id",
+        "revision",
+        "title",
+        "content",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "study_day_plans",
+      "migration": "0021",
+      "fields": [
+        "user_id",
+        "day",
+        "version",
+        "payload",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "study_plan_preferences",
+      "migration": "0022",
+      "fields": [
+        "user_id",
+        "version",
+        "payload",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "study_review_events",
+      "migration": "0022",
+      "fields": [
+        "user_id",
+        "day",
+        "task_id",
+        "kind",
+        "source_id",
+        "outcome",
+        "level",
+        "due",
+        "occurred_at"
+      ]
+    },
+    {
+      "name": "study_review_reschedules",
+      "migration": "0022",
+      "fields": [
+        "user_id",
+        "task_id",
+        "day",
+        "due",
+        "version",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "private_knowledge_graphs",
+      "migration": "0023",
+      "fields": [
+        "user_id",
+        "version",
+        "payload",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "private_reference_libraries",
+      "migration": "0024",
+      "fields": [
+        "user_id",
+        "version",
+        "payload",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "private_research_runs",
+      "migration": "0025",
+      "fields": [
+        "user_id",
+        "id",
+        "version",
+        "payload",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "private_exam_imports",
+      "migration": "0026",
+      "fields": [
+        "id",
+        "owner_id",
+        "sha256",
+        "filename",
+        "mime",
+        "size",
+        "object_key",
+        "source",
+        "source_url",
+        "rights",
+        "payload",
+        "revision",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "exam_drafts",
+      "migration": "0028",
+      "fields": [
+        "user_id",
+        "packet_id",
+        "revision",
+        "payload"
+      ]
+    },
+    {
+      "name": "literature_reading_desks",
+      "migration": "0029",
+      "fields": [
+        "user_id",
+        "work_id",
+        "revision",
+        "payload"
+      ]
+    },
+    {
+      "name": "dh_content",
+      "migration": "0030",
+      "fields": [
+        "user_id",
+        "digest",
+        "body"
+      ]
+    },
+    {
+      "name": "dh_text_versions",
+      "migration": "0030",
+      "fields": [
+        "user_id",
+        "text_id",
+        "revision",
+        "digest",
+        "metadata",
+        "created_at"
+      ]
+    },
+    {
+      "name": "dh_analyses",
+      "migration": "0030",
+      "fields": [
+        "user_id",
+        "id",
+        "text_id",
+        "revision",
+        "kind",
+        "result",
+        "created_at"
+      ]
+    },
+    {
+      "name": "workspace_activity",
+      "migration": "0031",
+      "fields": [
+        "owner_id",
+        "kind",
+        "target_id",
+        "revision",
+        "seen_at",
+        "favorite"
+      ]
+    },
+    {
+      "name": "ai_private_results",
+      "migration": "0032",
+      "fields": [
+        "usage_id",
+        "owner_id",
+        "result",
+        "created_at"
+      ]
+    },
+    {
+      "name": "workspace_tasks",
+      "migration": "0033",
+      "fields": [
+        "owner_id",
+        "kind",
+        "enabled",
+        "interval_hours",
+        "target",
+        "revision",
+        "next_at"
+      ]
+    },
+    {
+      "name": "workspace_task_runs",
+      "migration": "0033",
+      "fields": [
+        "owner_id",
+        "kind",
+        "slot",
+        "id",
+        "status",
+        "started_at",
+        "ended_at",
+        "result"
+      ]
+    },
+    {
+      "name": "worker_runtime_heartbeat",
+      "migration": "0034",
+      "fields": [
+        "id",
+        "run_id",
+        "scheduled_at",
+        "completed_at",
+        "cron",
+        "status",
+        "error_code",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "study_chief_settings",
+      "migration": "0035",
+      "fields": [
+        "user_id",
+        "revision",
+        "payload",
+        "updated_at"
+      ]
+    },
+    {
+      "name": "study_chief_events",
+      "migration": "0035",
+      "fields": [
+        "user_id",
+        "source",
+        "source_id",
+        "change",
+        "happened_at",
+        "version"
+      ]
+    },
+    {
+      "name": "study_chief_model_reservations",
+      "migration": "0035",
+      "fields": [
+        "user_id",
+        "day",
+        "reservation_id",
+        "currency",
+        "max_micros",
+        "settled_micros"
+      ]
+    }
+  ],
+  "triggers": [
+    "note_versions_capture",
+    "note_versions_delete",
+    "study_reviews_insert",
+    "study_reviews_update",
+    "study_reviews_delete",
+    "study_chief_archive_records_insert",
+    "study_chief_archive_records_update",
+    "study_chief_archive_records_delete",
+    "study_chief_entries_insert",
+    "study_chief_entries_update",
+    "study_chief_entries_delete",
+    "study_chief_study_day_plans_insert",
+    "study_chief_study_day_plans_update",
+    "study_chief_study_day_plans_delete",
+    "study_chief_admissions_plans_insert",
+    "study_chief_admissions_plans_update",
+    "study_chief_admissions_plans_delete",
+    "study_chief_literature_reading_desks_insert",
+    "study_chief_literature_reading_desks_update",
+    "study_chief_literature_reading_desks_delete",
+    "study_chief_research_projects_insert",
+    "study_chief_research_projects_update",
+    "study_chief_research_projects_delete"
+  ],
+  "indexes": [
+    "archive_records_updated_idx",
+    "community_materials_owner_idx",
+    "community_materials_active_idx",
+    "admin_audit_date_idx",
+    "ai_providers_one_default_idx",
+    "ai_usage_request_idx",
+    "ai_usage_user_date_idx",
+    "ai_usage_provider_date_idx",
+    "ai_usage_date_idx",
+    "admin_access_log_created_idx",
+    "oral_audio_owner_created_idx",
+    "quality_feedback_owner_idx",
+    "quality_feedback_status_idx",
+    "ai_grading_owner_date_idx",
+    "ai_grading_one_pending_idx",
+    "question_bank_owner_updated_idx",
+    "question_bank_owner_subject_idx",
+    "ai_question_jobs_request_idx",
+    "ai_question_jobs_owner_date_idx",
+    "research_topics_created_idx",
+    "research_topics_owner_idx",
+    "research_publications_source_idx",
+    "research_publications_topic_idx",
+    "research_annotations_publication_idx",
+    "research_annotations_owner_idx",
+    "research_replies_annotation_idx",
+    "research_replies_owner_idx",
+    "research_blocks_pair_idx",
+    "research_blocks_reverse_idx",
+    "research_reports_unique_idx",
+    "research_reports_status_idx",
+    "research_links_unique_idx",
+    "research_links_target_idx",
+    "research_references_topic_idx",
+    "research_references_owner_idx",
+    "research_memberships_id_idx",
+    "research_invites_hash_idx",
+    "research_governance_audit_created_idx",
+    "research_appeals_revision_idx",
+    "research_appeals_status_idx",
+    "research_projects_owner_idx",
+    "study_review_events_latest_idx",
+    "private_exam_imports_owner_hash",
+    "research_topics_classification_idx",
+    "dh_analyses_history",
+    "workspace_activity_recent",
+    "ai_private_results_owner_date_idx",
+    "workspace_tasks_due",
+    "study_chief_events_recent"
+  ],
+  "routes": [
+    {
+      "path": "/api/admin/models",
+      "methods": [
+        "POST"
+      ],
+      "file": "app/api/admin/models/route.ts"
+    },
+    {
+      "path": "/api/admin/oral-audio",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/admin/oral-audio/route.ts"
+    },
+    {
+      "path": "/api/admin/providers",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/admin/providers/route.ts"
+    },
+    {
+      "path": "/api/admin/session",
+      "methods": [
+        "GET"
+      ],
+      "file": "app/api/admin/session/route.ts"
+    },
+    {
+      "path": "/api/admin/usage",
+      "methods": [
+        "GET"
+      ],
+      "file": "app/api/admin/usage/route.ts"
+    },
+    {
+      "path": "/api/admissions/followup",
+      "methods": [
+        "POST"
+      ],
+      "file": "app/api/admissions/followup/route.ts"
+    },
+    {
+      "path": "/api/admissions",
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "DELETE"
+      ],
+      "file": "app/api/admissions/route.ts"
+    },
+    {
+      "path": "/api/ai-grading",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/ai-grading/route.ts"
+    },
+    {
+      "path": "/api/ai-history",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/ai-history/route.ts"
+    },
+    {
+      "path": "/api/ai-questions",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/ai-questions/route.ts"
+    },
+    {
+      "path": "/api/archive",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/archive/route.ts"
+    },
+    {
+      "path": "/api/attachments",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/attachments/route.ts"
+    },
+    {
+      "path": "/api/deep-research",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/deep-research/route.ts"
+    },
+    {
+      "path": "/api/essays/review",
+      "methods": [
+        "POST"
+      ],
+      "file": "app/api/essays/review/route.ts"
+    },
+    {
+      "path": "/api/exam-draft",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/exam-draft/route.ts"
+    },
+    {
+      "path": "/api/exam-imports",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/exam-imports/route.ts"
+    },
+    {
+      "path": "/api/feedback",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/feedback/route.ts"
+    },
+    {
+      "path": "/api/global-search",
+      "methods": [
+        "GET"
+      ],
+      "file": "app/api/global-search/route.ts"
+    },
+    {
+      "path": "/api/health",
+      "methods": [
+        "GET"
+      ],
+      "file": "app/api/health/route.ts"
+    },
+    {
+      "path": "/api/humanities",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/humanities/route.ts"
+    },
+    {
+      "path": "/api/integration",
+      "methods": [
+        "GET"
+      ],
+      "file": "app/api/integration/route.ts"
+    },
+    {
+      "path": "/api/knowledge-graph",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/knowledge-graph/route.ts"
+    },
+    {
+      "path": "/api/learning-report",
+      "methods": [
+        "GET"
+      ],
+      "file": "app/api/learning-report/route.ts"
+    },
+    {
+      "path": "/api/library-center",
+      "methods": [
+        "GET"
+      ],
+      "file": "app/api/library-center/route.ts"
+    },
+    {
+      "path": "/api/literature/community",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/literature/community/route.ts"
+    },
+    {
+      "path": "/api/literature/domain",
+      "methods": [
+        "GET"
+      ],
+      "file": "app/api/literature/domain/route.ts"
+    },
+    {
+      "path": "/api/literature/entries",
+      "methods": [
+        "GET",
+        "PUT",
+        "POST",
+        "PATCH"
+      ],
+      "file": "app/api/literature/entries/route.ts"
+    },
+    {
+      "path": "/api/literature/feedback",
+      "methods": [
+        "POST"
+      ],
+      "file": "app/api/literature/feedback/route.ts"
+    },
+    {
+      "path": "/api/literature/governance",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/literature/governance/route.ts"
+    },
+    {
+      "path": "/api/literature/interactions",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/literature/interactions/route.ts"
+    },
+    {
+      "path": "/api/literature/materials",
+      "methods": [
+        "GET",
+        "PUT",
+        "DELETE",
+        "POST"
+      ],
+      "file": "app/api/literature/materials/route.ts"
+    },
+    {
+      "path": "/api/literature/network",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/literature/network/route.ts"
+    },
+    {
+      "path": "/api/literature/reading-desk",
+      "methods": [
+        "GET",
+        "PUT"
+      ],
+      "file": "app/api/literature/reading-desk/route.ts"
+    },
+    {
+      "path": "/api/literature/research-ai",
+      "methods": [
+        "POST"
+      ],
+      "file": "app/api/literature/research-ai/route.ts"
+    },
+    {
+      "path": "/api/material-files",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/material-files/route.ts"
+    },
+    {
+      "path": "/api/materials",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/materials/route.ts"
+    },
+    {
+      "path": "/api/oral-analysis",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/oral-analysis/route.ts"
+    },
+    {
+      "path": "/api/oral-audio",
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "DELETE"
+      ],
+      "file": "app/api/oral-audio/route.ts"
+    },
+    {
+      "path": "/api/question-bank",
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "DELETE"
+      ],
+      "file": "app/api/question-bank/route.ts"
+    },
+    {
+      "path": "/api/references",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/references/route.ts"
+    },
+    {
+      "path": "/api/research-projects",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/research-projects/route.ts"
+    },
+    {
+      "path": "/api/session",
+      "methods": [
+        "GET"
+      ],
+      "file": "app/api/session/route.ts"
+    },
+    {
+      "path": "/api/study-chief",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/study-chief/route.ts"
+    },
+    {
+      "path": "/api/study-plans",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/study-plans/route.ts"
+    },
+    {
+      "path": "/api/study-state",
+      "methods": [
+        "GET"
+      ],
+      "file": "app/api/study-state/route.ts"
+    },
+    {
+      "path": "/api/subjective-review",
+      "methods": [
+        "GET"
+      ],
+      "file": "app/api/subjective-review/route.ts"
+    },
+    {
+      "path": "/api/task-center",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/task-center/route.ts"
+    },
+    {
+      "path": "/api/today",
+      "methods": [
+        "GET"
+      ],
+      "file": "app/api/today/route.ts"
+    },
+    {
+      "path": "/api/workspace",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "file": "app/api/workspace/route.ts"
+    }
+  ],
+  "suites": [
+    "verify_app.mjs",
+    "verify_hub.mjs",
+    "verify_workflows.mjs",
+    "verify_difficulty.mjs",
+    "verify_school_tracks.mjs",
+    "verify_exam_standards.mjs",
+    "verify_learning_report.mjs",
+    "verify_cross_track_integration.mjs",
+    "verify_cross_module_links.mjs",
+    "verify_library_task_center.mjs",
+    "verify_production_health.mjs",
+    "verify_reviews.mjs",
+    "verify_multilingual_notes.mjs",
+    "verify_world_literature.mjs",
+    "verify_literary_atlas.mjs",
+    "verify_edition_batches.mjs",
+    "verify_star_domain.mjs",
+    "verify_literature_reading_desk.mjs",
+    "verify_humanities.mjs",
+    "verify_humanities_api.mjs",
+    "verify_humanities_comparison.mjs",
+    "verify_global_search.mjs",
+    "verify_academic_format.mjs",
+    "verify_note_versions.mjs",
+    "verify_research_community.mjs",
+    "verify_research_interactions.mjs",
+    "verify_research_network.mjs",
+    "verify_private_knowledge_graph.mjs",
+    "verify_private_knowledge_graph_api.mjs",
+    "verify_references_core.mjs",
+    "verify_references_api.mjs",
+    "verify_research_assistant.mjs",
+    "verify_deep_research.mjs",
+    "verify_research_results.mjs",
+    "verify_exam_drafts.mjs",
+    "verify_offline_workspace.mjs",
+    "verify_exam_editor.mjs",
+    "verify_exam_imports.mjs",
+    "verify_exam_import_formats.mjs",
+    "verify_today_workspace.mjs",
+    "verify_study_planning_core.mjs",
+    "verify_study_plans_api.mjs",
+    "verify_study_week.mjs",
+    "verify_study_week_api.mjs",
+    "verify_admissions_core.mjs",
+    "verify_admissions_api.mjs",
+    "verify_research_projects_core.mjs",
+    "verify_research_projects_api.mjs",
+    "verify_research_governance.mjs",
+    "verify_admin_contracts.mjs",
+    "verify_ai_contracts.mjs",
+    "verify_provider_models.mjs",
+    "verify_openai_relay.mjs",
+    "verify_ui_flows.mjs",
+    "verify_oral_save_races.mjs",
+    "verify_lan_auth_policy.mjs",
+    "verify_registration_policy.mjs",
+    "verify_public_assets.mjs",
+    "verify_startup.mjs",
+    "verify_oral_audio_ui.mjs",
+    "verify_admin.mjs",
+    "verify_multiuser.mjs",
+    "verify_merge_features.mjs",
+    "verify_ai_grading.mjs",
+    "verify_ai_questions.mjs",
+    "verify_ai_generation_recovery.mjs",
+    "verify_exam_quality.mjs",
+    "verify_study_features.mjs",
+    "verify_oral_analysis.mjs"
+  ],
+  "migrations": [
+    "0000_exotic_wind_dancer.sql",
+    "0001_opposite_wraith.sql",
+    "0002_nifty_prodigy.sql",
+    "0003_wandering_salo.sql",
+    "0004_pink_pyro.sql",
+    "0005_modern_valeria_richards.sql",
+    "0006_oral_audio_settings.sql",
+    "0007_literature.sql",
+    "0008_note_work_link.sql",
+    "0009_note_review_fields.sql",
+    "0010_futuristic_korvac.sql",
+    "0011_tan_micromax.sql",
+    "0012_notebook_lifecycle.sql",
+    "0013_multilingual_notes.sql",
+    "0014_research_community.sql",
+    "0015_research_interactions.sql",
+    "0016_research_network.sql",
+    "0017_research_governance.sql",
+    "0018_admissions_plans.sql",
+    "0019_research_projects.sql",
+    "0020_note_versions.sql",
+    "0021_study_day_plans.sql",
+    "0022_study_planning_completion.sql",
+    "0023_private_knowledge_graphs.sql",
+    "0024_private_reference_libraries.sql",
+    "0025_private_research_runs.sql",
+    "0026_private_exam_imports.sql",
+    "0027_research_topic_classification.sql",
+    "0028_exam_drafts.sql",
+    "0029_literature_reading_desks.sql",
+    "0030_humanities.sql",
+    "0031_workspace_activity.sql",
+    "0032_ai_execution_history.sql",
+    "0033_task_center.sql",
+    "0034_worker_runtime_heartbeat.sql",
+    "0035_study_chief.sql"
+  ]
+}

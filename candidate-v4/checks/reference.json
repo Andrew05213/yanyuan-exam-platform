@@ -1,0 +1,82 @@
+{
+  "base": "0f2e678366b4658c7603ebb119cfb3849bc5ae0a",
+  "pages": {
+    "scripts": 41,
+    "styles": 13
+  },
+  "database": {
+    "migrations": 36,
+    "tables": 54,
+    "triggers": 23,
+    "declaredIndexes": 49
+  },
+  "apiRoutes": 49,
+  "suites": 69,
+  "practice": {
+    "schoolIds": [
+      "pku",
+      "speit",
+      "thu",
+      "ruc",
+      "bfsu",
+      "zju",
+      "whu",
+      "sisu",
+      "nju",
+      "fudan"
+    ],
+    "pending": [
+      "whu",
+      "sisu",
+      "nju",
+      "fudan"
+    ],
+    "oral": 319,
+    "papers": [
+      {
+        "id": "chinese-a-literary",
+        "count": 25
+      },
+      {
+        "id": "math-a",
+        "count": 20
+      },
+      {
+        "id": "english-a",
+        "count": 50
+      }
+    ]
+  },
+  "catalog": {
+    "entities": 7710,
+    "relations": 10998,
+    "citations": 2380,
+    "eligibleUnique": 10715,
+    "zhToJa": 16,
+    "jaToZh": 0,
+    "articles": 200,
+    "mainnetNodes": 1251,
+    "mainnetEdges": 1324,
+    "authors": 200,
+    "creditedWorks": 600,
+    "uncreditedWorks": 15,
+    "authorshipOnly": 289,
+    "withLiteraryConnection": 311,
+    "withBranches": 70
+  },
+  "hashes": {
+    "entities": "e0e4b7753d3e5e415eb67eb8bb731b3b878e60fa218d003cd3d6fbdee47e8b2e",
+    "relations": "4e0817e8958e6aad07fad8bd603175476938f0eae9430a6ece20b06b26ade3a7",
+    "sources": "5cac791c1ee5a9b1dc52f95c09af11b61d52756cbf8d2367a6a5588d78229e09",
+    "graph": "3cbbad59db754ce50fdea2cd2db16ee2cfd2c4e6f2fa25595d0c5ba25f7e2fd1",
+    "articles": "5bc80be7665633bdf1a539563f5d998ecab1151469a628e21b1a69447c65a02c",
+    "migrations": "b3bb526dbb0b7ab6d5a8783e77d95679b0cb739c846f3451f63920d575161858",
+    "practice": {
+      "bank": "04a605b58eb3c4be925e74d5f0139fc20f93f3e2e60d3d95c738915d92c747c6",
+      "schools": "c524aa91bbc7add949bcca3addb307a1de60b8c22bbe8ae8e8933d3f1f4dcb86",
+      "difficulty": "5081773c46610123e20ed36d65ec2cca7386b9770f529e5d830a72f599495488",
+      "workflows": "2533e11abcd535b8dc1ca2a42f02c7081916ea23ea8b8fd95fb7a6775b1fb775",
+      "exam-standards": "c9fc7f8bf5ac24ee7c44b7c53d1e695332f55d92746d1f2de079ca16c620572f"
+    }
+  }
+}

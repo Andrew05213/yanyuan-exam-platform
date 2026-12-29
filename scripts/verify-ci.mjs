@@ -73,6 +73,7 @@ const suites=[
  'verify_exam_quality.mjs',
  'verify_study_features.mjs',
  'verify_oral_analysis.mjs',
+ '../candidate-v4/checks/ci.mjs',
 ];
 const cwd=fileURLToPath(new URL('../',import.meta.url));
 for(const suite of suites){
