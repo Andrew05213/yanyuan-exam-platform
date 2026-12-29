@@ -24,11 +24,29 @@ const ResearchProjects = {
     if (slot) this.pending.delete(slot)
     return data
   },
+  // Back from the directory to a specific archive changes both query and
+  // fragment. Browsers can emit popstate alone for that transition. Defer to
+  // the regular router first. In-project changes only restore the report panel.
+  restoreProjectRoute() {
+    const target = location.hash
+    const from = WorkTabs.current
+    if (from === target) return
+    if (
+      !new URL(location.href).searchParams.has('openReport') &&
+      !document.querySelector('[data-report][aria-expanded=true]')
+    )
+      return
+    setTimeout(() => {
+      if (target === location.hash && WorkTabs.current === from && StudySession.current()) route()
+    }, 0)
+  },
   render(selected = '') {
     if (!PublicApp.session.authenticated) {
       PublicApp.gate('登录后打开研究项目')
       return
     }
+    // Only mount browser events after the authenticated view actually opens.
+    window.addEventListener('popstate', this.restoreProjectRoute)
     const screen = document.querySelector('#screen')
     screen.innerHTML =
       '<section class="page-heading"><h1>研究项目</h1></section><section class="project-workspace"></section>'
@@ -460,17 +478,3 @@ const ResearchProjects = {
         })
   },
 }
-
-// Back from the directory to a specific archive changes both query and
-// fragment. Browsers can emit popstate alone for that transition. Defer to
-// the regular router first. In-project changes only restore the report panel.
-window.addEventListener('popstate', () => {
-  const target = location.hash
-  const from = WorkTabs.current
-  if (from === target) return
-  if (!new URL(location.href).searchParams.has('openReport') &&
-      !document.querySelector('[data-report][aria-expanded=true]')) return
-  setTimeout(() => {
-    if (target === location.hash && WorkTabs.current === from && StudySession.current()) route()
-  }, 0)
-})
