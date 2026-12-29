@@ -22,7 +22,7 @@ function persist(snapshot=practice){
 function getState(id){if(!practice.papers[id])practice.papers[id]={answers:{},elapsed:0,startAt:null};return practice.papers[id]}
 function elapsed(s){return s.elapsed+(s.startAt?(Date.now()-s.startAt)/1000:0)}
 function pause(s){if(s.startAt){s.elapsed=elapsed(s);s.startAt=null}}
-function pauseAll(){Object.values(practice.papers).forEach(pause);persist()}
+function pauseAll(){if(!practiceStore)return;Object.values(practice.papers).forEach(pause);persist()}
 function cleanBackup(raw){
   if(!raw||raw.schema!==1||typeof raw.papers!=='object'||!Array.isArray(raw.attempts))throw Error('不支持的记录格式');
   const out={schema:1,papers:{},attempts:[]};
@@ -40,7 +40,7 @@ function cleanBackup(raw){
   }
   return out;
 }
-function init(){
+function initializePractice(){
   try{
     practiceStore=PracticeStorage.open(localStorage,KEY,cleanBackup);
     if(practiceStore.value)practice=practiceStore.value;
@@ -48,6 +48,8 @@ function init(){
   }catch{storageAvailable=false;}
   // Stop the timer at the last persisted checkpoint after a browser was closed.
   for(const s of Object.values(practice.papers))s.startAt=null;
+}
+function init(){
   document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.view)));
   $('#screen').addEventListener('click',handleAction);
   $('#screen').addEventListener('change',e=>{
@@ -56,7 +58,7 @@ function init(){
   });
   $('#import-file').addEventListener('change',importBackup);
   window.addEventListener('hashchange',route);
-  window.addEventListener('pagehide',()=>{for(const s of Object.values(practice.papers))pause(s);persist()});
+  window.addEventListener('pagehide',pauseAll);
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&currentPaper){const s=getState(currentPaper.id);if(s.startAt){pause(s);persist();updateLive()}}});
   setInterval(()=>{if(currentPaper){const s=getState(currentPaper.id);if(s.startAt){if(elapsed(s)>=3600){pause(s);s.elapsed=3600;persist();toast('60 分钟计时结束，可提交核对。')}updateLive();if(Math.floor(elapsed(s))%5===0){const snap=structuredClone(practice);const t=snap.papers[currentPaper.id];t.elapsed=elapsed(s);t.startAt=null;persist(snap)}}}},1000);
   if(typeof WorkTabs!=='undefined')WorkTabs.init();
@@ -225,9 +227,15 @@ function findPracticeSearchHits(value){
     if((p.title+' '+p.subtitle+' '+p.en).toLocaleLowerCase().includes(query))hits.push({paper:p.id,title:p.title,description:p.subtitle});
     for(const q of allQuestions(p))if((q.tag+' '+q.stem+' '+q.options.join(' ')).toLocaleLowerCase().includes(query))hits.push({paper:p.id,question:q.id,title:p.subject+' · 第 '+q.id+' 题 · '+q.tag,description:q.stem.replace(/\$/g,'').slice(0,90)});
   }
-  if(typeof Hub!=='undefined'){
+  if(typeof Hub!=='undefined'&&Hub.data){
     for(const s of Hub.data.schools)if((s.name+s.short+s.track+s.region).toLocaleLowerCase().includes(query))hits.push({href:'#school/'+s.id,title:s.name+' · '+s.track,description:s.focus.join(' / ')});
-    for(const q of Hub.data.oralItems)if((q.title+' '+q.prompt+' '+Hub.data.types[q.type]).toLocaleLowerCase().includes(query))hits.push({href:'#task/'+q.schoolIds[0]+'/'+q.id,title:Hub.data.types[q.type]+' · '+q.title,description:q.prompt.slice(0,90)});
+    for(const q of Hub.data.oralItems){
+      if(hits.length>=9)break;
+      if(!(q.title+' '+q.prompt+' '+Hub.data.types[q.type]).toLocaleLowerCase().includes(query))continue;
+      const selected=Hub.schoolById(Hub.school);
+      const school=[selected,...Hub.data.schools].find(s=>s&&HubEngine.oralPool(Hub.data,s.id,Hub.languageFor(s.id)).some(item=>item.id===q.id));
+      if(school)hits.push({href:'#task/'+school.id+'/'+q.id,title:Hub.data.types[q.type]+' · '+q.title,description:school.short+' · '+q.prompt.slice(0,90)});
+    }
   }
   return hits.slice(0,9);
 }
@@ -295,19 +303,59 @@ function setupNavigation(){
 }
 async function boot(){
   try{
-    const openingOwner=StudySession.markerValue();
-    const paths=['bank.json','schools.json','workflows.json','difficulty.json?v=5081773c4661','exam-standards.json','/api/session'];let loaded=0;
-    const [data,schools,workflows,difficulty,standards,session]=await Promise.all(paths.map(async path=>{
-      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
-      try{const r=await fetch(path,{signal:controller.signal,...(path==='/api/session'?{credentials:'same-origin',cache:'no-store'}:{})});if(!r.ok)throw Error('内容加载失败');const data=await r.json();const status=document.querySelector('.loading-state');if(status)status.textContent='正在打开资料库（'+(++loaded)+'/'+paths.length+'）…';return data;}catch(e){if(e.name==='AbortError')throw Error('连接超时，请刷新重试。');throw e;}finally{clearTimeout(timer);}
-    }));
-    StudySession.bind(session,openingOwner);
-    bank=data;Hub.init(schools);StudyFlow.init(workflows);TierStudio.init(difficulty);await PublicApp.init(session);if(!StudySession.current())return;OfflineWorkspace.init(PublicApp.session);ExamStandards.init(standards);SchoolTracks.init();QualityUI.init();AIGrading.init();OralAudioAnalysis.init();init();
-    document.querySelectorAll('.topbar').forEach(el=>el.inert=false);setupNavigation();
+    const openingOwner=StudySession.markerValue()
+    const files={
+      bank:'bank.json?v=04a605b58eb3',
+      schools:'schools.json?v=c524aa91bbc7',
+      workflows:'workflows.json?v=2533e11abcd5',
+      difficulty:'difficulty.json?v=5081773c4661',
+      standards:'exam-standards.json?v=c9fc7f8bf5ac'
+    }
+    const initial=StudyRoutes.resolve(location.hash,{authenticated:true})
+    const session=await StudyResources.prepare(files,initial.data)
+    StudySession.bind(session,openingOwner)
+    if(!StudySession.current())return
+    Hub.init()
+    StudyFlow.init()
+    TierStudio.init()
+    await PublicApp.init(session)
+    if(!StudySession.current())return
+    OfflineWorkspace.init(PublicApp.session)
+    SchoolTracks.init()
+    QualityUI.init()
+    AIGrading.init()
+    OralAudioAnalysis.init()
+    StudyResources.install({
+      bank(value){
+        if(!Array.isArray(value.papers)||!value.papers.length)throw Error('模拟卷不完整')
+        bank=value
+        initializePractice()
+      },
+      schools(value){
+        if(!Array.isArray(value.schools)||!Array.isArray(value.oralItems))throw Error('学校资料不完整')
+        Hub.data=value
+      },
+      workflows(value){
+        if(!value.profiles||!value.writings||!value.translations)throw Error('题型配置不完整')
+        StudyFlow.data=value
+      },
+      difficulty(value){
+        if(!value.sections||!Array.isArray(value.items))throw Error('分档题库不完整')
+        TierStudio.data=value
+        AIStudio.data=value
+        PublicApp.baseItems=value.items.slice()
+      },
+      standards(standards){ExamStandards.init(standards)},
+      async catalog(){await PublicApp.loadCatalog()}
+    })
+    init()
+    document.querySelectorAll('.topbar').forEach(el=>el.inert=false)
+    setupNavigation()
   }catch(e){
-    if(!$('#screen'))return;
-    document.querySelectorAll('.topbar').forEach(el=>el.inert=false);setupNavigation();
-    $('#screen').innerHTML='<div class="empty-state"><span class="empty-mark">!</span><h2>资料暂时未能载入</h2><p>请刷新页面重试。</p><a class="btn primary" href="">刷新页面</a></div>';
+    if(!$('#screen'))return
+    document.querySelectorAll('.topbar').forEach(el=>el.inert=false)
+    setupNavigation()
+    $('#screen').innerHTML='<div class="empty-state" role="alert"><span class="empty-mark">!</span><h2>无法确认工作区状态</h2><p>账户与私人资料尚未打开。请检查连接并重新载入。</p><a class="btn primary" href="">刷新页面</a></div>'
   }
 }
 boot();

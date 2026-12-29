@@ -17,6 +17,14 @@ const TierStudio={
   this.reviewed=null;this.updateStocks();this.loadPresets();
   AIStudio.attach();
   PublicApp.guestStudio();
+  const warnings=[PublicApp.loadError,PublicApp.importError].filter(Boolean);
+  if(warnings.length){
+    const info=document.createElement('div');
+    info.className='notice';info.setAttribute('role','status');info.textContent=warnings.join(' ');
+    const retry=document.createElement('button');retry.className='btn secondary';retry.type='button';retry.textContent='重新读取库存';
+    retry.onclick=async()=>{retry.disabled=true;await PublicApp.loadCatalog();if(info.isConnected&&StudySession.current()){this.read();this.render();}};
+    info.append(retry);$('#tier-form').before(info);
+  }
   ExamStandards.decorateStudio();
   SchoolTracks.decorateStudio();
  },

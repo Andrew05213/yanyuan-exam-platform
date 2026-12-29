@@ -15,7 +15,7 @@ function loadAsset(path:string,kind:"script"|"link",name:string){
 export function WorkspaceChrome({section,children}:{section:"literature"|"notes"|"humanities";children:ReactNode}){
  useEffect(()=>{
   loadAsset("/workspace-activity.js?v=3cbfd260f987","script","activity");
-  loadAsset("/global-search.js?v=0c2a79d60905","script","search");
+  loadAsset("/global-search.js?v=a18d116db4cd","script","search");
   loadAsset("/global-search.css?v=1c45ee23d42c","link","search-style");
  },[]);
  const current=section==="literature"?"/literature":section==="humanities"?"/humanities":"/reading-notes";

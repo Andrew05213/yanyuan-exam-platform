@@ -52,9 +52,14 @@ async function closeBrowser(){
  signalBrowser('SIGKILL');if(!await waitForExit(3000))throw Error('Chromium did not exit after shutdown');
 }
 
+const loadedAssets=[],failOnce=new Set();
 const app=createServer(async(req,res)=>{
  try{
   const url=new URL(req.url,'http://'+req.headers.host);
+  if(['/bank.json','/schools.json','/workflows.json','/difficulty.json','/exam-standards.json'].includes(url.pathname)){
+   loadedAssets.push(url.pathname);
+   if(failOnce.delete(url.pathname)){res.writeHead(503);res.end();return;}
+  }
   if(url.pathname.startsWith('/api/')){
    const chunks=[];for await(const chunk of req)chunks.push(chunk);
    const identity=guestMode?{}:{'oai-authenticated-user-id':'browser-fixture','oai-authenticated-user-email':'browser-fixture@qa.invalid'};
@@ -108,6 +113,35 @@ try{
  async function js(expression){const r=await send('Runtime.evaluate',{expression,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value;}
  async function until(expr,attempts=120){for(let i=0;i<attempts;i++){try{if(await js(expr))return;}catch(e){if(!/Inspected target navigated or closed|Execution context was destroyed|Cannot find context with specified id/.test(String(e.message)))throw e;}await new Promise(r=>setTimeout(r,100));}throw Error('Timed out: '+expr+' '+await js('document.body.innerText.slice(-900)'));}
  // This uses a real anonymous session served by the worker, not a fake login flag.
+ async function verifyResourceIsolation(){
+  guestMode=true;
+  try{
+   loadedAssets.length=0;
+   await js('window.__priorRoute=true');
+   await send('Page.navigate',{url:base+'/index.html?isolated=1#today'});
+   await until("!window.__priorRoute && !!document.querySelector('.shell-home-actions') && !document.querySelector('.topbar').inert");
+   assert.deepEqual(loadedAssets,[],'today has no hidden bank preload');
+   failOnce.add('/difficulty.json');
+   await js("location.hash='#studio'");
+   await until("!!document.querySelector('.study-resource-error button')");
+   assert.match(await js("document.querySelector('.study-resource-error').textContent"),/分档题库/);
+   assert.equal(await js("document.activeElement===document.querySelector('.study-resource-error button')"),true);
+   const initial=loadedAssets.slice();
+   assert.equal(new Set(initial).size,initial.length);
+   assert.ok(initial.includes('/difficulty.json'));
+   await js("document.querySelector('.study-resource-error a').click()");
+   await until("!!document.querySelector('.shell-home-actions')");
+   await js("location.hash='#oral'");
+   await until("!!document.querySelector('#hub-oral-school')");
+   await js("location.hash='#studio'");
+   await until("!!document.querySelector('.study-resource-error button')");
+   await js("document.querySelector('.study-resource-error button').click()");
+   await until("!!document.querySelector('#tier-form')");
+   assert.deepEqual(loadedAssets,[...initial,'/difficulty.json']);
+   console.log('PASS: zero exam JSON files on today, other pages survive a broken bank, successful keyboard-focused single-file retry.');
+  }finally{guestMode=false;failOnce.clear();}
+ }
+ await verifyResourceIsolation();
  async function verifyGuestPractice(){
   guestMode=true;
   try{

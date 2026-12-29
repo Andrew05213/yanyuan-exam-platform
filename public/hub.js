@@ -30,7 +30,6 @@ const Hub={
   },
   init(data){
     this.data=data;
-    const count=document.querySelector('[data-view="oral"] .nav-count');if(count)count.textContent=data.oralItems.length;
     $('#screen').addEventListener('click',event=>this.click(event));
     $('#screen').addEventListener('submit',event=>{if(event.target.id==='hub-studio'){event.preventDefault();this.generate(event.target);}});
     $('#screen').addEventListener('change',event=>this.change(event));

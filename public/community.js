@@ -17,9 +17,14 @@ const PublicApp={
   document.querySelector('#screen').addEventListener('change',event=>this.change(event));
   document.querySelector('#screen').addEventListener('submit',event=>{if(event.target.id==='community-form'){event.preventDefault();this.publish(event.target);}});
   window.addEventListener('hashchange',()=>this.account());
-  this.baseItems=TierStudio.data.items.slice();
-  await this.refreshPrivateImports().catch(()=>{});
-  await this.refresh().catch(()=>{this.loadError='共享资料暂时无法读取，可稍后刷新。';});
+ },
+ async loadCatalog(){
+  try{await this.refresh()}
+  catch{
+   if(!StudySession.current())return
+   this.loadError='共享资料暂时无法读取。可用内置题库继续练习。'
+   await this.refreshPrivateImports().catch(()=>{this.importError='私人试卷库存暂不可用。组卷时将重新核对。'})
+  }
  },
  account(){
   const el=$('#account-links');if(!el)return;
