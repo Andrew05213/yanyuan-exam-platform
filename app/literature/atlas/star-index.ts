@@ -1,3 +1,4 @@
+import {crossings} from "./documented-links.ts";
 import {aozoraBridges} from "./aozora-batches.ts";
 import type {Entity,Relation,Source} from "./network.ts";
 import {normalizeSearch} from "../world-literature.ts";
@@ -27,6 +28,7 @@ export const bridgePairs = [
  ["he","jrb","translation:guide:ibn-tibbon","work:classical:guide","译自"],
  ["fr","en","translation:classical:pg:25694","work:pg:1045","译自"],
  ...aozoraBridges,
+ ...crossings,
 ] as const;
 export function editorial(e:Relation){return e.type==="主题对读"||e.type==="导读节点";}
 export const starPageSize=12;

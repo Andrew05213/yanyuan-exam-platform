@@ -9,11 +9,11 @@ import {entityHref,readerHref} from "./identity";
 import "./star-map.css";
 import {EditionLinks,PathReview,RelationEvidence} from "./relation-view";
 
-type Edge=Relation & {left:Entity;right:Entity;citation:Source};
+type Edge=Relation & {fromLanguage?:string;left:Entity;right:Entity;citation:Source};
 type Cluster={id:string;name:string;count:number};
 type Bridge={left:string;right:string;edge:Edge};
 type ArticleSources=Record<string,Source>;
-type Overview={selection?:{authors:number;creditedWorks:number};articleSources?:ArticleSources;nodeCount:number;edgeCount:number;clusters:Cluster[];kinds:string[];types:string[];bridges:Bridge[];galaxyBridges?:Bridge[]};
+type Overview={exchangeTotal:number;exchangeTypes:string[];selection?:{authors:number;creditedWorks:number};articleSources?:ArticleSources;nodeCount:number;edgeCount:number;clusters:Cluster[];kinds:string[];types:string[];bridges:Bridge[];galaxyBridges?:Bridge[]};
 type Slice={articleSources?:ArticleSources;nodes?:Entity[];edges?:Edge[];focus?:Entity;total:number};
 type Star={id:string;name:string;hint:string;size?:2|3};
 type Line={from:string;to:string;record:Edge};
@@ -97,7 +97,7 @@ function Diagram({stars,lines,mode,selected,select,showEvidence}:{
   })}
  </div>;
 }
-type Position={mode:"overview"|"cluster"|"search"|"local"|"path";lang:string;term:string;kind:string;type:string;id:string;target:string;page:number};
+type Position={mode:"overview"|"cluster"|"search"|"local"|"path"|"exchange";lang:string;term:string;kind:string;type:string;id:string;target:string;page:number};
 const home:Position={mode:"overview",lang:"",term:"",kind:"",type:"",id:"",target:"",page:0};
 const params=new Map<keyof Position,string>([
  ["mode","starView"],["id","star"],["target","starTo"],["lang","starLang"],["term","starQuery"],
@@ -106,7 +106,7 @@ const params=new Map<keyof Position,string>([
 function readPosition():Position{
  const q=new URLSearchParams(location.search);
  const id=q.get("star")??"",target=q.get("starTo")??"",view=q.get("starView");
- const mode=id?target?"path":"local":view==="search"||view==="cluster"?view:"overview";
+ const mode=id?target?"path":"local":view==="search"||view==="cluster"||view==="exchange"?view:"overview";
  return {mode,id,target,lang:q.get("starLang")??"",term:q.get("starQuery")??"",kind:q.get("starKind")??"",
   type:q.get("starType")??"",page:Math.max(0,parseInt(q.get("starPage")??"",10)||0)};
 }
@@ -114,7 +114,7 @@ function href(position:Position){
  const q=new URLSearchParams(typeof window==="undefined"?"":location.search);
  for(const [key,param] of params){
   const value=position[key];
-  if(value!==home[key]&&(key!=="mode"||value==="search"||value==="cluster"))q.set(param,String(value));
+  if(value!==home[key]&&(key!=="mode"||value==="search"||value==="cluster"||value==="exchange"))q.set(param,String(value));
   else q.delete(param);
  }
  const search=q.toString();
@@ -220,6 +220,7 @@ export function StarMap(){
  const bookSlice=useDomain<Slice>(books?new URLSearchParams({stars:"evidence",id,page:String(bookPage)}).toString():"");
  const data=slice.data,edges=data?.edges??[],all=overview.data;
  const focus=data?.focus;
+ const exchange=mode==="exchange";
  const browsing=mode==="cluster"||mode==="search";
  const cluster=all?.clusters.find(c=>c.id===lang);
  const visibleBridges=(all?.galaxyBridges??all?.bridges??[]).filter(b=>b.left===sector||b.right===sector);
@@ -287,23 +288,39 @@ export function StarMap(){
  </div>;
  return <section className="literary-atlas star-atlas" aria-label="文学知识星图">
   <header className="atlas-heading"><div><h2>文学银河图</h2>{all&&<p>{all.selection&&<>{all.selection.authors} 位入选作家 · {all.selection.creditedWorks} 部有署名原作<br/></>}{all.nodeCount} 颗星 · {all.edgeCount} 条可查出处的关系</p>}</div>
-   <button aria-pressed={!list} onClick={toggleDiagram}>{list?"显示星图":"收起星图"}</button></header>
+   {!exchange&&<button aria-pressed={!list} onClick={toggleDiagram}>{list?"显示星图":"收起星图"}</button>}</header>
   <div className="star-toolbar">
    <div className="star-actions">
     <button onClick={()=>navigate(home,false,true)}>全景</button>
+    <button data-star-exchange aria-pressed={exchange} onClick={()=>navigate({...home,mode:"exchange"},false,true)}>中日文学{all?.exchangeTotal?" · "+all.exchangeTotal:""}</button>
     {depth>0&&<button onClick={()=>history.back()}>返回上一步</button>}
    </div>
+   {exchange?<div className="star-exchange-filters">
+    <label>查作品、作者或出处<input type="search" data-exchange-query value={term} maxLength={160}
+      placeholder="例如 草枕、鲁迅" onChange={e=>navigate({...position,term:e.target.value,page:0},true)}/></label>
+    <label>记录方向<select data-exchange-language value={lang} onChange={e=>navigate({...position,lang:e.target.value,page:0},true)}>
+     <option value="">双向</option><option value="ja">日文 → 中文</option><option value="zh">中文 → 日文</option>
+    </select></label>
+    <label>关系类型<select data-exchange-type value={type} onChange={e=>navigate({...position,type:e.target.value,page:0},true)}>
+      <option value="">全部关系</option>{all?.exchangeTypes?.map(t=><option key={t}>{t}</option>)}
+    </select></label>
+    {(term||type||lang)&&<button onClick={()=>navigate({...home,mode:"exchange"},true)}>清除条件</button>}
+   </div>:<>
    <label className="star-search">搜索名称或多语别名<input type="search" maxLength={160} value={term} onChange={e=>navigate({...home,mode:"search",lang,kind,term:e.target.value},browsing)}/></label>
    <details className="star-filter"><summary>筛选</summary><div className="star-controls">
     <label>语种群落<select value={lang} onChange={e=>navigate({...home,mode:"search",term,kind,lang:e.target.value},browsing)}><option value="">所有群落</option>{all?.clusters.map(c=><option value={c.id} key={c.id}>{sectorName(c)}（{c.count}）</option>)}</select></label>
     <label>实体类型<select value={kind} onChange={e=>navigate({...home,mode:"search",lang,term,kind:e.target.value},browsing)}><option value="">全部类型</option>{all?.kinds.map(k=><option key={k}>{k}</option>)}</select></label>
     {(mode==="path"||mode==="local")&&<label>关系类型<select value={type} onChange={e=>navigate({...position,type:e.target.value,page:0},true)}><option value="">全部关系</option>{all?.types.map(t=><option key={t}>{t}</option>)}</select></label>}
-   </div></details>
+   </div></details></>}
   </div>
   {start&&<p role="status">路径起点：{start.name}。搜索并打开终点后连接。 <button onClick={()=>pin(null)}>清除起点</button></p>}
-  <h3 tabIndex={-1} id="star-feature-title" ref={heading}>{mode==="overview"?featureTitle:mode==="path"?"连续阅读路径":mode==="local"?focus?.name??"词条":cluster?sectorName(cluster):"搜索结果"}</h3>
+  <h3 tabIndex={-1} id="star-feature-title" ref={heading}>{exchange?"中日文学往来":mode==="overview"?featureTitle:mode==="path"?"连续阅读路径":mode==="local"?focus?.name??"词条":cluster?sectorName(cluster):"搜索结果"}</h3>
   {(overview.error||slice.error)&&<p role="alert">星图未能读取此条目。<a href="/literature#relations">打开文学关系与书目</a></p>}
   {!ready&&!overview.error&&<p role="status">正在读取星图…</p>}
+  {exchange&&<div className="star-exchange-intro">
+    <p>箭头沿文献记录的方向。例如“译自”从译本指向原作，“引用”从引文所在篇章指向出处。人物阅读、用典和共同入选都不能单独证明文学影响。</p>
+    {data&&<strong role="status" data-exchange-total>找到 {data.total} 条直接关系</strong>}
+  </div>}
   {mode==="overview"&&<div className="star-reading-layout">
    <article aria-labelledby="star-feature-title" className="star-article">
     <nav className="star-section-links" aria-label="文章目录">
@@ -319,7 +336,7 @@ export function StarMap(){
   </div>}
   {focus&&mode==="local"&&<div className="star-reading-layout">
    <article aria-label={focus.name+"正文"} className="star-article">
-    <p className="star-meta">{focus.kind}{focus.genre&&" · "+focus.genre}{focus.alias&&" · "+focus.alias}</p>
+    <p className="star-meta">{focus.kind}{focus.referenceOnly&&" · 延伸参照"}{focus.genre&&" · "+focus.genre}{focus.alias&&" · "+focus.alias}</p>
     <EditionLinks ids={[focus.id]}/>
     {article&&<ArticleText passages={article} sources={data?.articleSources} link={link}/>}
     {neighborhood.length>0&&<details open={article?undefined:true} className="star-neighbors">
@@ -341,13 +358,18 @@ export function StarMap(){
   {list&&mode==="overview"&&<ul className="star-list">{all?.clusters.map(c=><li key={c.id}><button onClick={()=>openGroup(c.id)}>{sectorName(c)} <small>{c.count} 颗星</small></button></li>)}</ul>}
   {list&&browsing&&<ul className="star-list">{stars.map(s=><li key={s.id}>{link(s.id,s.name)} <small>{s.hint}</small></li>)}</ul>}
   {data&&data.total===0&&<p role="status">{mode==="path"?"六步内没有符合条件的文献路径。":"当前条件下没有记录。"}</p>}
-  {data&&(browsing||mode==="local")&&(page>0||data.total>12)&&<nav aria-label="星图分页">
+  {data&&(browsing||mode==="local"||exchange)&&(page>0||data.total>12)&&<nav aria-label="星图分页">
    <button disabled={!page} onClick={()=>navigate({...position,page:page-1},true)}>上一页</button> {page+1} / {Math.ceil(data.total/12)} <button disabled={(page+1)*12>=data.total} onClick={()=>navigate({...position,page:page+1},true)}>下一页</button>
   </nav>}
-  {records.length>0&&<section className="star-evidence"><h4>关系与出处</h4>{records.map((e,i)=><details key={[id,e.from,e.to,e.type,e.source].join("|")} open={i===selectedEvidence||undefined}>
-   <summary id={evidencePrefix+i}>{e.left.name} — {evidenceLabel(e)} → {e.right.name}</summary>
+  {records.length>0&&<section className="star-evidence" data-exchange-results={exchange||undefined}><h4>关系与出处</h4>{records.map((e,i)=><details key={[id,e.from,e.to,e.type,e.source].join("|")} open={i===selectedEvidence||undefined}>
+   <summary id={evidencePrefix+i}>
+    {exchange&&<span className="star-exchange-direction">{e.fromLanguage==="ja"?"日 → 中":"中 → 日"}</span>}
+    {e.left.name} — {evidenceLabel(e)} → {e.right.name}
+    {exchange&&<small className="star-exchange-source">{e.citation.publisher} · {e.citation.title}</small>}
+   </summary>
    <EvidenceBody edge={e}/>
-   <p className="star-routes">{e.from!==id&&link(e.from,e.left.name)}{e.to!==id&&link(e.to,e.right.name)}</p>
+   <p className="star-routes">{e.from!==id&&link(e.from,e.left.name)}{e.to!==id&&link(e.to,e.right.name)}
+    {exchange&&<a data-exchange-path href={href(pathPosition(e.from,e.to))} onClick={event=>follow(event,pathPosition(e.from,e.to))}>查看星图路径</a>}</p>
   </details>)}</section>}
   {mode==="local"&&focus&&<details className="star-book-evidence" onToggle={e=>showBooks(e.currentTarget.open)} key={id}>
    <summary>版本与书目证据</summary>

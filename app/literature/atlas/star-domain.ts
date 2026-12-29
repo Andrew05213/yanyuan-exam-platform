@@ -1,9 +1,11 @@
+import {documented} from "./documented-links.ts";
+import {exchangeIndex,relationKey} from "./exchange.ts";
 import {continuityRelations} from "./reading-continuity.ts";
 import {connectedSeriesParts,connectionRelations} from "./reading-connections.ts";
 import {regionalEntities,regionalNames,regionalRelations} from "./reading-regions.ts";
 import {entryArticles,featureArticle,passageParts} from "./star-articles.ts";
 import {entities,relations,sources,sourcesById,withEvidence} from "./network.ts";
-import {bridgePairs,createStarIndex} from "./star-index.ts";
+import {bridgePairs,createStarIndex,starPageSize} from "./star-index.ts";
 import {languageTrails} from "./language-trails.ts";
 import {expansionEntities,expansionRelations} from "./reading-expansion.ts";
 import {measureSelectedWorks} from "./selection-metrics.ts";
@@ -58,7 +60,11 @@ const available = (id:string) => {
  return kind==="作品"||kind==="译本"||kind==="作家"||kind==="流派"&&id!=="school:caodong"||
   genreStars.has(id)||curatedEvents.has(id);
 };
+// Keep the original reading sample fixed. Additional primary texts,
+// anthologies and translations must not implicitly enroll more works.
+const supplement = new Set(documented);
 const substantive = relations.filter(e=>{
+ if(supplement.has(e))return false;
  const citation = sourcesById.get(e.source);
  return available(e.from)&&available(e.to)&&
   (readingTypes.has(e.type)||e.type==="参与"&&(curatedEvents.has(e.to)||e.source.startsWith("movement:")))&&
@@ -89,6 +95,17 @@ for(const e of substantive){
  // Prefer the hand-written explanation over a repeated generic catalogue credit.
  if(!previous||previous.review!=="source-checked"&&e.review==="source-checked")related.set(key,e);
 }
+const originalStars = new Set([...related.values()].flatMap(e=>[e.from,e.to]));
+// Add only the specific records supported by the new documents. Do not
+// follow an additional author into the rest of their catalogue.
+for(const e of documented){
+ const citation=sourcesById.get(e.source);
+ const key=relationKey(e);
+ if(e.review!=="source-checked" || !e.locator?.trim() || !e.evidence.trim() ||
+    !citation?.url.startsWith("https://") || !nodeById.has(e.from) || !nodeById.has(e.to) ||
+    e.from===e.to || related.has(key)) throw Error("增补关系缺失依据或与既有关系重复 "+key);
+ related.set(key,e);
+}
 export const mainnetEdges=[...related.values()];
 const connected=new Set(mainnetEdges.flatMap(e=>[e.from,e.to]));
 const displayNames=new Map([
@@ -105,15 +122,18 @@ const displayNames=new Map([
  ["author:aozora-332","奥斯卡·王尔德"],["work:aozora-2232","快乐王子"],["work:aozora-2233","自私的巨人"],["author:nobel:645","巴勃罗·聂鲁达"],["author:nobel:615","加夫列拉·米斯特拉尔"],
 ]);
 export const mainnetNodes=entities.filter(n=>connected.has(n.id)).map(n=>{
+ if(n.kind==="作品"&&!originalStars.has(n.id))return {...n,referenceOnly:true};
  const name=displayNames.get(n.id);
  const metadata=name?{...n,name,alias:[n.name,n.alias].filter(Boolean).join(" · ")}:n;
  return connectedSeriesParts.has(n.id)?{...metadata,genre:"系列分部"}:metadata;
 });
 export const mainnetSelection=measureSelectedWorks(mainnetNodes,mainnetEdges).summary;
 const mainnetBridges=bridgePairs.filter(([, ,from,to,type])=>related.has(JSON.stringify([from,to,type])));
+const exchange=exchangeIndex(mainnetNodes,mainnetEdges,mainnetBridges,sources);
 const languageMemberships = [
  ...languageTrails.flatMap(trail=>trail.stops.map(([id])=>[id,trail.language] as const)),
  ...mainnetEdges.flatMap(e=>{
+  if(supplement.has(e)&&!["创作","传统署名","翻译"].includes(e.type))return [];
   const right = nodeById.get(e.to);
   const language = right?.originalLanguage??right?.versionLanguage??right?.language;
   return language&&language!=="und"&&nodeById.get(e.from)?.kind==="作家"?[[e.from,language] as const]:[];
@@ -135,6 +155,10 @@ for(const edge of relations){
 }
 export function queryStars(q:URLSearchParams){
  if(q.get("scope")==="catalog")return queryCatalogStars(q);
+ if(q.get("stars")==="exchange"){
+  const {total,records,exchangeTypes}=exchange.query(q,starPageSize);
+  return {total,exchangeTypes,edges:records.map(({edge,from})=>({...withEvidence(edge),fromLanguage:from}))};
+ }
  if(q.get("stars")==="evidence"){
   const id=q.get("id")??"";
   if(!connected.has(id))throw Error("主网实体不存在");
@@ -150,5 +174,5 @@ export function queryStars(q:URLSearchParams){
  if(!paragraphs)return result;
  const ids=new Set(paragraphs.flatMap(paragraph=>paragraph.sources));
  const articleSources=Object.fromEntries([...ids].map(id=>[id,sourcesById.get(id)!]));
- return {...result,articleSources,...(mode==="overview"?{selection:mainnetSelection}:{})};
+ return {...result,articleSources,...(mode==="overview"?{selection:mainnetSelection,exchangeTotal:exchange.total,exchangeTypes:exchange.exchangeTypes}:{})};
 }
