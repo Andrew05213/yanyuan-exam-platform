@@ -78,9 +78,6 @@ const SchoolTracks = {
           : '当前语种有 ' + pool.filter((q) => q.type === type).length + ' 项，筛选层级后可能减少。'
     this.syncOralCount()
   },
-  decorateOralBank() {
-    document.querySelector('#screen .page-heading')?.insertAdjacentHTML('afterend', this.selector(Hub.school))
-  },
   init() {
     try {
       const saved = JSON.parse(

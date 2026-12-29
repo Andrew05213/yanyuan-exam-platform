@@ -379,6 +379,35 @@ try{
    await until("location.hash==='#school/speit/ja' && !!document.querySelector('[data-hub=school-oral]')");
    await js("document.querySelector('[data-hub=school-oral]').click()");
    await until("document.querySelector('#hub-oral-school')?.value==='speit'");
+   assert.equal(await js('location.hash'),'#oral/speit/ja')
+   await screenshot('oral-list-'+width)
+   assert.equal(await js("document.querySelector('#hub-oral-results h2').getBoundingClientRect().bottom<innerHeight-60"),true)
+   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true)
+   await js(`(()=>{
+     const search=document.getElementById('hub-oral-query')
+     search.value='zzz-unavailable-task-zzz'
+     search.dispatchEvent(new Event('input',{bubbles:true}))
+   })()`)
+   assert.equal(await js("document.querySelector('[data-hub=random-task]').disabled && !document.querySelector('#hub-oral-results a')"),true)
+   await js(`(()=>{
+    document.querySelector('[data-oral=reset]').click()
+    const type=document.getElementById('hub-oral-type')
+    type.value='zh-en'
+    type.dispatchEvent(new Event('change',{bubbles:true}))
+    document.querySelector('#hub-oral-results a').click()
+   })()`)
+   await until("location.hash.endsWith('/ja') && !!document.querySelector('#hub-hide-source')")
+   assert.equal(await js("document.querySelector('#hub-task-timer-button').getBoundingClientRect().bottom<innerHeight"),true)
+   await screenshot('oral-task-'+width)
+   await js("document.querySelector('[data-hub=answer-phase]').click()")
+   await until("!!document.querySelector('#hub-source-panel .hub-source-content[hidden]')")
+   assert.equal(await js("document.querySelector('[data-hub=toggle-source]').getAttribute('aria-expanded')"),'false')
+   await js("document.querySelector('[data-hub=toggle-source]').click()")
+   assert.equal(await js("document.querySelector('#hub-source-panel .hub-source-content').hidden"),false)
+   await js("document.querySelector('[data-oral-go=oral-reflection]').click()")
+   assert.equal(await js("document.activeElement.id"),'oral-reflection')
+   await js("history.back()")
+   await until("location.hash==='#oral/speit/ja' && document.querySelector('#hub-oral-type')?.value==='zh-en'")
    await js("(()=>{const el=document.querySelector('#hub-oral-school');el.value='thu';el.dispatchEvent(new Event('change',{bubbles:true}))})()");
    assert.equal(await js("document.querySelector('[data-school-language=thu]').value"),'ja');
    assert.equal(await js("!!document.querySelector('[data-school-language=speit]')"),false);

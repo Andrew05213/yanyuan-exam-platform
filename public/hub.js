@@ -159,24 +159,9 @@ const Hub={
       if(p.kind!=='oral'||!Number.isSafeInteger(index)||index<0||index>=p.items.length)throw Error('未找到这项口试任务');this.renderTask(p.items[index],p.schoolId,{packetId:p.id,index,total:p.items.length,languageId:p.languageId||this.schoolById(p.schoolId).defaultLanguageId});
     }catch(error){this.errorPage(error.message);}
   },
-  renderOralBank(){
-    $('#screen').innerHTML=`<div class="page-heading page-heading--split"><div><h1>口试训练</h1><p>按学校与题型筛选，独立作答后再展开参考思路。</p></div><button class="btn primary" data-hub="random-task">随机练一道</button></div><div class="filter-panel"><div class="hub-filter-bar"><label>学校<select id="hub-oral-school">${this.schoolOptions()}</select></label><label>题型<select id="hub-oral-type"><option value="all">全部题型</option>${this.typesFor(this.school).map(t=>`<option value="${t}">${this.e(this.data.types[t])}</option>`).join('')}</select></label><label>层级<select id="hub-oral-level">${this.levelOptions()}</select></label><label class="hub-search-label">关键词<input id="hub-oral-query" type="search" placeholder="学校、题型或材料关键词"></label></div><div class="filter-foot"><p id="hub-filter-count" aria-live="polite"></p><span>口试顺序与时长为训练设置</span></div></div><section aria-labelledby="oral-results-title"><h2 id="oral-results-title" class="visually-hidden">口试任务</h2><div class="hub-task-grid" id="hub-oral-results"></div></section>`;this.filterOral();
-    SchoolTracks.decorateOralBank();
-  },
-  refreshOralTypes(){
-    const types=this.typesFor(this.school),select=$('#hub-oral-type'),last=select.value;
-    select.innerHTML='<option value="all">全部题型</option>'+types.map(type=>`<option value="${this.e(type)}">${this.e(this.data.types[type])}</option>`).join('');
-    select.value=types.includes(last)?last:'all';
-    const selected=$('#hub-oral-school').selectedOptions[0];
-    if(selected)selected.textContent=this.schoolLabel(this.schoolById(this.school));
-    this.filterOral();
-  },
-  filterOral(){
-    this.school=$('#hub-oral-school').value;const type=$('#hub-oral-type').value,level=$('#hub-oral-level').value,query=$('#hub-oral-query').value.trim().toLocaleLowerCase();
-    this.filteredItems=HubEngine.oralPool(this.data,this.school,this.languageFor(this.school)).filter(q=>(type==='all'||type===q.type)&&(level==='all'||level===q.level)&&(!query||(this.schoolById(this.school).name+' '+this.data.types[q.type]+' '+q.title+' '+q.prompt+' '+q.guide.join(' ')).toLocaleLowerCase().includes(query)));
-    $('#hub-filter-count').textContent=`找到 ${this.filteredItems.length} 项任务 · ${this.schoolById(this.school).short}`;
-    $('#hub-oral-results').innerHTML=this.filteredItems.length?this.filteredItems.map(q=>this.taskCard(q,this.school,this.languageFor(this.school))).join(''):'<div class="hub-empty">当前筛选没有匹配任务，请调整关键词或层级。</div>';
-  },
+  renderOralBank(){OralWorkspace.bank()},
+  refreshOralTypes(){OralWorkspace.refresh()},
+  filterOral(){OralWorkspace.filter()},
   renderTask(item,schoolId,run=null,loaded=null,linked=null){
     this.school=schoolId;this.activeTask=item;this.activeRun=run;
     const targetLanguageId=loaded?(loaded.payload.targetLanguageId||null):(linked?.languageId||run?.languageId||this.languageFor(schoolId));
@@ -195,7 +180,7 @@ const Hub={
     this.draft=this.drafts.get(key)
     const d=this.draft,total=this.totalScore(d.ratings),guest=!PublicApp.session.authenticated;
     if(!this.timer||this.timer.key!==key)this.timer=OralClock.open(d)
-    $('#screen').innerHTML=`<a class="back-link" href="${run?'#packet/'+run.packetId:'#oral'}">← ${run?'返回口试组合':'返回口试题库'}</a><header class="exam-header"><div><span class="eyebrow">口试训练 · ${this.e(this.data.types[item.type])}</span><h1>${this.e(item.title)}</h1><div class="meta">${this.e(item.language)} · ${this.e(item.level)}</div></div><span class="hub-cloud-state ${d.meta?'saved':'unsaved'}" id="hub-draft-state">${guest?'访客练习 · 不上传':d.meta?'已保存云端':'尚未保存'}</span></header><div class="hub-oral-layout"><div>${d.literatureWorkId&&/^[A-Za-z0-9_-]{1,100}$/.test(d.literatureWorkId)?`<div class="toolbar"><a class="btn secondary" href="/literature?work=${encodeURIComponent(d.literatureWorkId)}#reader">返回关联作品与选段</a><a class="btn secondary" href="/reading-notes">打开读书笔记</a></div>`:''}<article class="hub-panel hub-task-prompt"><span class="hub-kicker">题目</span><div class="hub-instruction">${this.e(item.prompt).replace(/\n/g,'<br>')}</div>${item.text?`<div class="hub-source-heading"><span>阅读 / 口译材料</span><button class="text-link" data-hub="toggle-source">显示 / 遮盖原文</button></div><div id="hub-source-panel" class="hub-source-panel ${item.language==='English'?'english-copy':''}"><div class="hub-mask-note">原文已遮盖，先独立作答。</div><div class="hub-source-content">${this.paragraphs(item.text)}</div></div>`:''}<div class="hub-source-note">${this.sourceLink(item)}${item.source?.note?`<br>${this.e(item.source.note)}`:''}</div></article><article class="hub-panel hub-space hub-response"><div class="section-heading"><h2>口试作答与反馈</h2></div>${this.oralAudioHTML(d)}<section class="hub-panel flow-space" aria-labelledby="hub-oral-content-title"><h3 id="hub-oral-content-title">内容质量</h3><label class="hub-field">作答转写 / 口头要点<textarea id="hub-answer" data-hub-field="answer" rows="8" placeholder="粘贴语音转写，或记录回答要点。">${this.e(d.answer)}</textarea></label><div id="hub-oral-review" ${d.answerNeedsReview?'':'hidden'}><p class="notice" role="status">请对照当前录音核对或更新作答文字，再确认用于本次批改。</p><button class="btn secondary" type="button" data-hub="confirm-oral-answer">确认使用当前文字</button></div>${AIGrading.placeholder('oral',{assessment:!d.answerNeedsReview&&d.aiAssessment?.answer===d.answer?d.aiAssessment:null})}</section><div class="hub-form-pair"><label class="hub-field">本次问题<textarea data-hub-field="reflection" rows="4" placeholder="漏译、论证或表达上的问题">${this.e(d.reflection)}</textarea></label><label class="hub-field">下次改进<textarea data-hub-field="nextStep" rows="4" placeholder="写下一条可执行的改进">${this.e(d.nextStep)}</textarea></label></div><details class="hub-reference"><summary>展开参考思路、参考回答与追问</summary>${this.referenceHTML(item)}</details></article></div><aside class="hub-oral-rail"><div class="hub-panel hub-clock-card"><div class="clock-meta"><span class="hub-kicker" id="hub-phase">准备阶段</span><span class="rail-note">训练计时</span></div><div class="hub-clock" id="hub-task-clock">${this.fmt(this.timer.remaining)}</div><p class="clock-hint">准备 ${this.fmt(item.prepSeconds)} / 作答 ${this.fmt(item.answerSeconds)}</p><div class="clock-actions"><button class="btn primary" data-hub="timer" id="hub-task-timer-button">开始准备</button><button class="btn secondary" data-hub="answer-phase">直接开始作答</button><button class="btn ghost" data-hub="finish-task">结束本题计时</button></div>${['zh-en','en-zh'].includes(item.type)?'<label class="hub-check"><input id="hub-hide-source" type="checkbox" checked>作答时遮盖原文</label>':''}</div><div class="hub-panel hub-space hub-rubric"><div class="hub-total" id="hub-total" ${total===null?'hidden':''}>${total===null?'':'历史录入分数 '+total+' / 100'}</div>${guest?'<p class="hub-form-note">计时、作答和复盘可直接使用。刷新前可导出；登录后才能保存到学习档案。</p>':'<button class="btn primary" data-hub="save-attempt" id="hub-save-attempt">保存作答与复盘</button>'}<button class="btn secondary" data-hub="attempt-export">导出当前练习</button><span id="hub-save-status" role="status" class="hub-form-note"></span><button type="button" class="btn secondary" data-hub="export-oral-original" hidden>导出本机原稿</button><button type="button" class="btn secondary" data-hub="fork-oral" hidden>另存作答，保留云端版本</button><a class="text-link" id="oral-saved-link" hidden>打开云端复盘</a><button class="btn secondary" data-hub="again-oral" hidden>再练一次</button></div>${run&&run.index+1<run.total?`<a class="btn secondary hub-next" href="#run/${run.packetId}/${run.index+1}">下一项任务 →</a>`:''}</aside></div>`;
+    OralWorkspace.task(item,schoolId,run,d,total,guest)
     this.updateTaskClock();OralAttempt.display(d);if(typeof OralCapture!=='undefined'){OralCapture.attach();OralCapture.refresh(d)}if(typeof OralAudioAnalysis!=='undefined')OralAudioAnalysis.mount(d);
   },
   languageFor(id){return typeof SchoolTracks!=='undefined'?SchoolTracks.language(id):this.schoolById(id)?.defaultLanguageId||null;},
@@ -261,7 +246,14 @@ const Hub={
     if($('#hub-hide-source'))$('#hub-hide-source').checked=t.hideSource;
     $('#hub-task-clock').textContent=this.fmt(Math.ceil(this.timerRemaining()));$('#hub-phase').textContent={idle:'尚未开始',prepare:'准备阶段',answer:'作答阶段',finished:'计时结束'}[t.phase];
     $('#hub-task-timer-button').textContent=t.running?'暂停计时':t.phase==='idle'?'开始准备':t.phase==='finished'?'计时已结束':'继续计时';$('#hub-task-timer-button').disabled=t.phase==='finished';
-    const panel=$('#hub-source-panel');if(panel)panel.classList.toggle('is-masked',!!t.manuallyMasked||(t.phase==='answer'&&t.hideSource&&['zh-en','en-zh'].includes(this.activeTask.type)&&!t.manuallyRevealed));
+    const panel=$('#hub-source-panel');
+    if(panel){
+      const masked=!!t.manuallyMasked||(t.phase==='answer'&&t.hideSource&&['zh-en','en-zh'].includes(this.activeTask.type)&&!t.manuallyRevealed)
+      panel.classList.toggle('is-masked',masked)
+      const text=panel.querySelector('.hub-source-content'),button=$('[data-hub="toggle-source"]')
+      if(text){text.hidden=masked;text.setAttribute('aria-hidden',String(masked))}
+      if(button){button.textContent=masked?'显示原文':'遮盖原文';button.setAttribute('aria-expanded',String(!masked))}
+    }
   },
   restoreWrittenTimer(){if(!this.writtenTimer||this.writtenTimer.id!==this.packet.id)this.writtenTimer={id:this.packet.id,remaining:this.packet.minutes*60,elapsed:0,running:false};this.updateWrittenClock();},
   updateWrittenClock(){if(!$('#hub-written-clock')||!this.writtenTimer)return;const w=this.writtenTimer;$('#hub-written-clock').textContent=this.fmt(Math.ceil(w.running?Math.min(w.remaining,(w.until-Date.now())/1000):w.remaining));$('#hub-written-timer-button').textContent=w.running?'暂停计时':w.remaining<=0?'计时结束':w.elapsed?'继续计时':'开始计时';$('#hub-written-timer-button').disabled=(w.remaining<=0&&!w.running)||!!this.writtenMeta||!!WrittenAttempt.current(this.packet).pending;},
@@ -317,7 +309,7 @@ const Hub={
     if(el.id==='hub-oral-school'){
       this.school=el.value;
       const box=document.querySelector('#screen .school-language-filter');
-      if(box)box.outerHTML=SchoolTracks.selector(this.school);
+      if(box)box.outerHTML=SchoolTracks.selector(this.school,false);
       this.refreshOralTypes();return;
     }
     if(['hub-oral-type','hub-oral-level'].includes(el.id))this.filterOral();
@@ -329,9 +321,9 @@ const Hub={
   input(event){const el=event.target;if(el.id==='hub-oral-query')this.filterOral();if(el.dataset.hubField&&this.draft){this.draft[el.dataset.hubField]=el.value;this.markDirty();}if(el.hasAttribute('data-hub-rating')&&this.draft){this.draft.ratings[Number(el.dataset.hubRating)]=el.value;this.markDirty();$('#hub-total').textContent=this.totalScore(this.draft.ratings)===null?'未评分':this.totalScore(this.draft.ratings)+' / 100';}},
   markDirty(){if(this.draft.aiAssessment&&(this.draft.answerNeedsReview||this.draft.aiAssessment.answer!==this.draft.answer)){this.draft.aiAssessment=undefined;document.querySelector('.ai-grading-result')?.remove();}this.draft.dirty=true;const review=$('#hub-oral-review');if(review)review.hidden=!this.draft.answerNeedsReview;if(typeof AIGrading!=='undefined')AIGrading.buttons();this.persistOralDraft(this.draft);},
   async click(event){const button=event.target.closest('[data-hub]');if(!button)return;const action=button.dataset.hub;
-    if(action==='school-studio'){TierStudio.explicit=true;navigate('studio');return;}if(action==='school-oral'){navigate('oral');return;}
+    if(action==='school-studio'){TierStudio.explicit=true;navigate('studio');return;}if(action==='school-oral'){navigate('oral/'+this.school+'/'+this.languageFor(this.school));return;}
     if(action==='school-session'){try{await this.createPacket(HubEngine.makeOral({hub:this.data,schoolId:this.school,languageId:this.languageFor(this.school)}));}catch(error){toast(error.message);}return;}
-    if(action==='random-task'){if(!this.filteredItems?.length){toast('当前筛选没有可抽取的任务。');return;}const q=HubEngine.sample(this.filteredItems,1)[0];location.hash=`task/${this.school}/${q.id}`;return;}
+    if(action==='random-task'){if(!this.filteredItems?.length){toast('当前筛选没有可抽取的任务。');return;}const q=HubEngine.sample(this.filteredItems,1)[0];location.hash=`task/${this.school}/${q.id}/${this.languageFor(this.school)}`;return;}
     if(action==='timer')this.startTimer();if(action==='answer-phase')this.answerPhase();if(action==='finish-task'){this.pauseTimer();this.timer.phase='finished';this.timer.remaining=0;this.checkpointOral();this.updateTaskClock();}
     if(action==='toggle-source'){const panel=$('#hub-source-panel');const masked=panel?.classList.contains('is-masked');this.timer.manuallyMasked=!masked;this.timer.manuallyRevealed=masked;this.updateTaskClock();}
     if(['send-oral','discard-oral','download-oral'].includes(action))return OralCapture.action(action)

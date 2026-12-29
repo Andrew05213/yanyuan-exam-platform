@@ -3,6 +3,15 @@
 // never derived from the current hash, the API response or user data.
 const StudyFeatures = (() => {
   const definitions = {
+    oralView: {
+      label: '口试训练',
+      scripts: [
+        ['oral-capture.js?v=8118b56eaff8', () => typeof OralCapture !== 'undefined'],
+        ['oral-clock.js?v=4f8856c4fbff', () => typeof OralClock !== 'undefined'],
+        ['oral-attempt.js?v=ca5c8929ffbc', () => typeof OralAttempt !== 'undefined'],
+        ['oral-workspace.js?v=8cf82b459d23', () => typeof OralWorkspace !== 'undefined'],
+      ],
+    },
     fixedView: {
       label: '模拟卷作答与复盘',
       scripts: [['fixed-workspace.js?v=7a50f90a5488', () => typeof FixedWorkspace !== 'undefined']],
