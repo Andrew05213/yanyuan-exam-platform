@@ -8,7 +8,25 @@ const mf=new Miniflare({modules:modules.map(f=>({type:'ESModule',path:path.join(
 const date=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
 async function call(user,b,extra={}){const r=await mf.dispatchFetch('https://study.test/api/study-plans'+(b?'':'?date='+date),{method:b?'POST':'GET',headers:{...(user?{'oai-authenticated-user-id':user,'oai-authenticated-user-email':user+'@qa.invalid'}:{}),...(b?{'Content-Type':'application/json'}:{}),...extra},body:b?JSON.stringify({date,...b}):undefined});return {status:r.status,body:await r.json(),cache:r.headers.get('cache-control')};}
 try{
- const db=await mf.getD1Database('DB');for(const f of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())for(const q of readFileSync('drizzle/'+f,'utf8').split('--> statement-breakpoint').map(s=>s.trim()).filter(Boolean))await db.prepare(q).run();
+ const db=await mf.getD1Database('DB');for(const f of readdirSync('drizzle').filter(f=>f.endsWith('.sql')&&f<'0036').sort())for(const q of readFileSync('drizzle/'+f,'utf8').split('--> statement-breakpoint').map(s=>s.trim()).filter(Boolean))await db.prepare(q).run();
+ const query=async(user,params)=>{
+   const r=await mf.dispatchFetch('https://study.test/api/study-plans?'+new URLSearchParams({date,...params}),{headers:{'oai-authenticated-user-id':user}})
+   return {status:r.status,body:await r.json()}
+ }
+ const record=(owner,id,stamp)=>db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind(id,owner,'error-set','pku','Group '+id,'{"raw":"unlisted body"}',stamp,stamp)
+ await record('OLDER','old-only',new Date().toISOString()).run()
+ const pre=(await call('OLDER')).body
+ const oldTask=pre.candidates.find(c=>c.sourceId==='old-only')
+ const future=new Date(Date.parse(date+'T00:00:00Z')+86400000).toISOString().slice(0,10)
+ const oldSave=await call('OLDER',{action:'reschedule',taskId:oldTask.id,due:future,rescheduleVersion:null})
+ assert.equal(oldSave.status,200,JSON.stringify(oldSave.body))
+ for(const file of readdirSync('drizzle').filter(f=>f.endsWith('.sql')&&f>='0036').sort())
+   for(const statement of readFileSync('drizzle/'+file,'utf8').split('--> statement-breakpoint').map(x=>x.trim()).filter(Boolean))await db.prepare(statement).run()
+ const after=(await call('OLDER')).body.candidates[0]
+ assert.deepEqual([after.due,after.rescheduleVersion],[future,oldSave.body.rescheduleVersion])
+ assert.equal((await db.prepare("SELECT source_id AS id FROM study_review_reschedules WHERE user_id='OLDER'").first()).id,null)
+ assert.equal((await call('OLDER',{action:'reschedule',taskId:after.id,due:date,rescheduleVersion:after.rescheduleVersion})).status,200)
+ assert.equal((await db.prepare("SELECT source_id AS id FROM study_review_reschedules WHERE user_id='OLDER'").first()).id,'old-only')
  for(const user of ['A','B'])await db.prepare("INSERT INTO entries(user_id,id,title,content,status,updated_at,review_on) VALUES(?,?,?,?,?,?,?)").bind(user,'same_note','Title '+user,'PRIVATE_BODY_'+user,'在读',new Date().toISOString(),date).run();
  assert.equal((await call(null)).status,401);
  const a=await call('A');assert.equal(a.status,200,JSON.stringify(a.body));assert.match(a.cache,/no-store/);assert.equal(a.body.candidates.length,1);assert.equal(a.body.candidates[0].title,'Title A');assert.ok(!JSON.stringify(a.body).includes('PRIVATE_BODY'));assert.ok(!JSON.stringify(a.body).includes('Title B'));const id=a.body.candidates[0].id;
@@ -58,5 +76,47 @@ try{
  const now=new Date().toISOString();await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind('error-fixture','A','error-set','pku','Review mistakes','{}',now,now).run();
  const candidate=(await call('A')).body.candidates.find(x=>x.kind==='error-review'&&x.sourceId==='error-fixture');assert.ok(candidate);assert.equal(candidate.href,'#mistake/error-fixture');assert.ok(!(await call('B')).body.candidates.some(x=>x.sourceId==='error-fixture'));
  const later=new Date(Date.parse(date+'T00:00:00Z')+3*86400000).toISOString().slice(0,10);const schedule=await call('A',{action:'reschedule',taskId:candidate.id,due:later,rescheduleVersion:null});assert.equal(schedule.status,200,JSON.stringify(schedule.body));assert.equal((await call('A')).body.candidates.find(x=>x.id===candidate.id).due,later);assert.equal((await call('B',{action:'reschedule',taskId:candidate.id,due:later,rescheduleVersion:null})).status,404);
+ {
+ // A task older than the window is looked up under the current principal, stays reachable
+ // for feedback, and returns once due even with newer unscheduled records on file.
+ const epoch='2020-10-01T12:00:00.000Z',focus='first-error'
+ await record('QUEUE',focus,epoch).run()
+ await db.batch(Array.from({length:65},(_,i)=>record('QUEUE','recent-'+i,now)))
+ const ordinary=await call('QUEUE')
+ assert.equal(ordinary.body.candidates.length,40)
+ assert.equal(ordinary.body.more.errors,true)
+ assert.equal(ordinary.body.candidates.some(s=>s.sourceId===focus),false)
+ const extraPage=await query('QUEUE',{queue:'error-review',offset:40})
+ assert.equal(extraPage.body.items.length,26)
+ assert.equal(extraPage.body.next,null)
+ const all=ordinary.body.candidates.concat(extraPage.body.items)
+ assert.equal(new Set(all.map(s=>s.id)).size,66)
+ assert.equal(JSON.stringify(all).includes('unlisted body'),false)
+ const linked=await query('QUEUE',{reviewError:focus})
+ const source=linked.body.candidates.find(s=>s.sourceId===focus)
+ assert.equal(source.href,'#mistake/'+focus)
+ assert.equal((await query('B',{reviewError:focus})).body.candidates.some(s=>s.sourceId===focus),false)
+ for(const params of [{reviewError:'..'},{queue:'private'},{queue:'note-review',offset:'-1'}])assert.equal((await query('QUEUE',params)).status,400)
+ const one={action:'reschedule',taskId:source.id,reviewError:focus,due:date,rescheduleVersion:null,requestId:crypto.randomUUID()}
+ assert.equal((await call('B',one)).status,404)
+ assert.equal((await call('QUEUE',{...one,requestId:'bad'})).status,400)
+ const receipts=await Promise.all(Array.from({length:3},()=>call('QUEUE',one)))
+ assert.deepEqual(receipts.map(r=>r.status),[200,200,200])
+ assert.equal(new Set(receipts.map(r=>r.body.rescheduleVersion)).size,1)
+ assert.equal((await call('QUEUE',{...one,due:later})).status,409)
+ assert.equal((await call('QUEUE',{...one,requestId:crypto.randomUUID()})).status,409)
+ const rediscovered=await call('QUEUE')
+ assert.equal(rediscovered.body.candidates[0].sourceId,focus)
+ const form={version:null,budgetMinutes:30,selected:[source.id],manual:[],reviewError:focus}
+ const preview=await call('QUEUE',{action:'preview',...form})
+ const saved=await call('QUEUE',{action:'save',...form,token:preview.body.token})
+ assert.equal(saved.status,200)
+ const reviewed=await call('QUEUE',{action:'feedback',taskId:source.id,status:'done',actualMinutes:15,version:saved.body.version,note:'Check',outcome:'good'})
+ assert.equal(reviewed.status,200)
+ assert.equal((await call('QUEUE')).body.candidates.find(s=>s.sourceId===focus).due,later)
+ assert.equal((await call('QUEUE',{action:'feedback',taskId:source.id,status:'done',actualMinutes:15,version:reviewed.body.version,outcome:'good'})).status,400)
+ assert.equal((await db.prepare("SELECT count(*) n FROM study_review_events WHERE user_id='QUEUE'").first()).n,1)
+ console.log('PASS: old and upgraded scheduling, direct source after 65 newer groups, second page, replay, owner isolation, one feedback event.')
+ }
  console.log('PASS: private study planner, real source, preview, budget/rest, revision race, review schedule, weekly stats, extra records, reflection and deletion.');
 }finally{await mf.dispose();}

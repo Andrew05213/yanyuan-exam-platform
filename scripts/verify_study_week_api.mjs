@@ -9,10 +9,14 @@ const date=new Date(Date.now()+8*3600000).toISOString().slice(0,10),next=new Dat
 async function call(user,b,extra={}){const r=await mf.dispatchFetch('https://study.test/api/study-plans'+(b?'':'?date='+next),{method:b?'POST':'GET',headers:{...(user?{'oai-authenticated-user-id':user,'oai-authenticated-user-email':user+'@qa.invalid'}:{}),...(b?{'Content-Type':'application/json'}:{}),...extra},body:b?JSON.stringify({date:next,...b}):undefined});return {status:r.status,body:await r.json()};}
 try{
  const db=await mf.getD1Database('DB');const migrations=readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort();const apply=async f=>{for(const q of readFileSync('drizzle/'+f,'utf8').split('--> statement-breakpoint').map(s=>s.trim()).filter(Boolean))await db.prepare(q).run();};
- for(const f of migrations.filter(f=>!f.startsWith('0022_')))await apply(f);
+ // Rehearse an actual 0021 snapshot. Later changes can depend on the
+ // review tables created in 0022 and must follow them in ledger order.
+ const boundary='0022_study_planning_completion.sql'
+ assert.ok(migrations.includes(boundary))
+ for(const f of migrations.filter(f=>f<boundary))await apply(f);
  const old={date,tasks:[{id:'migration-fixture',kind:'note-review',sourceId:'old',review:{outcome:'good',level:1,due:next,at:new Date().toISOString()}}]};
  await db.prepare("INSERT INTO study_day_plans(user_id,day,version,payload,updated_at) VALUES(?,?,?,?,?)").bind('migration-user',date,'old',JSON.stringify(old),new Date().toISOString()).run();
- for(const f of migrations.filter(f=>f.startsWith('0022_')))await apply(f);
+ for(const f of migrations.filter(f=>f>=boundary))await apply(f);
  assert.equal((await db.prepare("SELECT count(*) AS n FROM study_review_events WHERE user_id='migration-user'").first()).n,1);
  await db.prepare("DELETE FROM study_day_plans WHERE user_id='migration-user'").run();
  for(const user of ['A','B'])await db.prepare("INSERT INTO entries(user_id,id,title,content,status,updated_at,review_on) VALUES(?,?,?,?,?,?,?)").bind(user,'same_note','Title '+user,'PRIVATE_'+user,'在读',new Date().toISOString(),date).run();

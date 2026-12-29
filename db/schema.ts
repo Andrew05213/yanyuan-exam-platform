@@ -143,7 +143,8 @@ export const studyReviewEvents=sqliteTable("study_review_events",{
 
 export const studyReviewReschedules=sqliteTable("study_review_reschedules",{
  userId:text("user_id").notNull(),taskId:text("task_id").notNull(),day:text("day").notNull(),due:text("due").notNull(),version:text("version").notNull(),updatedAt:text("updated_at").notNull(),
-},t=>[primaryKey({columns:[t.userId,t.taskId]})]);
+ sourceId:text("source_id"),
+},t=>[primaryKey({columns:[t.userId,t.taskId]}),index("study_review_reschedules_source_idx").on(t.userId,t.sourceId)]);
 
 export const privateKnowledgeGraphs=sqliteTable("private_knowledge_graphs",{
  userId:text("user_id").primaryKey().notNull(),version:text("version").notNull(),payload:text("payload").notNull(),updatedAt:text("updated_at").notNull(),

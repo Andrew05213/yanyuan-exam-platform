@@ -57,6 +57,13 @@ function exercise(withRows) {
       db.exec("UPDATE entries SET folder='archive' WHERE user_id='actor-b'")
       db.prepare("INSERT INTO exam_drafts VALUES ('actor-b','p',2,?)").run(JSON.stringify({answers:{1:'A'},elapsedSeconds:20,index:0}))
     }
+    if(withRows){
+      upgrade(35)
+      db.prepare("INSERT INTO study_review_reschedules VALUES ('actor-b','error-review-old','2026-01-01','2026-01-04','old-revision',?)").run(date)
+      assert.throws(()=>upgrade(36,36),/interruption/)
+      assert.equal(db.prepare("SELECT name FROM pragma_table_info('study_review_reschedules') WHERE name='source_id'").get(),undefined)
+      assert.equal(db.prepare("SELECT version FROM study_review_reschedules").get().version,'old-revision')
+    }
     upgrade(migrations.length-1)
     upgrade(migrations.length-1)
     assert.equal(count(db,'progress'),migrations.length)
@@ -70,6 +77,9 @@ function exercise(withRows) {
       assert.ok(db.prepare('SELECT name FROM sqlite_master WHERE name=?').get(name),name)
     }
     if(!withRows) return
+    const oldSchedule=db.prepare('SELECT * FROM study_review_reschedules').get()
+    assert.deepEqual([oldSchedule.user_id,oldSchedule.due,oldSchedule.version,oldSchedule.source_id],['actor-b','2026-01-04','old-revision',null])
+    assert.ok(db.prepare("SELECT name FROM sqlite_master WHERE name='study_review_reschedules_source_idx'").get())
     const history=db.prepare('SELECT * FROM archive_records ORDER BY id').all()
     assert.deepEqual(history.map(x=>[x.id,x.owner_id,x.revision]),[
       ['old',null,7],['test-actor-a','actor-a',3],['test-actor-b','actor-b',3],
