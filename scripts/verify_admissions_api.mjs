@@ -69,6 +69,35 @@ try{
     assert.equal(school.hasSchoolHub,true);
     assert.ok(['reading','personal'].includes(school.task.type));
   }
+  const original=async user=>mf.dispatchFetch('https://study.test/api/admissions?format=original',{headers:user?{'oai-authenticated-user-id':user}:{}})
+  assert.equal((await original(null)).status,401)
+  for(const raw of ['{broken:中文','{"year":1900,"other":42}']){
+     await db.prepare("INSERT INTO admissions_plans (user_id,version,payload,updated_at) VALUES('legacy','old',?,'time')").bind(raw).run()
+     assert.equal((await call('GET','legacy')).status,422)
+     assert.equal((await call('PUT','legacy',{plan,version:null})).status,409)
+     assert.equal((await original('B')).status,404)
+     const backup=await original('legacy')
+     assert.match(backup.headers.get('cache-control'),/no-store/)
+     assert.equal((await backup.json()).payload,raw)
+     await db.prepare("DELETE FROM admissions_plans WHERE user_id='legacy'").run()
+  }
+  const init={plan,version:null,requestId:crypto.randomUUID()}
+  const replays=await Promise.all([1,2,3,4].map(()=>call('PUT','recover',init)))
+  assert.ok(replays.every(r=>r.status===200))
+  assert.equal(new Set(replays.map(r=>r.data.version)).size,1)
+  assert.equal(new Set(replays.map(r=>r.data.updatedAt)).size,1)
+  assert.equal(replays.filter(r=>r.data.replayed).length,3)
+  assert.equal((await call('PUT','recover',{...init,plan:{...plan,language:'法语'}})).status,409)
+  assert.equal((await call('PUT','recover',{...init,requestId:crypto.randomUUID()})).status,409)
+  assert.equal((await call('PUT','recover',{...init,requestId:'bad'})).status,400)
+  const revision={...init,version:replays[0].data.version,plan:{...plan,language:'英语'},requestId:crypto.randomUUID()}
+  const edited=await call('PUT','recover',revision)
+  assert.equal(edited.status,200)
+  assert.equal((await call('PUT','recover',revision)).data.version,edited.data.version)
+  assert.equal((await call('PUT','recover',init)).status,409)
+  assert.equal((await call('PUT','B',revision)).status,409)
+  assert.equal((await call('DELETE','recover',undefined,{'If-Match':edited.data.version})).status,200)
+  console.log('PASS: conditional save, request replay, changed payload rejection, stale-parent and cross-account refusals.')
   const created=await call('PUT','A',{plan,version:null,ownerId:'B'});
   assert.equal(created.status,200,JSON.stringify(created.data));
   assert.match(created.cache,/no-store/);

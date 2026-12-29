@@ -3283,3 +3283,15 @@ body{font-size:15px}
 .ai-question,.flow-mixed-question,.flow-paper-section,.ai-preview-item{min-width:0;overflow-wrap:anywhere}
 .ai-options li,.flow-mixed-question .option{min-width:0;overflow-wrap:anywhere}
 @media(max-width:640px){.ai-studio .studio-actions,.hub-written-toolbar>div{flex-wrap:wrap;gap:8px}.ai-studio .studio-actions button,.hub-written-toolbar button,.flow-mixed-question .option{min-height:44px}.flow-mixed-question textarea,.flow-mixed-question input[type=text]{max-width:100%;box-sizing:border-box}.flow-mixed-question .katex-display,.flow-paper-section .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden}.tier-stock{white-space:normal}}
+
+.admissions-workspace,.admissions-workspace > *,.admission-recovery .admissions-grid > *{min-width:0}
+.admission-overview{border-left:3px solid #69502d;padding:.75rem 1rem;background:#fffdf8}
+.admission-overview p,.admission-recovery p{overflow-wrap:anywhere;line-height:1.7;margin:.5rem 0}
+.admission-overview a,.admissions-workspace summary{cursor:pointer;font-weight:600;min-height:44px;padding:.65rem 0}
+.admission-overview a{color:#224866;text-decoration:underline;text-underline-offset:.16em}
+[data-admission-diff] li{line-height:1.7;overflow-wrap:anywhere;margin:.25rem 0}
+.admission-recovery pre{padding:.7rem;white-space:pre-wrap;overflow-wrap:anywhere;max-height:16rem;overflow:auto}
+.admission-recovery{border:2px solid #87573d;scroll-margin-top:6rem}
+.admissions-workspace .admissions-schools label{min-height:44px}
+.admissions-workspace :is(select,input):not([type=checkbox]){font-size:1rem;min-height:44px}
+.admissions-workspace .toolbar{display:flex;gap:.55rem 1rem;flex-wrap:wrap}

@@ -1,3 +1,4 @@
+import {verifyAdmissionRecovery} from './browser-admissions.mjs'
 // Run with Chromium installed, against the compiled worker and an empty private D1.
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -128,6 +129,12 @@ try{
   const {data}=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})
   await writeFile(path.join(target,name+'.png'),Buffer.from(data,'base64'))
  }
+ if(process.argv.includes('--admissions-only')){
+  for(const width of [1280,390]){
+   await send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:width===390})
+   await verifyAdmissionRecovery({base,send,js,until,screenshot,db,mf},width)
+  }
+ }else{
  async function verifyResourceIsolation(){
   guestMode=true;
   try{
@@ -1131,14 +1138,7 @@ try{
  }
  for(const width of [1280,390]){
   await send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:width===390});
-  await send('Page.navigate',{url:base+'/index.html#admissions'});
-  await until("!!document.querySelector('[name=city]')");
-  await js("document.querySelector('[name=school][value=pku]').checked=true;document.querySelector('[name=city]').value='北京';document.querySelector('[data-indicator]').value='2';document.querySelector('[data-indicator]').dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('[value=save]').click()");
-  await until("document.body.innerText.includes('方案已保存。')");
-  await js("window.__previousPage=true");await send('Page.reload');await until("!window.__previousPage");await until("document.querySelector('[data-indicator]')?.value==='2' && !!document.querySelector('a[href^=\"#task/\"]')");
-  assert.equal(await js("document.querySelector('[name=city]').value"),'北京');
-  await js("document.querySelector('.admissions-results a[href^=\"#task/\"]').click()");
-  await until("location.hash.startsWith('#task/') && !!document.querySelector('#screen h1') && !document.querySelector('.admissions-workspace')");
+  await verifyAdmissionRecovery({base,send,js,until,screenshot,db,mf},width)
   await until("document.querySelector('#hub-oral-content-title')?.textContent==='内容质量' && document.querySelector('#hub-oral-sound-title')?.textContent==='声音表现'");
   assert.equal(await js("document.querySelector('[data-ai-grade=oral]').textContent"),'按文字批改');
   assert.equal(await js("document.querySelector('[data-audio-analyze]')?.textContent"),'分析录音与转写');
@@ -2046,6 +2046,7 @@ try{
  console.log('PASS: Chromium desktop/mobile private report preview, DOCX bytes, real print-to-PDF and return navigation.');
  console.log('PASS: Chromium desktop/mobile exam text upload, parse, provenance, reviewed catalog, reload and deletion.');
  console.log('PASS: Chromium desktop/mobile admissions and study planner save, reload, reflection, delete, long-term preferences, weekly preview/save, private graph and references create, search, link, export, edit, delete, reload and navigation.');
+ }
  }
 }finally{
  try{socket?.close();await closeBrowser();}finally{
