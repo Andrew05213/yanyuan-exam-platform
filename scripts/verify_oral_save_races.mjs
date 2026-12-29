@@ -12,6 +12,9 @@ const removed = []
 let resolveSave
 const context = {
   console,
+  AbortController,
+  setTimeout,
+  clearTimeout,
   toast: (s) => messages.push(s),
   $: (s) => nodes.get(s) || null,
   PublicApp: { session: { authenticated: true, userId: 'a' } },
@@ -86,7 +89,7 @@ context.fetch = async () => ({
   ok: true,
   json: async () => ({ id: nextAudio, mime: 'audio/webm', size: 500, analysisCompatible: false }),
 })
-await hub.uploadOralBlob({ size: 500, type: 'audio/webm' }, draft)
+await hub.uploadOralBlob({ size: 500, type: 'audio/webm' }, draft, nextAudio)
 assert.equal(draft.audioId, nextAudio)
 assert.equal(draft.answer, '保存时的新修改')
 assert.equal(draft.answerNeedsReview, true)

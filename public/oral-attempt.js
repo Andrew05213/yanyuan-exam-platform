@@ -214,7 +214,11 @@ const OralAttempt = (() => {
       return
     }
     if (Hub.busy) return
-    if (Hub.oralPermissionPending || Hub.oralRecordingDraft || Hub.oralUploading) {
+    if (typeof OralCapture !== 'undefined' && OralCapture.pending(Hub.draft)) {
+      toast('请先上传或放弃本页试听片段。')
+      return
+    }
+    if (Hub.oralPermissionPending || Hub.oralRecordingDraft || Hub.oralUploading || Hub.oralDeleting) {
       toast('请先结束录音并等待上传完成，再保存练习。')
       return
     }
@@ -330,7 +334,17 @@ const OralAttempt = (() => {
   }
   async function separate() {
     const d = Hub.draft
-    if (Hub.busy || !auth() || !d || !state(d).conflict || Hub.oralRecordingDraft || Hub.oralUploading) return
+    if (
+      Hub.busy ||
+      !auth() ||
+      !d ||
+      !state(d).conflict ||
+      Hub.oralRecordingDraft ||
+      Hub.oralUploading ||
+      Hub.oralDeleting ||
+      OralCapture.pending(d)
+    )
+      return
     if (!d.answer.trim() && !d.audioId) {
       toast('请先填写作答要点或上传录音。')
       return
@@ -371,7 +385,17 @@ const OralAttempt = (() => {
   }
   function again() {
     const d = Hub.draft
-    if (!auth() || Hub.busy || !d?.meta || d.dirty || Hub.oralRecordingDraft || Hub.oralUploading) return
+    if (
+      !auth() ||
+      Hub.busy ||
+      !d?.meta ||
+      d.dirty ||
+      Hub.oralRecordingDraft ||
+      Hub.oralUploading ||
+      Hub.oralDeleting ||
+      OralCapture.pending(d)
+    )
+      return
     if (d.archiveId) {
       // Do not erase another standalone open draft when leaving an archive.
       if (
