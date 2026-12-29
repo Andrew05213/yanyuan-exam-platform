@@ -295,6 +295,22 @@ export function EditionDesk({ writable }: { writable: boolean }) {
           {writable ? (
             receipt?.pair === pair.id ? (
               <div className="ed-tools">
+                <a
+                  data-ed-study
+                  href={
+                    '/humanities?' +
+                    new URLSearchParams({
+                      parallel: '1',
+                      pair: pair.id,
+                      id: receipt.documents[0].id,
+                      revision: '1',
+                      other: receipt.documents[1].id,
+                      otherRevision: '1',
+                    })
+                  }
+                >
+                  带这两个版本开始对读
+                </a>
                 {receipt.documents.map((doc, i) => (
                   <a key={doc.id} data-ed-open={i} href={sourceLink(doc.id, doc.revision, 'p1')}>
                     打开{pair.versions[i].role} v1

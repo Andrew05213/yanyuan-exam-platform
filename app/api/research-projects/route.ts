@@ -1,4 +1,6 @@
-import {benchChange,benchView,options,sourceResolver,ref,kinds,projectGraph,type Kind} from '../../../lib/research-projects/workbench';
+import {quoteChoices} from '../../../lib/research-projects/proof';
+import {creationId,projectReceipt,sameReceipt,type ProjectReceipt} from '../../../lib/research-projects/receipt';
+import {checkArchive,benchChange,benchView,options,sourceResolver,ref,kinds,projectGraph,type Kind} from '../../../lib/research-projects/workbench';
 import {docx,markdown,printHtml} from '../../../lib/research-results/core.mjs';
 import {storage} from '../../../db/store';
 import {AccessError,fail,principal,privateHeaders,readLimitedText,sameOrigin} from '../../../lib/user-access';
@@ -17,7 +19,7 @@ const bad=()=>new AccessError('请检查项目字段。',400);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Member={userId:string;state:string;key:string};
 type Project={id:string;ownerId:string;title:string;question:string;description:string;status:string;revision:number;
-  workbench?:Awaited<ReturnType<typeof benchChange>>;members:Member[];milestones:{id:string;title:string;done:boolean}[];links:{ownerId:string;noteId:string}[]};
+  createdWith?:ProjectReceipt;lastWrite?:ProjectReceipt;workbench?:Awaited<ReturnType<typeof benchChange>>;members:Member[];milestones:{id:string;title:string;done:boolean}[];links:{ownerId:string;noteId:string}[]};
 type Row={payload:string;updatedAt:string};
 type Note={id:string;title:string};
 type LinkedNote=Note&{folder:string};
@@ -35,7 +37,7 @@ async function notes(db:Store,actor:string,offset:number,search:string){
 }
 
 function summary(project:Project,actor:string,updatedAt:string){
-  return {id:project.id,title:project.title,status:project.status,revision:project.revision,
+  return {id:project.id,title:project.title,status:project.status,revision:project.revision,...(actor===project.ownerId?{question:project.question}:{}),
     role:role(project,actor)??'invited',updatedAt};
 }
 
@@ -99,11 +101,14 @@ export async function GET(request:Request){
         if(mode==='bench-report'){
           const archived=project.workbench?.reports.find(r=>r.id===params.get('report'));
           if(!archived)throw missing();
-          const format=params.get('format');
-          if(format==='docx')return new Response(docx(archived.report).buffer as ArrayBuffer,{headers:{...privateHeaders,'Content-Type':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','Content-Disposition':'attachment; filename="wachi-research.docx"'}});
-          if(format==='markdown')return new Response(markdown(archived.report),{headers:{...privateHeaders,'Content-Type':'text/markdown; charset=utf-8','Content-Disposition':'attachment; filename="wachi-research.md"'}});
-          if(format==='print')return new Response(printHtml(archived.report),{headers:{...privateHeaders,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"}});
-          return json(archived);
+          const format=params.get('format')
+          if(!format)return json(archived)
+          const current=await checkArchive(db,actor,archived)
+          if(format==='check')return json({available:true,legacy:current!==archived.report,sources:archived.manifest?.sources.length??null})
+          if(format==='docx')return new Response(docx(current).buffer as ArrayBuffer,{headers:{...privateHeaders,'Content-Type':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','Content-Disposition':'attachment; filename="wachi-research.docx"'}});
+          if(format==='markdown')return new Response(markdown(current),{headers:{...privateHeaders,'Content-Type':'text/markdown; charset=utf-8','Content-Disposition':'attachment; filename="wachi-research.md"'}});
+          if(format==='print')return new Response(printHtml(current),{headers:{...privateHeaders,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"}});
+          throw bad();
         }
         throw bad();
       }
@@ -130,23 +135,46 @@ export async function POST(request:Request){
     const {id:actor}=principal(request);sameOrigin(request);
     const db=storage(),body=JSON.parse(await readLimitedText(request,16000)),now=new Date().toISOString();
     if(!body||typeof body!=='object'||Array.isArray(body))throw bad();
+    const stamp=await projectReceipt(actor,body)
     if(body.action==='create'){
-      const p:Project=createProject({projectId:crypto.randomUUID(),actor,title:body.title,question:body.question??'',description:body.description??''});
+      const p:Project=createProject({projectId:stamp?creationId(stamp):crypto.randomUUID(),actor,title:body.title,question:body.question??'',description:body.description??''});
       if(body.source!==undefined){
         if(!p.question.trim())throw new AccessError('请填写研究问题。',400);
         p.workbench=await benchChange(db,p,{action:'bench-attach-source',source:body.source},new URL(request.url).origin);
       }
+      if(stamp)p.createdWith=stamp
       const created=await db.prepare('INSERT INTO research_projects(id,owner_id,payload,status,revision,updated_at) SELECT ?,?,?,?,?,?'+
-        ' WHERE (SELECT count(*) FROM research_projects WHERE owner_id=?)<50')
+        ' WHERE (SELECT count(*) FROM research_projects WHERE owner_id=?)<50 ON CONFLICT(id) DO NOTHING')
         .bind(p.id,actor,JSON.stringify(p),p.status,p.revision,now,actor).run();
-      if(!created.meta.changes)throw new AccessError('每位用户最多保存 50 个研究项目。',409);
-      return json({id:p.id},201);
+      if(!created.meta.changes){
+        if(stamp){
+          const row=await db.prepare('SELECT payload,updated_at AS updatedAt FROM research_projects WHERE id=? AND owner_id=?').bind(p.id,actor).first<Row>()
+          if(row){
+            const initial=readProject(row)
+            if(sameReceipt(initial.createdWith,stamp))return json({id:initial.id,revision:initial.revision,replayed:true})
+            throw stale()
+          }
+        }
+        throw new AccessError('每位用户最多保存 50 个研究项目。',409)
+      }
+      return json({id:p.id,...(stamp?{revision:1,replayed:false}:{})},201);
     }
     const id=safeId(body.id),{project:p}=await loadProject(db,actor,id);
     const expected=body.revision;
-    if(!Number.isSafeInteger(expected)||p.revision!==expected)throw stale();
+    if(!Number.isSafeInteger(expected))throw stale()
+    const replay=(current:Project)=>current.revision===expected+1&&sameReceipt(current.lastWrite,stamp)
+    if(p.revision!==expected){
+      if(replay(p))return json({ok:true,id,revision:p.revision,replayed:true})
+      throw stale()
+    }
+    if(stamp&&p.lastWrite?.key===stamp.key)throw stale()
     const isOwner=p.ownerId===actor;
     if(!isOwner&&!role(p,actor)&&!['respond','leave'].includes(body.action))throw missing();
+    if(body.action==='inspect-evidence'){
+      if(!isOwner)throw missing()
+      const source=await sourceResolver(db,actor)(ref(body.source))
+      return json(quoteChoices(source,body.quote,body.page))
+    }
     let next:Project;
     switch(body.action){
       case 'update':
@@ -197,14 +225,22 @@ export async function POST(request:Request){
         if(!isOwner)throw missing();
         const workbench=await benchChange(db,p,body,new URL(request.url).origin);
         next={...p,workbench,revision:p.revision+1};
-        const sourceCount=new Set([...(workbench.materials??[]),...workbench.review.map(r=>r.source),...workbench.hypotheses.flatMap(h=>h.evidence.map(e=>e.source))].map(r=>JSON.stringify(r))).size;
+        const sourceCount=new Set([...(workbench.materials??[]),...workbench.review.map(r=>r.source),...workbench.hypotheses.flatMap(h=>h.evidence.flatMap(e=>e.reading?[e.source,e.reading.source]:[e.source]))].map(r=>JSON.stringify(r))).size;
         if(sourceCount>30)throw new AccessError('每个项目最多可核对 30 份不同来源。',409);
         if(new TextEncoder().encode(JSON.stringify(next)).length>850000)throw new AccessError('项目容量已满。',409);
         break;
     }
+    if(stamp)next.lastWrite=stamp
+    else delete next.lastWrite
     const result=await db.prepare('UPDATE research_projects AS p SET payload=?,status=?,revision=?,updated_at=? WHERE p.id=? AND p.revision=? AND ('+membershipScope+')')
       .bind(JSON.stringify(next),next.status,next.revision,now,id,expected,...scopeArgs(actor)).run();
-    if(!result.meta.changes)throw stale();
-    return json({ok:true,id});
+    if(!result.meta.changes){
+      if(stamp){
+        const {project:current}=await loadProject(db,actor,id)
+        if(replay(current))return json({ok:true,id,revision:current.revision,replayed:true})
+      }
+      throw stale()
+    }
+    return json({ok:true,id,...(stamp?{revision:next.revision,replayed:false}:{})});
   }catch(error){return failure(error instanceof SyntaxError?bad():error);}
 }

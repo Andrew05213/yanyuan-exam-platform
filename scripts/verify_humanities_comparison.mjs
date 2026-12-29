@@ -1,3 +1,4 @@
+import {verifyParallelStore} from './check-parallel-store.mjs'
 // Isolated compiled Worker/D1 regression for cross-language and translation comparison.
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
@@ -59,6 +60,7 @@ try{
   assert.equal((await call('other-owner',"",{...adopt,pair:'xue-er'})).status,200)
   assert.equal(await count('other-owner'),3)
   console.log('PASS: permission-checked acquisition of two public excerpts, concurrent retries, unrelated document conflict and preserved private edits.')
+ await verifyParallelStore({call,save,db})
  const source=await save("alice","source","月光原文","zh","月光照亮庭院。\n归人尚未回来。");
  const japanese=await save("alice","japanese","日文版本","ja","月明かりが庭を照らす。\n帰る人はまだ戻らない。");
  const sameLanguage=await save("alice","same-language","另一份中文文本","zh","庭院里没有月光。\n归人仍未出现。");

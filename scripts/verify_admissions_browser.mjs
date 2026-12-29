@@ -1,3 +1,9 @@
+import {verifyResearchHome} from './browser-research-home.mjs'
+import {verifyAtlasEvidence} from './browser-atlas-evidence.mjs'
+import {verifyNoteEvidence} from './browser-note-evidence.mjs'
+import {verifyIntake} from './browser-intake.mjs'
+import {verifyProjectDirectory} from './browser-projects.mjs'
+import {verifyParallelDesk} from './browser-parallel.mjs'
 import {verifyEditionDesk} from './browser-editions.mjs'
 import {verifyAdmissionRecovery} from './browser-admissions.mjs'
 // Run with Chromium installed, against the compiled worker and an empty private D1.
@@ -1080,8 +1086,8 @@ try{
   await js('document.querySelector(".dh-work ol li button").click()');
   await until('document.querySelectorAll("mark").length===2');
   assert.equal(await js('document.documentElement.scrollWidth<=innerWidth+2'),true);
-  for(const [name,bytes,reason] of [['empty.txt',[],'文件为空'],['bad.txt',[255,255],'编码无效'],['bad.docx',[80,75,0],'DOCX'],['long.txt',Array(32001).fill(65),'超过 32000']]){
-    await js(`(()=>{const input=document.querySelector('input[type=file]'),dt=new DataTransfer();dt.items.add(new File([new Uint8Array(${JSON.stringify(bytes)})],${JSON.stringify(name)}));input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  for(const [name,bytes,reason] of [['empty.txt',[],'文件为空'],['bad.txt',[255,255],'编码无效'],['bad.docx',[80,75,0],'DOCX'],['long.txt',256001,'超过 256,000']]){
+    await js(`(()=>{const input=document.querySelector('input[type=file]'),dt=new DataTransfer();dt.items.add(new File([new Uint8Array(${JSON.stringify(bytes)})${typeof bytes==='number'?'.fill(65)':''}],${JSON.stringify(name)}));input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
     await until('document.querySelector("[role=status]").textContent.includes('+JSON.stringify(reason)+')');
     assert.equal(await js('document.querySelector("#dh-original-text").value'),'月光洒落。\n月光明亮。');
   }
@@ -1114,6 +1120,10 @@ try{
   await js('Array.from(document.querySelectorAll(".dh-compare a")).find(a=>a.href.includes("passage=p2")).click()');
   await until('!!document.querySelector("#dh-source-p2")');
   assert.equal(await js('document.documentElement.scrollWidth<=innerWidth+2'),true);
+  // A long, valid file stays intact until the owner expressly saves the volumes.
+  await js(`(()=>{const input=document.querySelector('input[type=file]'),dt=new DataTransfer();dt.items.add(new File(['A'.repeat(32000)+'Z'],'boundary.txt'));input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await until("document.querySelector('#dh-original-text')?.value==='A'.repeat(32000)+'Z'&&!!document.querySelector('[data-preview-volumes]')");
+  assert.equal(await js("!!document.querySelector('[data-save-original]')"),false);
   console.log('PASS translation comparison, private graph, report and exact source passage navigation at width '+width);
  }
  // Shell viewport, navigation and preferences regression. Existing workflow tests still run below.
@@ -2086,7 +2096,15 @@ try{
  // Real controls grant user activation. Without it Chromium can skip
  // script-created history entries when returning to a document after reload.
  const researchContext={base,send,js:expression=>js(expression,true),until,screenshot,db}
+ if(!process.argv.includes('--maps-only')){
+ await verifyProjectDirectory(researchContext)
+ await verifyIntake(researchContext)
  await verifyEditionDesk(researchContext)
+ await verifyParallelDesk({...researchContext,mf})
+ await verifyNoteEvidence(researchContext)
+ }
+ await verifyAtlasEvidence(researchContext)
+ await verifyResearchHome({...researchContext,setGuest:value=>{guestMode=value}})
  assert.deepEqual([researchCalls,questionCalls],[priorResearch,priorQuestions])
 }finally{
  try{socket?.close();await closeBrowser();}finally{

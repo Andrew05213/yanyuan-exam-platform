@@ -1,3 +1,5 @@
+import {verifyVolumes} from './check-volumes.mjs'
+import {verifyOriginalIntake} from './check-original-intake.mjs'
 // Isolated compiled-worker integration, no production DB or users.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -14,6 +16,8 @@ const call=(user,query="",body)=>mf.dispatchFetch("https://study.test/api/humani
 try{
  const db=await mf.getD1Database("DB");
  for(const f of readdirSync("drizzle").filter(s=>s.endsWith(".sql")).sort())for(const sql of readFileSync("drizzle/"+f,"utf8").split("--> statement-breakpoint").map(s=>s.trim()).filter(Boolean))await db.prepare(sql).run();
+ await verifyVolumes({call,db})
+ await verifyOriginalIntake({mf,db,call})
  const upload=()=>mf.dispatchFetch("https://study.test/api/humanities?mode=original",{method:"POST",headers:{"oai-authenticated-user-id":"a","X-File-Name":"moon.txt"},body:"The moon."});
  const uploaded=await upload();assert.equal(uploaded.status,200,await uploaded.clone().text());
  const file=await uploaded.json();

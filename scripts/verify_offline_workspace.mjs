@@ -24,7 +24,7 @@ store.setItem('hezhi-admission-pending:admissions-test','private')
 queue.reconcile('other')
 assert.equal(store.getItem('hezhi-admission-pending:admissions-test'),null)
 
-const privateKeys=['hezhi-essay-v1:', 'hz-review-v1:', 'hz-essay-review:', 'yanyuan-oral-draft-v1:', 'hezhi:note:']
+const privateKeys=['hezhi-intake:', 'hezhi-project:', 'hezhi-parallel:', 'hezhi-essay-v1:', 'hz-review-v1:', 'hz-essay-review:', 'yanyuan-oral-draft-v1:', 'hezhi:note:']
 queue.reconcile('owner:a')
 for (const prefix of privateKeys) for (const scope of ['','hz-tab-draft:']) {
   store.setItem(scope+prefix+'owner%3Aa:entry','private')

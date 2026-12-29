@@ -1,0 +1,133 @@
+.relation-source,
+.relation-trace,
+.relation-save,
+.relation-editions,
+[data-domain] {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.relation-source,
+.relation-trace {
+  margin-block: 1rem;
+  padding: 1rem;
+  background: #f8f5ed;
+  color: #193348;
+  border-inline-start: 3px solid #7b5034;
+}
+.relation-source p,
+.relation-trace p {
+  margin-block: 0.5rem;
+  line-height: 1.7;
+}
+.relation-source p:empty {
+  display: none;
+}
+.relation-source a,
+.relation-trace a,
+.relation-save a,
+.relation-editions a {
+  color: #145879;
+  text-underline-offset: 0.2em;
+}
+.relation-source dl {
+  display: flex;
+  gap: 0.7rem 2rem;
+  flex-wrap: wrap;
+  padding-block: 0.65rem;
+  border-block: 1px solid #d5cbb8;
+}
+.relation-source dt,
+.relation-trace [data-walk] {
+  color: #684326;
+  font-size: 0.9rem;
+}
+.relation-source dd {
+  margin: 0;
+}
+.relation-scope {
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+.relation-trace ol {
+  padding-inline-start: 1.4rem;
+}
+.relation-trace li {
+  margin-block: 0.75rem;
+}
+.relation-trace [data-walk] {
+  display: block;
+}
+.relation-save {
+  margin-block: 1rem;
+}
+.relation-save fieldset,
+[data-domain] fieldset {
+  min-inline-size: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.relation-save label {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.7rem 0;
+}
+.relation-save :is(textarea, select),
+[data-domain] :is(select, input, button) {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.relation-save :is(textarea, select) {
+  width: 100%;
+  font: inherit;
+  padding: 0.5rem;
+}
+.relation-save pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 24rem;
+  overflow: auto;
+  font: inherit;
+}
+.relation-editions {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 0.8rem;
+}
+.relation-save summary,
+.relation-save button,
+[data-relation-record] {
+  cursor: pointer;
+  display: inline-block;
+  padding-block: 0.65rem;
+}
+.relation-save summary {
+  display: list-item;
+}
+[data-domain] .relation-filter {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  margin-block: 1rem;
+}
+[data-domain] .relation-filter label {
+  display: grid;
+  gap: 0.4rem;
+}
+[data-domain] .relation-filter :is(select, input) {
+  width: 100%;
+  min-height: 2.7rem;
+}
+[data-domain] article {
+  padding-block: 1rem;
+  border-top: 1px solid #d5cbb8;
+}
+[data-domain] button,
+.relation-save button {
+  min-block-size: 2.65rem;
+}
+[data-domain] [aria-pressed='true'] {
+  font-weight: 700;
+}

@@ -1,3 +1,4 @@
+import {researchHome} from '../../../lib/research-home'
 import {learningWindow} from '../../../lib/learning-window'
 import {storage} from "../../../db/store";
 import {fail,principal,privateHeaders} from "../../../lib/user-access";
@@ -16,6 +17,9 @@ const recordHref=(kind:string,id:string)=>"/"+({packet:"#packet/",essay:"#essay/
 export async function GET(request:Request){
  try{
   const {id:owner}=principal(request),db=storage();
+  if(new URL(request.url).searchParams.get('mode')==='research-home'){
+   return Response.json(await researchHome(db,owner),{headers:privateHeaders})
+  }
   const [noteCount,notes,textCount,texts,projectCount,projects,reportCount,reports,trainingCount,trainingRows,planCount,planRows,graph,learningRows,analysisCount,analysisRows,readingCount,readingRows,mistakeCount,materialRows,library]=await Promise.all([
    db.prepare("SELECT count(*) AS count FROM entries WHERE user_id=? AND folder='active'").bind(owner).first<{count:number}>(),
    db.prepare("SELECT id,title,updated_at AS version,work_id AS workId,coalesce(source_language,language) AS language FROM entries WHERE user_id=? AND folder='active' ORDER BY updated_at DESC,id LIMIT 9").bind(owner).all<{id:string;title:string;version:string;workId:string|null;language:string|null}>(),

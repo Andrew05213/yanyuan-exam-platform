@@ -79,7 +79,7 @@ export function resolve(raw: string, session: Session, currentPacket?: string) {
   const deep =
     scope ||
     (key === 'oral' && parts.length === 3) ||
-    ((key === 'writing' || key === 'reviews') && parts.length === 2) ||
+    ((key === 'writing' || key === 'reviews' || key === 'projects') && parts.length === 2) ||
     [
       'packet',
       'run',
@@ -109,6 +109,9 @@ export function resolve(raw: string, session: Session, currentPacket?: string) {
               : 1
   if (
     !page ||
+    (key === 'projects' &&
+      parts.length > 1 &&
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(parts[1])) ||
     (key === 'reviews' && parts[1]?.length > 90) ||
     parts.length !== length ||
     parts.slice(1).some((p) => !/^[a-zA-Z0-9_-]{1,100}$/.test(p)) ||

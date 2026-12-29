@@ -1,3 +1,6 @@
+import {createBook,bookExport} from "../../../lib/humanities/book";
+import {saveText} from "../../../lib/humanities/save-text";
+import {saveParallel,exportParallel} from "../../../lib/humanities/parallel-action";
 import {adoptEditions} from "../../../lib/humanities/adopt-editions";
 import {suggestAssociations} from "../../../lib/library-center/suggestions";
 import {identityForMaterial} from "../../literature/atlas/identity";
@@ -62,10 +65,19 @@ export async function GET(request:Request){try{
 export async function POST(request:Request){try{
   sameOrigin(request);const owner=principal(request).id,db=storage();
   if(new URL(request.url).searchParams.get("mode")==="original")return reply(await uploadOriginal(owner,request));
+  if(new URL(request.url).searchParams.get("mode")==="volumes"){
+    let book
+    try{book=JSON.parse(await readLimitedText(request,1400000))}
+    catch(e){if(e instanceof AccessError)throw e;invalid("分卷请求无效。")}
+    return reply(await createBook(owner,book))
+  }
   const raw=await readLimitedText(request,300000);
   let b;try{b=JSON.parse(raw);}catch{invalid("请求格式无效。");}
   if(!b||typeof b!=="object")invalid("请求格式无效。");
   if(b.action==="adoptEditions")return reply(await adoptEditions(owner,b));
+  if(b.action==="comparisonExport")return reply(await exportParallel(owner,b.run,b.confirm));
+  if(b.action==="comparisonSave"&&Object.hasOwn(b,"protocol"))return reply(await saveParallel(owner,b));
+  if(b.action==="exportVolumes")return reply(await bookExport(owner,b.id,b.confirm));
   if(b.action==="suggest"){
     return reply(await suggestAssociations(db,owner,field(b.title,180),field(b.body,32000,true),field(b.filename??"",180),field(b.author??"",180)));
   }
@@ -87,15 +99,7 @@ export async function POST(request:Request){try{
       if(count?.n!==noteIds.length)invalid("关联笔记已删除或不可访问。");
     }
     const metadata={noteIds,fileId:original?.id??"",filename:original?.filename??"",acquiredAt:original?.createdAt??"",domainEntity:entity,title:field(m.title,180,true),author:field(m.author,180),translator:field(m.translator??"",180),source:field(m.source,500,true),tags:field(m.tags,500),format:m.format,language:m.language==="und"?detectLanguage(body):m.language};
-    const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(body));
-    const digest=Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,"0")).join("");
-    const [,saved]=await db.batch([
-      db.prepare("INSERT OR IGNORE INTO dh_content VALUES(?,?,?)").bind(owner,digest,body),
-      db.prepare("INSERT INTO dh_text_versions SELECT ?,?,?,?,?,? WHERE (SELECT COALESCE(MAX(revision),0) FROM dh_text_versions WHERE user_id=? AND text_id=?)=?").bind(owner,id,rev+1,digest,JSON.stringify(metadata),now,owner,id,rev),
-      db.prepare("DELETE FROM dh_content WHERE user_id=? AND digest=? AND NOT EXISTS(SELECT 1 FROM dh_text_versions WHERE user_id=? AND digest=?)").bind(owner,digest,owner,digest)
-    ]);
-    if(!saved.meta.changes)throw new AccessError("原文已有新版本，请重新读取。",409);
-    return reply({id,revision:rev+1});
+    return reply(await saveText(owner,id,rev,body,metadata,b.requestId));
   }
   if(b.action==="delete"){
     const [,deleted]=await db.batch([

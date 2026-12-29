@@ -53,6 +53,7 @@ const links = [
   '#knowledge-graph',
   '#references',
   '#projects',
+  '#projects/6fb93643-6c34-41f5-8301-c021e965ecce',
   '#deep-research',
   '#research-results',
   '#library-center',

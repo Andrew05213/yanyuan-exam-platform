@@ -166,14 +166,46 @@ export function queryNetwork(q:URLSearchParams){
  if(lookup!==null){const needle=lookup.normalize("NFKC").toLowerCase(),hits=entities.filter(n=>(n.name+" "+n.alias).normalize("NFKC").toLowerCase().includes(needle)&&(!q.get("country")||n.country===q.get("country")));const page=Math.max(0,Number(q.get("page"))||0);return {nodes:hits.slice(page*30,page*30+30),total:hits.length};}
  const start=q.get("id")||"author:tagore",end=q.get("target");
  if(!byId.has(start)||end&&!byId.has(end))throw Error("实体不存在");
- const type=q.get("type");
- const edges=relations.filter(e=>(!type||type===e.type)&&(!q.get("since")||e.year!==undefined&&e.year>=Number(q.get("since"))));
- const seen=new Set([start]),queue=[{id:start,path:[] as typeof relations}],found=edges.filter(e=>e.from===start||e.to===start);
- let path:typeof relations=[];
- if(end)for(let i=0;i<queue.length;i++){const cur=queue[i];if(cur.id===end){path=cur.path;break;}if(cur.path.length>=6)continue;for(const e of edges){if((e.type==="主题对读"||e.type==="导读节点")&&!start.startsWith("guide:")&&!end.startsWith("guide:")&&type!==e.type)continue;const next=e.from===cur.id?e.to:e.to===cur.id?e.from:"";if(next&&!seen.has(next)){seen.add(next);queue.push({id:next,path:[...cur.path,e]});}}}
+ if(["recordTo","recordType","recordSource","recordYear"].some(k=>q.has(k))){
+   if(["id","recordTo","recordType","recordSource","recordYear"].some(k=>q.getAll(k).length!==1))throw Error("记录标识不完整")
+   const found=relations.filter(e=>e.from===start&&e.to===q.get("recordTo")&&e.type===q.get("recordType")&&
+     e.source===q.get("recordSource")&&String(e.year??"unknown")===q.get("recordYear"))
+   if(found.length!==1)throw Error("记录不存在或无法唯一确认")
+   return {focus:byId.get(start),total:1,edges:found.map(withEvidence)}
+ }
+ const type=q.get("type"),direction=q.get("direction")||"both"
+ if(!["both","out","in"].includes(direction))throw Error("方向无效")
+ const edges=relations.filter(e=>(!type||type===e.type)&&(!q.get("since")||e.year!==undefined&&e.year>=Number(q.get("since"))))
+ const eligible=(e:Relation,id:string)=>direction!=="in"&&e.from===id||direction!=="out"&&e.to===id
+ const found=end?[]:edges.filter(e=>eligible(e,start))
+ let path:Relation[]=[]
+ if(end){
+   // Preserve catalogue order for equal-length paths, even when reversed.
+   const adjacent=new Map<string,Relation[]>()
+   function add(id:string,edge:Relation) {
+     const list=adjacent.get(id)??[]
+     list.push(edge)
+     adjacent.set(id,list)
+   }
+   for(const edge of edges){
+     if((edge.type==="主题对读"||edge.type==="导读节点")&&!start.startsWith("guide:")&&!end.startsWith("guide:")&&type!==edge.type)continue
+     if(direction!=="in")add(edge.from,edge)
+     if(direction!=="out")add(edge.to,edge)
+   }
+   const seen=new Set([start]),queue=[{id:start,path:[] as Relation[]}]
+   for(let i=0;i<queue.length;i++){
+     const cur=queue[i]
+     if(cur.id===end){path=cur.path;break}
+     if(cur.path.length>=6)continue
+     for(const e of adjacent.get(cur.id)??[]){
+       const next=e.from===cur.id?e.to:e.from
+       if(!seen.has(next)){seen.add(next);queue.push({id:next,path:[...cur.path,e]})}
+     }
+   }
+ }
  const offset=Math.max(0,Number(q.get("page"))||0)*20;
  const selected=end?path:found.slice(offset,offset+20);
- return {focus:byId.get(start),total:end?path.length:found.length,edges:selected.map(withEvidence)};
+ return {focus:byId.get(start),...(end?{destination:byId.get(end)}:{}),total:end?path.length:found.length,edges:selected.map(withEvidence)};
 }
 
 export const sourcesById=new Map(sources.map(source=>[source.id,source]));

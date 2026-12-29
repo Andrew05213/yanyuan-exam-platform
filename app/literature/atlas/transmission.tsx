@@ -3,6 +3,7 @@ import {researchRequest} from "@/lib/research-session";
 import {useEffect,useState} from "react";
 import type {Entity,Relation,Source} from "./network";
 import {ProjectLink} from "./project-link";
+import {PathReview,RelationEvidence} from "./relation-view";
 
 type Edge = Relation & {left:Entity;right:Entity;citation:Source};
 type Snapshot = {
@@ -20,6 +21,16 @@ function Citation({source}:{source:Source}){
 }
 export function Transmission(){
  const [id,setId]=useState("tang-heian");
+ useEffect(()=>{
+   const sync=()=>{if(location.hash==="#transmission")setId(new URLSearchParams(location.search).get("route")||"tang-heian")};
+   sync();
+   window.addEventListener("popstate",sync);
+   return ()=>window.removeEventListener("popstate",sync);
+ },[]);
+ function move(next:string){
+   history.pushState(null,"","/literature?"+new URLSearchParams({route:next})+"#transmission");
+   setId(next);
+ }
  const [selected,setSelected]=useState(["work:everlasting-sorrow","work:genji"]);
  const [data,setData]=useState<Snapshot|null>(null);
  const [error,setError]=useState("");
@@ -39,8 +50,9 @@ export function Transmission(){
  return <section className="atlas-detail-panel domain-transmission" aria-busy={loading}>
    <h2>思想传播与跨文化比较</h2>
    <p role="status">{error||(loading?"读取资料…":"")}</p>
+   {error&&<a href="/literature#transmission">返回默认路径</a>}
    {data&&<>
-    <label>传播路径<select value={id} onChange={e=>setId(e.target.value)}>{data.catalog.map(r=><option key={r.id} value={r.id}>{r.title}</option>)}</select></label>
+    <label>传播路径<select value={id} onChange={e=>move(e.target.value)}>{data.catalog.map(r=><option key={r.id} value={r.id}>{r.title}</option>)}</select></label>
     {!loading&&!error&&<section aria-label="传播路径">
       <h3>{data.route.title}</h3>
       <p>{data.route.description}</p>
@@ -48,9 +60,10 @@ export function Transmission(){
         <article>
           <h4><a href={entityHref(step.left)}>{step.left.name}</a> → <a href={entityHref(step.right)}>{step.right.name}</a></h4>
           <p>{step.when} · {step.where} · {step.language}</p>
-          <details><summary>{step.method} · {step.status}</summary><p>{step.evidence}</p><Citation source={step.citation}/></details>
+          <details><summary>{step.method} · {step.status}</summary><RelationEvidence edge={step}/></details>
         </article>
       </li>)}</ol>
+      <PathReview start={data.route.steps[0].from} end={data.route.steps[data.route.steps.length-1].to} edges={data.route.steps}/>
       <ProjectLink key={data.route.id} entity={{id:data.route.id,name:data.route.title}} records={data.route.steps}/>
     </section>}
     <section aria-label="跨文化对照">
@@ -62,7 +75,7 @@ export function Transmission(){
         <div className="domain-columns">{data.selected.map(item=><article key={item.entity.id}><h4><a href={entityHref(item.entity)}>{item.entity.name}</a></h4>
          <p>{item.background}</p><p>{item.form}</p><Citation source={item.citation}/></article>)}</div>
         <h4>可比较的主题</h4><p>{data.commonThemes.join("、")||"目前未编目共同主题。"}</p>
-        <h4>具备文献依据的联系</h4>{data.documentedLinks.length?data.documentedLinks.map(e=><article key={e.from+e.to+e.type}><p>{e.left.name} → {e.right.name} · {e.type} · {e.status}</p><p>{e.evidence}</p><Citation source={e.citation}/></article>):<p>当前目录没有收录所选作品之间的直接联系。</p>}
+        <h4>具备文献依据的联系</h4>{data.documentedLinks.length?data.documentedLinks.map(e=><article key={e.from+e.to+e.type}><p>{e.left.name} → {e.right.name} · {e.type} · {e.status}</p><RelationEvidence edge={e}/></article>):<p>当前目录没有收录所选作品之间的直接联系。</p>}
       </>}
     </section>
    </>}
