@@ -1,3 +1,4 @@
+import {verifyEditionDesk} from './browser-editions.mjs'
 import {verifyAdmissionRecovery} from './browser-admissions.mjs'
 // Run with Chromium installed, against the compiled worker and an empty private D1.
 import assert from 'node:assert/strict';
@@ -131,6 +132,7 @@ try{
   const {data}=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})
   await writeFile(path.join(target,name+'.png'),Buffer.from(data,'base64'))
  }
+ if(!process.argv.includes('--research-only')){
  if(process.argv.includes('--admissions-only')){
   for(const width of [1280,390]){
    await send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:width===390})
@@ -2079,6 +2081,11 @@ try{
  console.log('PASS: Chromium desktop/mobile admissions and study planner save, reload, reflection, delete, long-term preferences, weekly preview/save, private graph and references create, search, link, export, edit, delete, reload and navigation.');
  }
  }
+ }
+ const priorResearch=researchCalls,priorQuestions=questionCalls
+ const researchContext={base,send,js,until,screenshot,db}
+ await verifyEditionDesk(researchContext)
+ assert.deepEqual([researchCalls,questionCalls],[priorResearch,priorQuestions])
 }finally{
  try{socket?.close();await closeBrowser();}finally{
   app.closeAllConnections();app.close();
