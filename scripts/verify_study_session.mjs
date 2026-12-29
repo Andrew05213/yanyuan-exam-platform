@@ -11,6 +11,7 @@ const storage = {
 const practice = vm.createContext({structuredClone, Date, console})
 const loader = vm.runInContext(source('practice-storage.js') + '\nPracticeStorage', practice)
 vm.runInContext(source('study-scoring.js'), practice)
+vm.runInContext(source('fixed-attempts.js'), practice)
 vm.runInContext(source('app.js').replace(/boot\(\);\s*$/, ''), practice)
 practice.sample = JSON.parse(source('bank.json'))
 const normalize = vm.runInContext('bank=sample;cleanBackup', practice)

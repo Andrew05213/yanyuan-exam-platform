@@ -220,6 +220,32 @@ try{
     await send('Page.reload');
     await until("!window.__previousGuestPage && !!document.querySelector('#guest-writing-answer')");
     assert.equal(await js("document.querySelector('#guest-writing-answer').value"),'');
+    const paperId=width===390?'math-a':'english-a'
+    await js(nav('library'))
+    await until(`!!document.querySelector('[data-open="${paperId}"]')`)
+    await js(`document.querySelector('[data-open="${paperId}"]').click()`)
+    await until("!!document.querySelector('#timer-button')")
+    await js("document.querySelector('#timer-button').click();document.querySelector('input[data-question]').click()")
+    assert.equal(await js("getState(currentPaper.id).startAt!=null && JSON.parse(localStorage.getItem(KEY)).papers[currentPaper.id].startAt===null"),true)
+    await js("document.querySelector('#timer-button').click();document.querySelector('[data-action=submit]').click()")
+    await until("!!document.querySelector('.score-box')")
+    const previous=await js("practice.attempts.filter(a=>a.paperId===currentPaper.id)")
+    assert.equal(previous.length,1)
+    await js('window.__beforeFixedReload=true')
+    await send('Page.reload')
+    await until("!window.__beforeFixedReload && !!document.querySelector('.score-box')")
+    await js("document.querySelector('[data-action=submit]').click();document.querySelector('[data-action=reset]').click()")
+    await until("document.querySelector('#confirm-dialog').open")
+    await js("document.querySelector('#confirm-dialog [value=confirm]').click()")
+    await until("!document.querySelector('.score-box') && !document.querySelector('input[data-question]:checked')")
+    await js("document.querySelector('input[data-question]').click();document.querySelector('[data-action=submit]').click()")
+    const after=await js("practice.attempts.filter(a=>a.paperId===currentPaper.id)")
+    assert.equal(after.length,2)
+    assert.deepEqual(after[0],previous[0])
+    assert.deepEqual(after[0].answers,after[1].answers)
+    assert.notEqual(after[0].attemptId,after[1].attemptId)
+    assert.equal(await js("document.querySelector('#timer-button').disabled"),true)
+    console.log('PASS: fixed-paper reload, same receipt, new identical redo, original preserved at width '+width)
     for(const hash of ['saved','essay/qa-private-record','attempt/qa-private-record','packet/qa-private-record']){
      await js(nav(hash));
      await until("document.querySelector('#screen .empty-state')?.textContent.includes('登录后保存和查看自己的学习记录')");
@@ -412,6 +438,50 @@ try{
    assert.deepEqual(await js("TierStudio.config.rows"),sections);
    await js("history.back()");
    await until("location.hash==='#saved' && !!document.querySelector('#flow-archive-results')");
+   if(width===1280){
+     await js("location.hash='#paper/math-a'")
+     await until("!!document.querySelector('input[data-question]')")
+     await js("document.querySelector('input[data-question]').click();location.hash='#saved'")
+     await until("!!document.querySelector('[data-hub=backup-legacy]')")
+     await js(`(()=>{
+       const request=window.fetch
+       window.fetch=async (url,opts)=>{
+         const response=await request(url,opts)
+         if(String(url)==='/api/archive'&&opts?.method==='POST'&&response.status===201&&JSON.parse(opts.body).kind==='legacy-backup'){
+          window.fetch=request
+          window.__receipt=(await response.json()).record.id
+          return Response.json({error:'演练回执丢失'},{status:504})
+         }
+         return response
+       }
+       document.querySelector('[data-hub=backup-legacy]').click()
+     })()`)
+     await until("!!window.__receipt && !document.querySelector('[data-hub=backup-legacy]').disabled")
+     const backupId=await js('window.__receipt')
+     assert.equal(await js("Object.keys(sessionStorage).filter(k=>k.startsWith('hz-archive-request-v1:')).some(k=>sessionStorage.getItem(k).includes('answers'))"),false)
+     await send('Page.reload')
+     await until("!window.__receipt && !!document.querySelector('[data-hub=backup-legacy]')")
+     await js("document.querySelector('[data-hub=backup-legacy]').click()")
+     await until("!Object.keys(sessionStorage).some(k=>k.startsWith('hz-archive-request-v1:')) && !!document.querySelector('#flow-archive-results')")
+     await js("void Hub.api('?kind=legacy-backup').then(x=>window.__backupRows=x.records)")
+     await until("!!window.__backupRows && !!document.querySelector('#flow-archive-results a[href*=legacy-backup]')")
+     const backups=await js("window.__backupRows")
+     assert.deepEqual(backups.map(r=>[r.id,r.revision]),[[backupId,1]])
+     await js(`document.querySelector('#flow-archive-results a[href="#attempt/${backupId}"]').click()`)
+     await until("!!document.querySelector('[data-hub=download-legacy]')")
+     assert.equal(await js("Hub.loadedLegacy.payload.papers['math-a'].answers['1']"),'A')
+     await js(`(()=>{
+       const original=URL.createObjectURL, click=HTMLAnchorElement.prototype.click
+       try{
+         URL.createObjectURL=blob=>{blob.text().then(text=>window.__legacyJSON=text);return original.call(URL,blob)}
+         HTMLAnchorElement.prototype.click=function(){window.__legacyFile=this.download}
+         document.querySelector('[data-hub=download-legacy]').click()
+       }finally{URL.createObjectURL=original;HTMLAnchorElement.prototype.click=click}
+     })()`)
+     await until("!!window.__legacyJSON && !!window.__legacyFile")
+     assert.equal(await js("window.__legacyFile.endsWith('.json')&&PracticeStorage.decode(window.__legacyJSON,cleanBackup).papers['math-a'].answers['1']==='A'"),true)
+     console.log('PASS: lost cloud backup receipt, page reload, exact replay and original version download.')
+   }
    await js("location.hash='#task/missing/no-such-item'");
    await until("document.getElementById('screen').textContent.includes('没有找到这份学习资料')");
    if(width===1280){

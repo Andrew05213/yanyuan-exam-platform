@@ -14,6 +14,8 @@ const suites=[
  'verify_study_features_loader.mjs',
  'verify_study_scoring.mjs',
  'verify_app.mjs',
+ 'verify_fixed_attempts.mjs',
+ 'verify_archive_intent.mjs',
  'verify_hub.mjs',
  'verify_workflows.mjs',
  'verify_difficulty.mjs',
