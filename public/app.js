@@ -14,31 +14,42 @@ function persist(snapshot=practice){
   if(!StudySession.current())return false;
   try{
     if(!practiceStore)throw Error('记录尚未打开');
-    practiceStore.save(snapshot);storageAvailable=true;return true;
+    practiceStore.save(currentPaper&&snapshot.papers[currentPaper.id]?.startAt!=null
+      ?FixedAttempts.snapshot(snapshot,allPapers()):snapshot);
+    storageAvailable=true;return true;
   }catch{
     storageAvailable=false;toast(practiceStore?.warning||'当前浏览器无法保存，请导出练习记录备份。');return false;
   }
 }
-function getState(id){if(!practice.papers[id])practice.papers[id]={answers:{},elapsed:0,startAt:null};return practice.papers[id]}
-function elapsed(s){return s.elapsed+(s.startAt?(Date.now()-s.startAt)/1000:0)}
-function pause(s){if(s.startAt){s.elapsed=elapsed(s);s.startAt=null}}
-function pauseAll(){if(!practiceStore)return;Object.values(practice.papers).forEach(pause);persist()}
-function cleanBackup(raw){
-  if(!raw||raw.schema!==1||typeof raw.papers!=='object'||!Array.isArray(raw.attempts))throw Error('不支持的记录格式');
-  const out={schema:1,papers:{},attempts:[]};
+function getState(id){
+  return practice.papers[id]??=FixedAttempts.empty(allPapers().find(p=>p.id===id))
+}
+function pauseAll(){
+  if(!practiceStore)return;
   for(const p of allPapers()){
-    const st=raw.papers[p.id];if(!st)continue;
-    out.papers[p.id]={answers:{},elapsed:Number.isFinite(st.elapsed)?Math.max(0,Math.min(st.elapsed,360000)):0,startAt:null};
-    const valid=new Set(allQuestions(p).map(q=>String(q.id)));
-    if(st.answers&&typeof st.answers==='object')for(const [id,a] of Object.entries(st.answers))if(valid.has(id)&&['A','B','C','D'].includes(a))out.papers[p.id].answers[id]=a;
+    const state=practice.papers[p.id];
+    if(state)FixedAttempts.pause(state,p);
   }
-  for(const r of raw.attempts){
-    const p=allPapers().find(p=>p.id===r.paperId);if(!p||typeof r.date!=='string'||isNaN(Date.parse(r.date))||!r.answers)continue;
-    const qs=allQuestions(p),answers={};for(const q of qs)if(['A','B','C','D'].includes(r.answers[q.id]))answers[q.id]=r.answers[q.id];
-    const {score,correct}=StudyScoring.gradeFixed(qs,answers);
-    out.attempts.push({paperId:p.id,date:r.date,answers,score,correct,answered:Object.keys(answers).length,elapsed:Number.isFinite(r.elapsed)?Math.max(0,Math.min(r.elapsed,360000)):0});
-  }
-  return out;
+  persist()
+}
+function cleanBackup(raw){return FixedAttempts.normalize(raw,allPapers())}
+function fixedSaveNotice(){
+  const el=$('#fixed-storage')
+  if(!el)return
+  el.textContent=storageAvailable?'保存在本机 · 可导出备份':practiceStore?.warning||'仅此页可用，请先导出备份。'
+  el.classList.toggle('flow-warning',!storageAvailable)
+}
+function tickFixedPaper(){
+  if(!currentPaper||!StudySession.current())return;
+  const state=getState(currentPaper.id)
+  if(state.startAt==null)return
+  const value=FixedAttempts.elapsed(state)
+  if(value>=FixedAttempts.seconds(currentPaper)){
+    FixedAttempts.pause(state,currentPaper)
+    persist()
+    toast(currentPaper.duration+' 分钟计时结束，可提交核对。')
+  }else if(Math.floor(value)%5===0)persist()
+  updateLive()
 }
 function initializePractice(){
   try{
@@ -46,8 +57,7 @@ function initializePractice(){
     if(practiceStore.value)practice=practiceStore.value;
     if(practiceStore.warning){storageAvailable=false;toast(practiceStore.warning);}
   }catch{storageAvailable=false;}
-  // Stop the timer at the last persisted checkpoint after a browser was closed.
-  for(const s of Object.values(practice.papers))s.startAt=null;
+
 }
 function init(){
   document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.view)));
@@ -59,8 +69,13 @@ function init(){
   $('#import-file').addEventListener('change',importBackup);
   window.addEventListener('hashchange',route);
   window.addEventListener('pagehide',pauseAll);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&currentPaper){const s=getState(currentPaper.id);if(s.startAt){pause(s);persist();updateLive()}}});
-  setInterval(()=>{if(currentPaper){const s=getState(currentPaper.id);if(s.startAt){if(elapsed(s)>=3600){pause(s);s.elapsed=3600;persist();toast('60 分钟计时结束，可提交核对。')}updateLive();if(Math.floor(elapsed(s))%5===0){const snap=structuredClone(practice);const t=snap.papers[currentPaper.id];t.elapsed=elapsed(s);t.startAt=null;persist(snap)}}}},1000);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden&&currentPaper){
+      const state=getState(currentPaper.id)
+      if(state.startAt!=null){FixedAttempts.pause(state,currentPaper);persist();updateLive()}
+    }
+  });
+  setInterval(tickFixedPaper,1000);
   if(typeof WorkTabs!=='undefined')WorkTabs.init();
   route();
 }
@@ -112,8 +127,8 @@ function renderSectionNavigation(view){
 }
 function paperCard(p,index){
   const cls=p.subject==='数学'?'math':p.subject==='英语'?'english':'chinese';
-  const answered=Object.keys(getState(p.id).answers).length;
-  return `<article class="paper-card ${cls}"><span class="paper-number">${String(index+1).padStart(2,'0')}</span><div class="paper-card-head"><span class="card-eyebrow">${escapeHTML(p.en)}</span><span class="version-pill">v${escapeHTML(p.version)}</span></div><div class="paper-card-body"><h2>${escapeHTML(p.subject)}<span>模拟卷 A</span></h2><p class="card-subtitle">${escapeHTML(p.subtitle)}</p><div class="card-metrics"><span><b>${p.count}</b> 题</span><span><b>100</b> 分</span><span><b>60</b> 分钟</span>${answered?`<span class="is-progress">已答 ${answered} 题</span>`:''}</div></div><div class="card-actions"><button class="btn primary" data-open="${escapeHTML(p.id)}">${answered?'继续作答':'开始作答'}</button>${p.studentPdf?`<a class="btn secondary" href="${escapeHTML(p.studentPdf)}" download>下载 PDF</a>`:`<a class="btn secondary" href="sources/chinese-literary-reference.docx" download>参考卷与解析</a>`}</div></article>`;
+  const answered=Object.keys(practice.papers[p.id]?.answers||{}).length;
+  return `<article class="paper-card ${cls}"><span class="paper-number">${String(index+1).padStart(2,'0')}</span><div class="paper-card-head"><span class="card-eyebrow">${escapeHTML(p.en)}</span><span class="version-pill">v${escapeHTML(p.version)}</span></div><div class="paper-card-body"><h2>${escapeHTML(p.subject)}<span>模拟卷 A</span></h2><p class="card-subtitle">${escapeHTML(p.subtitle)}</p><div class="card-metrics"><span><b>${p.count}</b> 题</span><span><b>100</b> 分</span><span><b>${p.duration}</b> 分钟</span>${answered?`<span class="is-progress">已答 ${answered} 题</span>`:''}</div></div><div class="card-actions"><button class="btn primary" data-open="${escapeHTML(p.id)}">${answered?'继续作答':'开始作答'}</button>${p.studentPdf?`<a class="btn secondary" href="${escapeHTML(p.studentPdf)}" download>下载 PDF</a>`:`<a class="btn secondary" href="sources/chinese-literary-reference.docx" download>参考卷与解析</a>`}</div></article>`;
 }
 function renderLibrary(){
   $('#screen').innerHTML=`<div class="page-heading page-heading--split"><div><h1>三科模拟卷</h1><p>按 100 分、60 分钟完成自测；每题附参考答案与解析。</p></div><div class="page-actions"><a class="btn secondary" href="downloads/all-student.pdf" download>三科学生卷</a><a class="btn secondary" href="downloads/all-answers.pdf" download>答案解析</a></div></div><div class="library-strip"><span><strong>03</strong>科目</span><span><strong>95</strong>题</span><span><strong>100</strong>分 / 科</span><span><strong>60</strong>分钟 / 科</span><button class="link-button" data-action="blueprint">查看题型蓝图</button></div><div class="paper-grid">${bank.papers.map(paperCard).join('')}</div><div class="below-grid"><article class="info-card"><span class="info-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 9V4h10v5M6 18H4v-6h16v6h-2M8 14h8v7H8z"/></svg></span><div><h3>整套打印</h3><p>学生卷与答案解析独立成册，便于限时完成后集中订正。</p><a class="text-link" href="downloads/all-student.pdf" download>下载旧版三科学生卷</a><a class="text-link" href="downloads/all-answers.pdf" download>下载旧版答案解析</a></div></article><article class="info-card"><span class="info-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z"/></svg></span><div><h3>原始依据</h3><p>上传样卷与题型结构均保留版本记录，可随时回溯。</p><a class="text-link" href="#sources">查看原始样卷</a><a class="text-link" href="#blueprint">查看题型蓝图</a></div></article></div><details class="help-note"><summary>版本与记录说明</summary><p>语文默认使用文学素养提升版，采用一篇中国、一篇外国作家的真实节选；题型依据上传的“笔试预测题”，难度尚未经实测等值。</p><p>在线练习记录保存在本浏览器，可随时导出备份。</p></details>`;
@@ -158,23 +173,29 @@ function questionHTML(q,p,sec){
 function renderPaper(){
   const p=currentPaper,s=getState(p.id),qs=allQuestions(p),answered=Object.keys(s.answers).length;
   const currentScore=s.submitted;
-  $('#screen').innerHTML=`<button class="back-link" data-action="library">← 三科模拟卷</button><header class="exam-header"><div><span class="eyebrow">${escapeHTML(p.subject)} · 模拟卷 A</span><h1>${escapeHTML(p.title)}</h1><div class="meta">${p.count} 道单选题 · 100 分 · 60 分钟 · v${escapeHTML(p.version)}</div></div><div class="pdf-links">${p.studentPdf?`<a class="btn secondary" href="${escapeHTML(p.studentPdf)}" download>下载学生卷</a><a class="btn secondary" href="${escapeHTML(p.answerPdf)}" download>下载答案解析</a>`:`<a class="btn secondary" href="sources/chinese-literary-reference.docx" download>下载参考卷（含答案）</a>`}</div></header><div class="exam-layout"><div class="exam-body"><details class="exam-brief" open><summary>本卷说明</summary><p>${escapeHTML(p.intro)}</p></details>${p.archived?`<div class="notice">${escapeHTML(p.archiveNote||'这是旧版语文卷，现代文为 AI 生成。')} <button class="text-link" data-open="chinese-a-literary">打开文学素养提升版</button></div>`:''}${p.sections.map(sec=>`<section class="exam-section"><div class="exam-section-head"><h2 class="exam-section-title">${sec.title}</h2><p class="exam-section-desc">${sec.description}</p></div>${sec.blocks.map(b=>reading(b,p)+b.questions.map(q=>questionHTML(q,p,sec)).join('')).join('')}</section>`).join('')}<p class="archive-note">题目与解析为训练材料；作答记录保存在本浏览器，可导出备份。</p></div><aside class="exam-rail" aria-label="作答工具">${currentScore?`<div class="score-box"><span class="rail-label">上次提交</span><div><strong>${currentScore.score}</strong><small>/ 100</small></div><p>答对 ${currentScore.correct}/${qs.length} · 未答 ${qs.length-currentScore.answered} 题</p></div>`:''}<div class="timer-card"><div class="timer-head"><span class="rail-label">限时练习</span><span class="rail-note">60:00</span></div><div id="timer" class="time-value">60:00</div><button class="btn secondary" data-action="timer" id="timer-button">开始计时</button><div class="progress-text"><span id="progress-label">已答 ${answered}/${qs.length}</span><span id="progress-percent">${Math.round(answered/qs.length*100)}%</span></div><div class="progress-bar" aria-hidden="true"><span id="progress-fill" style="width:${answered/qs.length*100}%"></span></div></div><div class="navigator"><div class="rail-label">题目导航</div><div class="question-nav">${qs.map(q=>navButton(q,s)).join('')}</div><label class="wrong-toggle"><input id="wrong-only" type="checkbox" ${wrongOnly?'checked':''} ${!showAnswers?'disabled':''}>仅看错题与未答</label></div><div class="rail-actions"><button class="btn primary" data-action="submit">提交并计分</button><button class="btn secondary" data-action="answers">${showAnswers?'隐藏答案解析':'查看答案解析'}</button><button class="btn ghost" data-action="reset">重新作答</button></div><p class="rail-help">离开页面时自动暂停计时。</p></aside></div>`;
+  $('#screen').innerHTML=`<button class="back-link" data-action="library">← 三科模拟卷</button><header class="exam-header"><div><span class="eyebrow">${escapeHTML(p.subject)} · 模拟卷 A</span><h1>${escapeHTML(p.title)}</h1><div class="meta">${p.count} 道单选题 · 100 分 · ${p.duration} 分钟 · v${escapeHTML(p.version)}</div></div><div class="pdf-links">${p.studentPdf?`<a class="btn secondary" href="${escapeHTML(p.studentPdf)}" download>下载学生卷</a><a class="btn secondary" href="${escapeHTML(p.answerPdf)}" download>下载答案解析</a>`:`<a class="btn secondary" href="sources/chinese-literary-reference.docx" download>下载参考卷（含答案）</a>`}</div></header><div class="exam-layout"><div class="exam-body"><details class="exam-brief" open><summary>本卷说明</summary><p>${escapeHTML(p.intro)}</p></details>${p.archived?`<div class="notice">${escapeHTML(p.archiveNote||'这是旧版语文卷，现代文为 AI 生成。')} <button class="text-link" data-open="chinese-a-literary">打开文学素养提升版</button></div>`:''}${p.sections.map(sec=>`<section class="exam-section"><div class="exam-section-head"><h2 class="exam-section-title">${sec.title}</h2><p class="exam-section-desc">${sec.description}</p></div>${sec.blocks.map(b=>reading(b,p)+b.questions.map(q=>questionHTML(q,p,sec)).join('')).join('')}</section>`).join('')}<p class="archive-note">题目与解析为训练材料；作答记录保存在本浏览器，可导出备份。</p></div><aside class="exam-rail" aria-label="作答工具">${currentScore?`<div class="score-box"><span class="rail-label">上次提交</span><div><strong>${currentScore.score}</strong><small>/ 100</small></div><p>答对 ${currentScore.correct}/${qs.length} · 未答 ${qs.length-currentScore.answered} 题</p></div>`:''}<div class="timer-card"><div class="timer-head"><span class="rail-label">限时练习</span><span class="rail-note">${formatDuration(FixedAttempts.seconds(p))}</span></div><div id="timer" class="time-value">${formatDuration(FixedAttempts.seconds(p))}</div><button class="btn secondary" data-action="timer" id="timer-button">开始计时</button><div class="progress-text"><span id="progress-label">已答 ${answered}/${qs.length}</span><span id="progress-percent">${Math.round(answered/qs.length*100)}%</span></div><div class="progress-bar" aria-hidden="true"><span id="progress-fill" style="width:${answered/qs.length*100}%"></span></div></div><div class="navigator"><div class="rail-label">题目导航</div><div class="question-nav">${qs.map(q=>navButton(q,s)).join('')}</div><label class="wrong-toggle"><input id="wrong-only" type="checkbox" ${wrongOnly?'checked':''} ${!showAnswers?'disabled':''}>仅看错题与未答</label></div><div class="rail-actions"><button class="btn primary" data-action="submit">提交并计分</button><button class="btn secondary" data-action="answers">${showAnswers?'隐藏答案解析':'查看答案解析'}</button><button class="btn ghost" data-action="reset">重新作答</button></div><p id="fixed-storage" class="rail-help" role="status"></p><button class="text-link" data-action="export">导出练习备份</button><p class="rail-help">离开页面时自动暂停计时。</p></aside></div>`;
   updateLive();
   QualityUI.decorate();
 }
 function navButton(q,s){const a=s.answers[q.id];return `<button class="q-nav ${a?'answered':''} ${showAnswers&&a?(a===q.answer?'good':'bad'):''}" data-jump="${q.id}" aria-label="跳到第 ${q.id} 题${a?'，已选 '+a:''}">${q.id}</button>`}
 function formatDuration(seconds){const m=Math.floor(seconds/60),s=Math.floor(seconds%60);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')}
 function updateLive(){
-  if(!currentPaper)return;const s=getState(currentPaper.id),rem=Math.max(0,3600-elapsed(s));
+  if(!currentPaper)return;const s=getState(currentPaper.id),rem=Math.ceil(Math.max(0,FixedAttempts.seconds(currentPaper)-FixedAttempts.elapsed(s)));fixedSaveNotice();
   if($('#timer')){$('#timer').textContent=formatDuration(rem);$('#timer').classList.toggle('ended',rem===0)}
-  if($('#timer-button'))$('#timer-button').textContent=s.startAt?'暂停计时':s.elapsed?'继续计时':'开始计时';
+  if($('#timer-button')){
+    $('#timer-button').disabled=!!s.submitted||rem===0
+    $('#timer-button').textContent=s.submitted?'本次已交卷':rem===0?'计时已结束':s.startAt!=null?'暂停计时':s.elapsed?'继续计时':'开始计时'
+  }
   const n=Object.keys(s.answers).length,N=currentPaper.count;
   if($('#progress-label'))$('#progress-label').textContent=`已答 ${n}/${N}`;
   if($('#progress-percent'))$('#progress-percent').textContent=Math.round(n/N*100)+'%';
   if($('#progress-fill'))$('#progress-fill').style.width=n/N*100+'%';
 }
 function answer(id,letter){
-  const s=getState(currentPaper.id);s.answers[id]=letter;if(s.submitted){delete s.submitted;toast('选项已修改，可再次提交核对。')}
+  if(!currentPaper||!StudySession.current())return
+  const s=getState(currentPaper.id),submitted=!!s.submitted
+  if(!FixedAttempts.edit(s,id,letter))return
+  if(submitted)toast('已保留上次提交，修改后的答案会记为新一次练习。')
   persist();updateLive();
   const q=allQuestions(currentPaper).find(q=>q.id===Number(id));
   const card=document.getElementById('q-'+currentPaper.id+'-'+id);
@@ -183,20 +204,25 @@ function answer(id,letter){
   const scoreBox=document.querySelector('.score-box');if(scoreBox)scoreBox.remove();
 }
 function submit(){
+  if(!currentPaper||!StudySession.current())return
   const p=currentPaper,s=getState(p.id),qs=allQuestions(p);if(!Object.keys(s.answers).length){toast('请先完成至少一道题，再提交计分。');return}
-  pause(s);
-  const {answered,correct,score}=StudyScoring.gradeFixed(qs,s.answers);
-  const record={paperId:p.id,date:new Date().toISOString(),answers:{...s.answers},score,correct,answered,elapsed:s.elapsed};
-  // Repeated submission without changing any answer does not create a duplicate.
-  const last=practice.attempts[practice.attempts.length-1];
-  if(!last||last.paperId!==p.id||JSON.stringify(last.answers)!==JSON.stringify(record.answers))practice.attempts.push(record);
-  s.submitted={score,correct,answered};persist();showAnswers=true;renderPaper();window.scrollTo({top:0,behavior:'smooth'});toast(`得分 ${score}/100，未答 ${qs.length-answered} 题按 0 分计。`);
+  let result;
+  try{result=FixedAttempts.submit(practice,p,qs)}catch(error){toast(error.message);return}
+  const saved=persist()
+  showAnswers=true;renderPaper();window.scrollTo({top:0,behavior:'instant'});
+  if(saved)toast(`得分 ${result.score}/100，未答 ${qs.length-result.answered} 题。`)
 }
 async function reset(){
-  const dialog=$('#confirm-dialog');dialog.showModal();
+  const dialog=$('#confirm-dialog')
+  if(!currentPaper||dialog.open||!StudySession.current())return
+  const paper=currentPaper,token=Hub.routeToken,state=getState(paper.id)
+  dialog.returnValue=''
+  dialog.showModal();
   const result=await new Promise(resolve=>dialog.addEventListener('close',()=>resolve(dialog.returnValue),{once:true}));
-  if(result!=='confirm')return;
-  practice.papers[currentPaper.id]={answers:{},elapsed:0,startAt:null};persist();showAnswers=false;wrongOnly=false;renderPaper();window.scrollTo({top:0,behavior:'smooth'});toast('已开始新的练习，历史提交记录保留。');
+  if(result!=='confirm'||currentPaper!==paper||token!==Hub.routeToken||!StudySession.current()||getState(paper.id)!==state)return;
+  const next={...practice,papers:{...practice.papers,[paper.id]:FixedAttempts.empty(paper)}}
+  if(!persist(next)){fixedSaveNotice();return}
+  practice=next;showAnswers=false;wrongOnly=false;renderPaper();window.scrollTo({top:0,behavior:'instant'})
 }
 function exportOriginal(){
   if(!StudySession.current()||!practiceStore?.warning||practiceStore.raw===null)return;
@@ -207,7 +233,7 @@ function exportOriginal(){
 }
 function exportBackup(){
   // Save the actual elapsed time, never the live timestamp that would keep running on another device.
-  const copy=structuredClone(practice);for(const [id,s] of Object.entries(copy.papers)){s.elapsed=elapsed(practice.papers[id]);s.startAt=null}
+  const copy=FixedAttempts.snapshot(practice,allPapers())
   const blob=new Blob([JSON.stringify(copy,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='和知 AI_练习记录_'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('已导出当前选项、用时与提交记录。');
 }
 async function importBackup(e){
@@ -217,14 +243,14 @@ async function importBackup(e){
     const incoming=PracticeStorage.decode(await file.text(),cleanBackup);
     if(!StudySession.current())return;
     if(practiceStore?.warning){toast(practiceStore.warning);return;}
-    // Merge: retain existing work, fill blank answers, and deduplicate past submissions.
     pauseAll();
     if(!storageAvailable)return;
-    for(const p of allPapers()){const n=incoming.papers[p.id];if(!n)continue;const s=getState(p.id);s.answers={...n.answers,...s.answers};s.elapsed=Math.max(s.elapsed,n.elapsed);delete s.submitted}
-    const seen=new Set(practice.attempts.map(r=>r.paperId+'|'+r.date+'|'+JSON.stringify(r.answers)));
-    for(const r of incoming.attempts){const id=r.paperId+'|'+r.date+'|'+JSON.stringify(r.answers);if(!seen.has(id)){practice.attempts.push(r);seen.add(id)}}
-    practice.attempts.sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));const saved=persist();if(currentPaper)renderPaper();else renderRecords();if(saved)toast('已合并备份，当前已有的选项与记录保留。');
-  }catch(err){toast('导入未完成，请核对文件大小、试卷版本与作答格式。已保留原始数据。')}finally{e.target.value=''}
+    const next=FixedAttempts.merge(practice,incoming,allPapers())
+    if(!persist(next)){if(currentPaper)fixedSaveNotice();return}
+    practice=next;
+    if(currentPaper)renderPaper();else if(currentView==='records')renderRecords()
+    toast('已合并备份，当前已有的选项与记录保留。')
+  }catch(err){toast('导入未完成。'+(err.message||'请核对备份格式。')+' 原记录已保留。')}finally{e.target.value=''}
 }
 function findPracticeSearchHits(value){
   const query=value.trim().toLocaleLowerCase();
@@ -255,7 +281,14 @@ function handleAction(e){
   const jump=e.target.closest('[data-jump]');if(jump){document.getElementById('q-'+currentPaper.id+'-'+jump.dataset.jump)?.scrollIntoView({behavior:'smooth',block:'start'});return}
   const b=e.target.closest('[data-action]');if(!b)return;const action=b.dataset.action;
   if(names[action]){navigate(action);return}
-  if(action==='timer'){const s=getState(currentPaper.id);if(s.startAt)pause(s);else if(elapsed(s)<3600)s.startAt=Date.now();else{toast('计时已结束。重新作答可重置计时。');return}persist();updateLive()}
+  if(action==='timer'&&currentPaper){
+    const s=getState(currentPaper.id)
+    if(s.submitted){toast('本次作答已经提交。重新作答后可开始新的计时。');return}
+    if(s.startAt!=null)FixedAttempts.pause(s,currentPaper)
+    else if(s.elapsed<FixedAttempts.seconds(currentPaper))s.startAt=Date.now()
+    else{toast('计时已结束。重新作答可重置计时。');return}
+    persist();updateLive()
+  }
   if(action==='answers'){showAnswers=!showAnswers;if(!showAnswers)wrongOnly=false;renderPaper()}
   if(action==='submit')submit();if(action==='reset')reset();if(action==='export')exportBackup();if(action==='export-raw')exportOriginal();if(action==='import')$('#import-file').click();
 }

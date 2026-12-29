@@ -323,7 +323,23 @@ const Hub={
     if(action==='retry-packet-save'){await PacketDelivery.retry(button);return;}
     if(action==='refresh-saved')navigate('saved');
     if(action==='import-packet')$('#hub-import-file').click();
-    if(action==='backup-legacy'){button.disabled=true;try{const copy=structuredClone(practice);for(const [id,state] of Object.entries(copy.papers)){state.elapsed=elapsed(practice.papers[id]);state.startAt=null;}await this.store('legacy-backup','legacy','旧版三科练习备份',copy,null);toast('旧版练习副本已保存云端。');if(currentView==='saved')StudyFlow.renderArchive();}catch(error){toast(error.message);button.disabled=false;}}
+    if(action==='backup-legacy'){
+      if(button.disabled||!StudySession.current())return
+      if(!practiceStore||practiceStore.warning||!storageAvailable){toast('请先从本机练习导出原件并核对保存状态。');return}
+      const token=this.routeToken
+      button.disabled=true
+      try{
+        const snapshot=FixedAttempts.snapshot(practice,allPapers())
+        const intent=await ArchiveIntent.open('legacy-backup',snapshot)
+        if(!intent.current()||token!==this.routeToken)return
+        await this.store('legacy-backup','legacy','旧版三科练习备份',intent.value,intent.meta)
+        intent.finish()
+        if(token!==this.routeToken||!intent.current())return
+        toast('本机练习副本已保存云端。')
+        if(currentView==='saved')StudyFlow.renderArchive()
+      }catch(error){if(token===this.routeToken)toast(error.message)}
+      finally{if(button.isConnected)button.disabled=false}
+    }
     if(action==='download-legacy')this.download('和知 AI_旧版练习备份.json',JSON.stringify(this.loadedLegacy.payload,null,2));
   },
 
