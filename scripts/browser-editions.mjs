@@ -35,9 +35,11 @@ export async function verifyEditionDesk({ base, send, js, until, screenshot, db 
     await choose('#ed-work', 'guxiang')
     await until("!!document.querySelector('.ed-gap')&&!document.querySelector('[data-ed-save]')")
     assert.equal(await js("!!document.querySelector('.ed-gap a[href*=card59433]')"), true)
+    const firstVersion = await js('location.href')
     await choose('#ed-translation', 'guxiang-inoue-42939')
     await until("!!document.querySelector('.ed-gap a[href*=card42939]')")
     assert.equal(await js("document.querySelectorAll('.ed-fragment[lang=ja]').length"), 0)
+    const secondVersion = await js('location.href')
     await js("document.querySelector('[data-ed-id=guxiang-pg-27166-a]').click()")
     await until(
       "location.href.includes('alongside=guxiang-inoue-42939')&&!!document.querySelector('.ed-gap a[href*=card42939]')",
@@ -47,12 +49,19 @@ export async function verifyEditionDesk({ base, send, js, until, screenshot, db 
     await until(
       "!window.__guxiang&&!!document.querySelector('.ed-gap a[href*=card42939]')&&!!document.querySelector('.ed-citation blockquote')",
     )
+    const history = await send('Page.getNavigationHistory')
+    assert.deepEqual(
+      history.entries.slice(history.currentIndex - 2, history.currentIndex).map((x) => x.url),
+      [firstVersion, secondVersion],
+    )
     await js('history.back()')
     await until(
       "!!document.querySelector('.ed-gap a[href*=card42939]')&&!document.querySelector('.ed-citation blockquote')",
     )
+    assert.equal(await js('location.href'), secondVersion)
     await js('history.back()')
     await until("!!document.querySelector('.ed-gap a[href*=card59433]')")
+    assert.equal(await js('location.href'), firstVersion)
     await choose('#ed-work', 'xue-er')
     await until("!!document.querySelector('[data-ed-pair=xue-er] [data-ed-save]')")
     assert.equal(

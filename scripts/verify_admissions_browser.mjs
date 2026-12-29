@@ -118,7 +118,7 @@ try{
   const id=++serial;const response=new Promise(resolve=>pending.set(id,resolve));socket.send(JSON.stringify({id,method,params}));
   try{const r=await response;if(r.error)throw Error(r.error.message);return r.result;}finally{pending.delete(id);}
  }
- async function js(expression){const r=await send('Runtime.evaluate',{expression,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value;}
+ async function js(expression,userGesture=false){const r=await send('Runtime.evaluate',{expression,returnByValue:true,userGesture});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value;}
  async function until(expr,attempts=120){for(let i=0;i<attempts;i++){try{if(await js(expr))return;}catch(e){if(!/Inspected target navigated or closed|Execution context was destroyed|Cannot find context with specified id/.test(String(e.message)))throw e;}await new Promise(r=>setTimeout(r,100));}throw Error('Timed out: '+expr+' '+await js('document.body.innerText.slice(-900)'));}
  // This uses a real anonymous session served by the worker, not a fake login flag.
  // Optional local screenshots from this isolated fixture only. Nothing is uploaded.
@@ -2083,7 +2083,9 @@ try{
  }
  }
  const priorResearch=researchCalls,priorQuestions=questionCalls
- const researchContext={base,send,js,until,screenshot,db}
+ // Real controls grant user activation. Without it Chromium can skip
+ // script-created history entries when returning to a document after reload.
+ const researchContext={base,send,js:expression=>js(expression,true),until,screenshot,db}
  await verifyEditionDesk(researchContext)
  assert.deepEqual([researchCalls,questionCalls],[priorResearch,priorQuestions])
 }finally{
