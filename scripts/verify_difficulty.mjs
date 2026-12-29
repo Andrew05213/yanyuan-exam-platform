@@ -1,6 +1,6 @@
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');const bank=JSON.parse(read('public/bank.json')),hub=JSON.parse(read('public/schools.json')),data=JSON.parse(read('public/difficulty.json')),wf=JSON.parse(read('public/workflows.json'));
-const ctx=vm.createContext({Math,Date,JSON,Number,Set,Map,Error,String,Array,Object});for(const p of ['hub-engine','workflows-engine','difficulty-engine'])vm.runInContext(read('public/'+p+'.js'),ctx);const E=ctx.DifficultyEngine;
+const ctx=vm.createContext({Math,Date,JSON,Number,Set,Map,Error,String,Array,Object});for(const p of ['study-scoring','hub-engine','workflows-engine','difficulty-engine'])vm.runInContext(read('public/'+p+'.js'),ctx);const E=ctx.DifficultyEngine;
 assert.equal(data.items.length,new Set(data.items.map(x=>x.id)).size);
 for(const item of data.items){assert(data.tiers[item.subject].some(t=>t.id===item.tier));assert(item.reason.length>12);assert(item.questions.every(q=>q.sourceId));}
 for(const school of hub.schools)for(const subject of school.subjects){const c=E.defaults(subject,school.id,data,wf.profiles);c.excludeAttempted=false;const p=E.makePacket(data,c,hub);assert.equal(p.blocks.flatMap(b=>b.questions).reduce((n,q)=>n+q.points,0),100);assert.equal(p.count,p.blocks.flatMap(b=>b.questions).length);for(const b of p.blocks){assert(b.questions.every(q=>q.difficulty.tier===b.tier));if(b.section==='cloze')for(const q of b.questions)assert(b.text.includes('['+q.id+']'));}}

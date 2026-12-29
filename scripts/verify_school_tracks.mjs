@@ -1,6 +1,6 @@
 import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
 const read=p=>fs.readFileSync(p,'utf8'),hub=JSON.parse(read('public/schools.json')),bank=JSON.parse(read('public/bank.json')),wf=JSON.parse(read('public/workflows.json')),diff=JSON.parse(read('public/difficulty.json'));
-const ctx=vm.createContext({console,Math,Date,JSON,Number,Set,Map,Error,String,Array,Object});for(const f of ['hub-engine','workflows-engine','difficulty-engine'])vm.runInContext(read('public/'+f+'.js'),ctx);
+const ctx=vm.createContext({console,Math,Date,JSON,Number,Set,Map,Error,String,Array,Object});for(const f of ['study-scoring','hub-engine','workflows-engine','difficulty-engine'])vm.runInContext(read('public/'+f+'.js'),ctx);
 assert.equal(hub.schools.length,10);assert.equal(hub.oralItems.length,319);assert.equal(hub.writtenExtra.length,50);
 for(const s of hub.schools){assert(s.languageIds.length);assert(s.languageIds.includes(s.defaultLanguageId));for(const id of s.languageIds){assert(hub.languages[id]);const p=ctx.HubEngine.oralPool(hub,s.id,id);assert(p.every(q=>!q.countryLanguageId||q.countryLanguageId===id));}}
 assert.deepEqual(hub.schools.find(s=>s.id==='thu').languageIds,['ja']);
