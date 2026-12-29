@@ -331,6 +331,38 @@ try{
    await js("document.querySelector('[data-hub=school-studio]').click()");
    await until("!!document.querySelector('#tier-preset-name') && document.querySelector('#tier-school').value==='thu'");
    await screenshot('studio-'+width);
+   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true,'paper builder width');
+   assert.equal(await js("document.querySelector('.build-evidence').dataset.standard"),'reported');
+   await js("document.querySelector('.build-inventory').open=true;document.querySelector('[data-tier-action=catalog]').click()")
+   assert.equal(await js("document.querySelectorAll('.tier-catalog-item').length"),30)
+   await js("document.querySelector('#tier-catalog button').click()")
+   assert.equal(await js("document.querySelectorAll('.tier-catalog-item').length"),60)
+   await js("document.querySelector('#tier-catalog input').value='unmatched-text-3F5FAA';document.querySelector('#tier-catalog input').dispatchEvent(new Event('input',{bubbles:true}))")
+   assert.equal(await js("document.querySelectorAll('.tier-catalog-item').length"),0)
+   await js("document.querySelector('[data-tier-action=catalog]').click();document.querySelector('.build-inventory').open=false")
+   const beforeRows=await js('TierStudio.config.rows');
+   await js("document.querySelector('[data-tier-action=add]').click()");
+   assert.equal(await js("document.activeElement.dataset.tierField"),'section')
+   assert.equal(await js("document.activeElement.closest('details').open"),true);
+   await js(`(()=>{
+     const row=document.activeElement.closest('[data-tier-row]')
+     const count=row.querySelector('[data-tier-field=count]')
+     count.value='100'
+     count.dispatchEvent(new Event('input',{bubbles:true}))
+     document.querySelector('#tier-preview-button').click()
+   })()`)
+   await until("!TierStudio.busy && !!document.querySelector('#tier-preview:not([hidden]) .tier-shortage')")
+   assert.equal(await js("document.querySelector('#tier-preview [data-tier-action=generate]')"),null)
+   await js("document.querySelector('#tier-preview [data-tier-action=focus]').click()")
+   assert.equal(await js("document.activeElement.dataset.tierField"),'count')
+   assert.equal(await js("document.activeElement.value"),'100')
+   await js("document.activeElement.closest('[data-tier-row]').querySelector('[data-tier-action=remove]').click()")
+   assert.deepEqual(await js("TierStudio.config.rows"),beforeRows)
+   await js("document.querySelector('[data-tier-action=undo-row]').click()")
+   assert.equal(await js("document.activeElement.value"),'100')
+   await js("document.querySelector('[data-tier-action=reset]').click()")
+   assert.deepEqual(await js("TierStudio.config.rows"),beforeRows)
+   console.log('PASS: paper builder inventory shortage, focus, undo and reset at width '+width)
    // Editing the form invalidates even an older preview that arrives later.
    await js(`(()=>{
      const request=window.fetch

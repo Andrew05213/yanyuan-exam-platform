@@ -35,8 +35,6 @@ const UI={
  init(data){
   validate(data);this.data=data;
  },
- decorateStudio(){const data=this.data;if(!data)return;if(data.schools[Hub.school]){this.banner(Hub.school);const p=document.querySelector('#tier-preset option[value="default"]');if(p)p.textContent='专项训练默认配置（非整卷标准）';const button=document.querySelector('#tier-preview-button');if(button)button.textContent='核对专项训练与库存 ↗';}},
- banner(id){const e=Hub.e;(document.querySelector('.school-masthead')||document.querySelector('#screen .page-heading')).insertAdjacentHTML('afterend','<div class="notice no-print"><b>'+e(this.data.schools[id].schoolName)+'考试标准已录入</b> · 用户提供，待样卷校准。当前通用组卷仅用于专项训练。 <a class="text-link" href="#exam-standard/'+e(id)+'">查看各科结构与缺口 →</a></div>');},
  render(id){
   const s=this.data.schools[id],e=Hub.e,items=TierStudio.data.items;
   const content=Object.entries(s.subjects).map(([name,subject])=>'<section class="hub-panel flow-space"><h2>'+e(name)+' · '+subject.totalQuestions+'题</h2><p class="hub-form-note">考试时长：'+(subject.minutes===null?'待补充':subject.minutes+'分钟')+' · 总分：'+(subject.totalPoints===null?'待补充':subject.totalPoints)+'。'+e(subject.difficulty?.label||s.difficulty.label)+'</p><div class="flow-config-table"><table><thead><tr><th>部分</th><th>材料与题量</th><th>形式</th><th>符合标准的库存</th></tr></thead><tbody>'+subject.sections.map(section=>{

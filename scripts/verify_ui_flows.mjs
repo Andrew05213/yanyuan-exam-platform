@@ -153,7 +153,7 @@ for(const fail of [false,true]){
 }
 {
  const f=setup();
- for(const file of ['school-directory.js','school-workspace.js'])vm.runInContext(read('public/'+file),f.ctx);
+ for(const file of ['school-directory.js','school-workspace.js','studio-workspace.js'])vm.runInContext(read('public/'+file),f.ctx);
  f.ctx.ExamStandards={data:JSON.parse(read('public/exam-standards.json'))};
  f.Hub.renderSchools();check((f.screen.innerHTML.match(/class="hub-school-card"/g)||[]).length,10);
  check(f.screen.innerHTML.includes('ONE SPACE'),false);check(f.screen.innerHTML.includes('资料与招生参考'),true);
@@ -161,9 +161,8 @@ for(const fail of [false,true]){
  const attachments=[];
  f.ctx.AIStudio={attach:()=>attachments.push('questions')};
  f.PublicApp.guestStudio=()=>attachments.push('guest');
- f.ctx.ExamStandards={decorateStudio:()=>attachments.push('standards')};
- f.ctx.SchoolTracks={language:id=>f.Hub.schoolById(id).defaultLanguageId,decorateStudio:()=>attachments.push('language')};
- for(const school of schools.schools)for(const subject of school.subjects){f.Hub.school=school.id;f.TierStudio.reset(subject,school.id);f.TierStudio.render();check(attachments.splice(0),['questions','guest','standards','language']);check(f.screen.innerHTML.includes('id="tier-form"'),true);check(f.screen.innerHTML.includes('data-tier-field="count"'),true);check((f.screen.innerHTML.match(/<details\b/g)||[]).length,(f.screen.innerHTML.match(/<\/details>/g)||[]).length);}
+ f.ctx.SchoolTracks={language:id=>f.Hub.schoolById(id).defaultLanguageId,selector:()=>'<label>目标语种</label>'};
+ for(const school of schools.schools)for(const subject of school.subjects){f.Hub.school=school.id;f.TierStudio.reset(subject,school.id);f.TierStudio.render();check(attachments.splice(0),['questions','guest']);check(f.screen.innerHTML.includes('data-standard="'+(f.ctx.ExamStandards.data.schools[school.id]?'reported':school.examStandardStatus==='pending'?'pending':'general')+'"'),true);check(f.screen.innerHTML.includes('id="build-outline"'),true);check(f.screen.innerHTML.includes('id="tier-form"'),true);check(f.screen.innerHTML.includes('data-tier-field="count"'),true);check((f.screen.innerHTML.match(/<details\b/g)||[]).length,(f.screen.innerHTML.match(/<\/details>/g)||[]).length);}
 }
 
 {

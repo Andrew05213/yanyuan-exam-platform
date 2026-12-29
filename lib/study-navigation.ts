@@ -3,6 +3,7 @@
 export type Feature =
   | 'admissions'
   | 'directory'
+  | 'studioView'
   | 'centers'
   | 'projects'
   | 'network'
@@ -12,7 +13,15 @@ export type Feature =
   | 'imports'
 export type Resource = Feature | 'bank' | 'schools' | 'workflows' | 'difficulty' | 'standards' | 'catalog'
 type Page = { path: string; data: Resource[]; private?: boolean }
-const studio: Resource[] = ['schools', 'bank', 'workflows', 'difficulty', 'standards', 'catalog']
+const studio: Resource[] = [
+  'schools',
+  'bank',
+  'workflows',
+  'difficulty',
+  'standards',
+  'catalog',
+  'studioView',
+]
 const attempts: Resource[] = ['schools', 'workflows']
 export const pages: Record<string, Page> = Object.create(null)
 

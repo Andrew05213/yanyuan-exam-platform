@@ -1,0 +1,547 @@
+/* Written paper builder. The summary follows the current form and never
+   recalculates a draw independently of the confirmed preview. */
+#screen .page-heading.build-title {
+  align-items: center;
+  margin: 0 0 14px;
+  padding: 0;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+#screen .build-title h1 {
+  font-size: clamp(26px, 3.1vw, 36px);
+  letter-spacing: 0.02em;
+  line-height: 1.36;
+  margin: 0;
+}
+#screen .build-title p {
+  font-size: 14px;
+  margin: 0;
+}
+.build-title a,
+.build-form a,
+.build-link {
+  color: var(--accent-deep);
+  text-underline-offset: 0.28em;
+}
+.build-title a:hover,
+.build-form a:hover,
+.build-link:hover {
+  text-decoration: underline;
+}
+.build-choices.flow-tabs {
+  margin: 0 0 16px;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.build-form:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(256px, 27%);
+  gap: 22px 26px;
+  align-items: start;
+  position: relative;
+  container-type: inline-size;
+}
+.build-form > * {
+  min-width: 0;
+}
+.build-scope,
+.build-preview,
+.build-inventory {
+  grid-column: 1/-1;
+}
+.build-scope {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 9px 18px;
+  padding: 16px 20px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.build-controls {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.52fr) minmax(112px, 0.8fr) minmax(110px, 0.65fr) minmax(148px, 1.12fr);
+  gap: 16px;
+}
+.build-form :is(label, legend) {
+  min-width: 0;
+  display: block;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+.build-form :is(select, input:not([type='checkbox'])) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background-color: var(--surface-raised);
+  min-height: 42px;
+  margin: 5px 0 0;
+  padding: 7px 9px;
+}
+.build-form :is(select, input):disabled {
+  background-color: var(--surface-2);
+  color: var(--muted-strong);
+}
+.build-form :is(input, select, button, summary):focus-visible,
+.build-preview:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.build-evidence,
+.build-head {
+  display: flex;
+  align-items: center;
+  gap: 2px 16px;
+  flex-wrap: wrap;
+}
+.build-evidence {
+  font-size: 14px;
+  color: var(--muted-strong);
+}
+.build-evidence[data-standard='pending'] span {
+  color: var(--accent-deep);
+}
+.build-form .build-fold {
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  margin: 0;
+  padding: 0;
+}
+.build-form summary {
+  padding: 12px 0;
+  cursor: pointer;
+  font-weight: 550;
+  color: var(--green);
+  font-size: 15px;
+}
+.build-form .build-scope > .build-fold {
+  border: none;
+  min-width: 0;
+  justify-self: end;
+}
+.build-form .build-scope > .build-fold[open] {
+  grid-column: 1/-1;
+  justify-self: stretch;
+}
+.build-scope > .build-fold > summary {
+  font-size: 14px;
+  padding: 8px 0;
+}
+.build-form .build-fold[open] {
+  padding-bottom: 12px;
+}
+.build-form :is(p, li) {
+  font-size: 14px;
+  line-height: 1.65;
+  margin: 0 0 8px;
+  color: var(--muted-strong);
+}
+.build-form h2 {
+  font-family: var(--serif);
+  font-size: 22px;
+  color: var(--ink);
+  margin: 0;
+  line-height: 1.4;
+}
+.build-head {
+  justify-content: space-between;
+  margin: 5px 0;
+}
+.build-link {
+  background: none;
+  border: 0;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.56;
+  padding: 6px 0;
+  min-height: 40px;
+  cursor: pointer;
+  text-align: left;
+}
+.build-form .tier-row {
+  grid-template-columns: 19px minmax(0, 1.4fr) minmax(0, 1fr) 72px 72px 36px;
+  gap: 10px;
+  scroll-margin-top: 12px;
+  padding: 12px 0;
+}
+.build-form .tier-index {
+  font-size: 13px;
+  font-family: var(--sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-strong);
+  padding-bottom: 12px;
+}
+.build-form .tier-stock {
+  color: var(--green);
+  padding-bottom: 1px;
+}
+.build-form .tier-stock b {
+  font-size: 19px;
+  font-family: var(--sans);
+  line-height: 1.15;
+}
+.build-form .tier-stock small {
+  font-size: 12px;
+  line-height: 1.4;
+}
+.build-form .tier-row .icon-button {
+  min-width: 36px;
+  min-height: 40px;
+  margin: 0;
+}
+.build-form .tier-row.build-short {
+  border-bottom-color: var(--danger);
+}
+.build-form .build-short :is(.tier-stock, .tier-stock b) {
+  color: var(--danger);
+}
+.build-form .build-short [data-tier-field='count'] {
+  border-color: var(--danger);
+  background-color: var(--danger-soft);
+}
+.build-form .build-extra {
+  border-top: none;
+}
+.build-form .build-extra > summary {
+  font-weight: 450;
+  font-size: 14px;
+}
+.build-checks,
+.build-topics {
+  display: flex;
+  gap: 4px 18px;
+  flex-wrap: wrap;
+  border: none;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+.build-form :is(.build-topics label, .build-checks label, .build-check-reading) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  cursor: pointer;
+}
+.build-form input[type='checkbox'] {
+  margin: 0;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+.build-presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 10px;
+}
+.build-presets button {
+  justify-self: start;
+}
+aside.build-check {
+  border-top: 3px solid var(--green);
+  background: var(--green-soft);
+  padding: 18px 20px;
+  border-radius: 2px 2px 6px 6px;
+  position: sticky;
+  top: 24px;
+}
+.build-check h2 {
+  font-size: 18px;
+}
+.build-score {
+  display: block;
+  color: var(--green);
+  font-size: 24px;
+  line-height: 1.7;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.build-score small {
+  font-size: 14px;
+  font-weight: 450;
+}
+.build-check ul {
+  margin: 7px 0;
+  padding: 8px 0;
+  border-block: 1px solid color-mix(in srgb, var(--green) 25%, transparent);
+  max-height: 32vh;
+  overflow: auto;
+}
+.build-check li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0;
+  color: var(--ink);
+}
+.build-check li b {
+  white-space: nowrap;
+}
+.build-check .btn {
+  width: 100%;
+  margin-top: 6px;
+}
+.build-check p {
+  font-size: 13px;
+}
+.build-check .build-filter-note {
+  color: var(--green);
+}
+#tier-status:not(:empty) {
+  margin: 10px 0 0;
+  color: var(--accent-deep);
+}
+#tier-status:empty {
+  display: none;
+}
+.build-form .build-preview {
+  margin: 0;
+  scroll-margin-top: 18px;
+  padding: 20px;
+}
+.build-form table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.build-form :is(th, td) {
+  color: var(--ink);
+  background: transparent;
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: middle;
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.5;
+}
+.build-preview table {
+  min-width: 0;
+  margin-bottom: 14px;
+}
+.build-preview :is(td, th):not(:first-child) {
+  text-align: center;
+  min-width: 4.4em;
+}
+.build-preview tbody th {
+  font-weight: 500;
+}
+.build-preview small {
+  display: block;
+  color: var(--muted-strong);
+  font-size: 13px;
+}
+.build-preview .tier-shortage {
+  background: var(--danger-soft);
+}
+.build-inventory .flow-config-table {
+  max-width: 100%;
+  overflow: auto;
+}
+.build-inventory :is(td, th) {
+  white-space: nowrap;
+}
+.build-inventory details {
+  overflow-wrap: anywhere;
+}
+@container (max-width:910px) {
+  .build-work .tier-row {
+    grid-template-columns: 19px minmax(0, 1.35fr) minmax(0, 1fr) 65px 36px;
+    grid-template-areas: 'idx section tier count remove' '. stock stock stock .';
+    gap: 4px 9px;
+  }
+  .build-work .tier-stock {
+    flex-direction: row;
+    gap: 6px;
+    align-items: baseline;
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 1080px) {
+  .build-form:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) 248px;
+    gap: 18px;
+  }
+}
+@media (max-width: 920px) {
+  .build-form:not([hidden]) {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .build-scope {
+    grid-row: 1;
+  }
+  aside.build-check {
+    grid-row: 2;
+    position: static;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 5px 12px;
+    padding: 12px 16px;
+  }
+  .build-check h2 {
+    display: none;
+  }
+  #build-outline {
+    display: contents;
+  }
+  .build-score {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: 21px;
+  }
+  .build-check ul {
+    grid-column: 1/-1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 0;
+  }
+  .build-check ul:empty {
+    display: none;
+  }
+  .build-check li {
+    margin: 0;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .build-check .btn {
+    grid-column: 2;
+    grid-row: 1;
+    width: auto;
+    margin: 0;
+  }
+  .build-check :is(p, .build-link) {
+    grid-column: 1/-1;
+    margin: 0;
+  }
+  .build-controls {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 12px;
+  }
+  .build-scope {
+    padding: 12px 14px;
+    gap: 6px;
+  }
+  .build-evidence {
+    gap: 4px 12px;
+  }
+}
+@media (max-width: 645px) {
+  #screen .page-heading.build-title {
+    gap: 7px 12px;
+    margin-bottom: 8px;
+  }
+  #screen .build-title h1 {
+    font-size: 24px;
+  }
+  #screen .build-title p,
+  .build-form .build-evidence,
+  .build-scope > .build-fold > summary {
+    font-size: 13px;
+  }
+  .build-choices.flow-tabs {
+    margin-bottom: 10px;
+  }
+  .build-choices.flow-tabs button {
+    font-size: 14px;
+    padding: 8px 6px;
+    min-height: 40px;
+    white-space: normal;
+  }
+  .build-form .build-scope > .build-fold {
+    grid-column: 1/-1;
+    justify-self: stretch;
+  }
+  .build-scope > .build-fold > summary {
+    padding: 4px 0;
+  }
+  .build-form .tier-row {
+    grid-template-columns: 18px minmax(0, 1fr) 76px 40px;
+    grid-template-areas: 'idx section section remove' '. tier count count' '. stock stock stock';
+    align-items: end;
+    gap: 6px 10px;
+  }
+  .build-form .tier-index {
+    padding: 0 0 11px;
+  }
+  .build-form :is(select, input:not([type='checkbox'])) {
+    font-size: 16px;
+    padding-inline: 6px;
+    min-height: 44px;
+  }
+  .build-form h2 {
+    font-size: 20px;
+  }
+  .build-check .btn {
+    font-size: 14px;
+    min-height: 42px;
+    padding: 8px 12px;
+  }
+  .build-form .build-preview {
+    padding: 14px;
+  }
+  .build-form :is(td, th) {
+    padding: 8px 5px;
+  }
+  .build-check ul {
+    max-height: 17vh;
+  }
+}
+@media (max-width: 395px) {
+  aside.build-check {
+    padding: 10px;
+  }
+  .build-check .btn {
+    padding-inline: 8px;
+  }
+  .build-score {
+    font-size: 18px;
+  }
+  .build-score small {
+    font-size: 13px;
+  }
+}
+@media (max-width: 370px) {
+  .build-check .btn {
+    grid-column: 1/-1;
+    grid-row: auto;
+    width: 100%;
+  }
+  .build-presets {
+    grid-template-columns: 1fr;
+  }
+  .build-form .tier-row {
+    grid-template-columns: 18px minmax(0, 1fr) 58px 40px;
+  }
+}
+
+.build-mobile-submit {
+  display: none;
+}
+@media (max-width: 920px) {
+  .build-form .build-mobile-submit {
+    display: block;
+    width: 100%;
+    margin: 12px 0;
+  }
+}
+#tier-catalog input[type='search'] {
+  margin-bottom: 12px;
+}
+#tier-catalog details {
+  border-bottom: 1px solid var(--line-soft);
+}
