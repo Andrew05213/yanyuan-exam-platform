@@ -37,6 +37,7 @@ const suites=[
  'verify_edition_batches.mjs',
  'verify_star_domain.mjs',
  'verify_literature_reading_desk.mjs',
+ 'verify_edition_catalogue.mjs',
  'verify_humanities.mjs',
  'verify_humanities_api.mjs',
  'verify_humanities_comparison.mjs',

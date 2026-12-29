@@ -24,6 +24,41 @@ try{
   if(sql.trim())await db.prepare(sql.trim()).run();
  }
  assert.equal((await call(null)).status,401);
+  // Explicit acquisition, stable immutable first revision and two independent
+  // owners. No source text is accepted from the client for curated editions.
+  const adopt={action:"adoptEditions",catalogVersion:1,pair:"hana",confirm:true}
+  assert.equal((await call(null,"",adopt)).status,401)
+  assert.equal((await call('source-owner',"",{...adopt,confirm:false})).status,400)
+  assert.equal((await call('source-owner',"",{...adopt,pair:'guxiang'})).status,400)
+  assert.equal((await call('source-owner',"",{...adopt,catalogVersion:2})).status,409)
+  const [one,two]=await Promise.all([call('source-owner',"",{...adopt,body:'spoof'}),call('source-owner',"",adopt)])
+  assert.equal(one.status,200,await one.clone().text())
+  assert.equal(two.status,200,await two.clone().text())
+  const original=await one.json()
+  assert.deepEqual(await two.json(),original)
+  const count=async user=>(await db.prepare("SELECT count(*) AS n FROM dh_text_versions WHERE user_id=?").bind(user).first()).n
+  assert.equal(await count('source-owner'),2)
+  const target=original.documents[1]
+  const url="?id="+target.id+"&revision=1"
+  assert.equal((await call('outsider',url)).status,404)
+  const {doc:initial}=await (await call('source-owner',url)).json()
+  assert.equal(initial.metadata.editionRef.pair,"hana")
+  assert.ok(initial.body.startsWith("一說起"))
+  assert.equal(initial.digest,target.digest)
+  assert.equal(initial.metadata.translator,'鲁迅')
+  assert.equal((await call('source-owner',"",{action:'save',id:target.id,revision:1,metadata:initial.metadata,body:'private revision'})).status,200)
+  assert.deepEqual(await (await call('source-owner',"",adopt)).json(),original)
+  assert.equal(await count('source-owner'),3)
+  const newer=await (await call('source-owner',url.replace('revision=1','revision=2'))).json()
+  assert.equal(newer.doc.body,'private revision')
+  assert.equal(newer.doc.metadata.editionRef,undefined)
+  await save('other-owner',target.id,'同编号的独立手稿','zh','independent')
+  assert.equal((await call('other-owner',"",adopt)).status,409)
+  assert.equal(await count('other-owner'),1)
+  assert.equal((await (await call('other-owner',url)).json()).doc.body,'independent')
+  assert.equal((await call('other-owner',"",{...adopt,pair:'xue-er'})).status,200)
+  assert.equal(await count('other-owner'),3)
+  console.log('PASS: permission-checked acquisition of two public excerpts, concurrent retries, unrelated document conflict and preserved private edits.')
  const source=await save("alice","source","月光原文","zh","月光照亮庭院。\n归人尚未回来。");
  const japanese=await save("alice","japanese","日文版本","ja","月明かりが庭を照らす。\n帰る人はまだ戻らない。");
  const sameLanguage=await save("alice","same-language","另一份中文文本","zh","庭院里没有月光。\n归人仍未出现。");
