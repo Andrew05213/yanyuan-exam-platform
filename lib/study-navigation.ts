@@ -5,6 +5,7 @@ export type Feature =
   | 'directory'
   | 'studioView'
   | 'fixedView'
+  | 'oralView'
   | 'centers'
   | 'projects'
   | 'network'
@@ -40,7 +41,7 @@ register(['knowledge-graph'], ['network'], true)
 register(['references'], ['references'], true)
 register(['deep-research'], ['research'], true)
 register(['research-results'], ['results'], true)
-register(['oral', 'task'], ['schools'])
+register(['oral', 'task'], ['schools', 'oralView'])
 register(['schools', 'school'], ['schools', 'standards', 'directory'])
 register(['standards'], ['schools', 'standards'])
 register(['exam-standard'], ['schools', 'standards', 'difficulty', 'catalog'])
@@ -54,8 +55,9 @@ register(['mistakes'], ['workflows', 'schools', 'bank'])
 register(['mistake'], ['workflows', 'schools', 'bank'], true)
 register(['writing'], ['schools', 'workflows'])
 register(['essay'], ['schools', 'workflows'], true)
-register(['packet', 'run'], attempts)
-register(['attempt'], attempts, true)
+register(['packet'], attempts)
+register(['run'], [...attempts, 'oralView'])
+register(['attempt'], [...attempts, 'oralView'], true)
 register(['saved'], ['schools', 'bank'], true)
 register(['feedback'], ['schools'], true)
 register(['report'], [], true)
@@ -66,22 +68,24 @@ export function resolve(raw: string, session: Session, currentPacket?: string) {
   const parts = target.split('/')
   const key = parts[0]
   const page = pages[key]
-  const deep = [
-    'packet',
-    'run',
-    'attempt',
-    'mistake',
-    'essay',
-    'preset',
-    'material',
-    'exam-standard',
-    'task',
-    'paper',
-    'fixed-review',
-    'school',
-  ].includes(key)
+  const deep =
+    (key === 'oral' && parts.length === 3) ||
+    [
+      'packet',
+      'run',
+      'attempt',
+      'mistake',
+      'essay',
+      'preset',
+      'material',
+      'exam-standard',
+      'task',
+      'paper',
+      'fixed-review',
+      'school',
+    ].includes(key)
   const length =
-    key === 'school' && parts.length === 3
+    (key === 'school' || key === 'oral') && parts.length === 3
       ? 3
       : key === 'task' && parts.length === 4
         ? 4

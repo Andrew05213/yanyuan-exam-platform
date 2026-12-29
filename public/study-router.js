@@ -52,6 +52,13 @@ function presentStudyDestination(destination) {
 function openStudyDetail({ key, parts, target }) {
   const id = parts[1]
   switch (key) {
+    case 'oral':
+      if (!Hub.schoolById(id)?.languageIds.includes(parts[2])) return false
+      Hub.school = id
+      SchoolTracks.useLink(id, parts[2])
+      Hub.page('oral', '口试训练')
+      Hub.renderOralBank()
+      return true
     case 'paper':
       return FixedWorkspace.open(id, parts[3])
     case 'fixed-review':

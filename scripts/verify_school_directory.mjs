@@ -35,6 +35,9 @@ const nodes = new Map(),
 nodes.set('#screen', { innerHTML: '' })
 nodes.set('#hub-oral-results', {})
 nodes.set('#hub-filter-count', {})
+nodes.set('[data-oral="more"]', {})
+nodes.set('[data-hub="random-task"]', {})
+input('oral-time', '0')
 const context = vm.createContext({
   URL,
   location: { href: 'https://study.test/' },
@@ -44,7 +47,14 @@ const context = vm.createContext({
   document: { querySelector: (sel) => nodes.get(sel) },
   ExamStandards: { data: { schools: known } },
 })
-for (const file of ['hub-engine', 'hub', 'school-tracks', 'school-directory', 'school-workspace'])
+for (const file of [
+  'hub-engine',
+  'hub',
+  'school-tracks',
+  'oral-workspace',
+  'school-directory',
+  'school-workspace',
+])
   vm.runInContext(read(file + '.js'), context)
 const {
   Hub,
@@ -84,7 +94,11 @@ for (const school of data.schools) {
     assert.equal(html.includes('href="#exam-standard/'), id === 'thu')
     assert.equal(tracks.language(id), lang)
     assert.ok(Hub.schoolLabel(school).endsWith(data.languages[lang].label))
-    for (const [type, level, query] of [
+    assert.equal(resolve('#oral/' + id + '/' + lang, guest).deep, true)
+    for (const [type, level, query, time = '0'] of [
+      ['all', 'all', '', '180'],
+      ['all', 'all', '', '300'],
+      ['all', 'all', '', '480'],
       ['all', 'all', ''],
       [recipe[0], '基础', ''],
       ['all', 'all', pool.at(-1).title],
@@ -93,11 +107,13 @@ for (const school of data.schools) {
       input('hub-oral-type', type)
       input('hub-oral-level', level)
       input('hub-oral-query', query)
+      input('oral-time', time)
       calls = 0
       Hub.filterOral()
       assert.equal(calls, 1)
       const expected = pool.filter(
         (item) =>
+          (time === '0' || item.prepSeconds + item.answerSeconds <= Number(time)) &&
           (type === 'all' || type === item.type) &&
           (level === 'all' || level === item.level) &&
           (!query ||
@@ -112,6 +128,9 @@ for (const school of data.schools) {
       )
     }
     assert.equal(resolve('#task/' + id + '/' + summary.country[0].id + '/' + lang, guest).key, 'task')
+    const anchor = nodes.get('#hub-oral-results').innerHTML
+    if (Hub.filteredItems.length)
+      assert.ok(anchor.includes('href="#task/' + id + '/' + Hub.filteredItems[0].id + '/' + lang + '"'))
     pairs.add(id + '/' + lang)
   }
   tracks.useLink(id, undefined)
@@ -126,5 +145,5 @@ assert.equal(oralSummary([], ['speech']).available, false)
 console.log(
   'PASS: ' +
     pairs.size +
-    ' school-language pairs, real catalogue inventory, 3 filters each with a single pool scan, no invalid tracks or invented standards.',
+    ' school-language pairs, real catalogue inventory, 6 filters each with a single pool scan, no invalid tracks or invented standards.',
 )

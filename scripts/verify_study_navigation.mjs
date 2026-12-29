@@ -14,6 +14,7 @@ const links = [
   '#schools',
   '#studio',
   '#oral',
+  '#oral/pku/ja',
   '#saved',
   '#mistakes',
   '#writing',

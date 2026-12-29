@@ -50,7 +50,7 @@ var StudyRoutes = (() => {
   register(["references"], ["references"], true);
   register(["deep-research"], ["research"], true);
   register(["research-results"], ["results"], true);
-  register(["oral", "task"], ["schools"]);
+  register(["oral", "task"], ["schools", "oralView"]);
   register(["schools", "school"], ["schools", "standards", "directory"]);
   register(["standards"], ["schools", "standards"]);
   register(["exam-standard"], ["schools", "standards", "difficulty", "catalog"]);
@@ -64,8 +64,9 @@ var StudyRoutes = (() => {
   register(["mistake"], ["workflows", "schools", "bank"], true);
   register(["writing"], ["schools", "workflows"]);
   register(["essay"], ["schools", "workflows"], true);
-  register(["packet", "run"], attempts);
-  register(["attempt"], attempts, true);
+  register(["packet"], attempts);
+  register(["run"], [...attempts, "oralView"]);
+  register(["attempt"], [...attempts, "oralView"], true);
   register(["saved"], ["schools", "bank"], true);
   register(["feedback"], ["schools"], true);
   register(["report"], [], true);
@@ -74,7 +75,7 @@ var StudyRoutes = (() => {
     const parts = target.split("/");
     const key = parts[0];
     const page = pages[key];
-    const deep = [
+    const deep = key === "oral" && parts.length === 3 || [
       "packet",
       "run",
       "attempt",
@@ -88,7 +89,7 @@ var StudyRoutes = (() => {
       "fixed-review",
       "school"
     ].includes(key);
-    const length = key === "school" && parts.length === 3 ? 3 : key === "task" && parts.length === 4 ? 4 : key === "run" || key === "task" ? 3 : ["attempt", "paper", "fixed-review"].includes(key) && parts.length === 4 ? 4 : deep ? 2 : 1;
+    const length = (key === "school" || key === "oral") && parts.length === 3 ? 3 : key === "task" && parts.length === 4 ? 4 : key === "run" || key === "task" ? 3 : ["attempt", "paper", "fixed-review"].includes(key) && parts.length === 4 ? 4 : deep ? 2 : 1;
     if (!page || parts.length !== length || parts.slice(1).some((p) => !/^[a-zA-Z0-9_-]{1,100}$/.test(p)) || ["attempt", "paper", "fixed-review"].includes(key) && length === 4 && (parts[2] !== "q" || !/^\d{1,6}$/.test(parts[3])) || key === "run" && !/^\d{1,4}$/.test(parts[2]))
       return {
         key: "today",
