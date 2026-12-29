@@ -109,6 +109,8 @@ function harness(hash) {
       },
     },
     ExamStandards: stub,
+    SchoolDirectory: stub,
+    SchoolWorkspace: stub,
     SchoolTracks: stub,
     QualityUI: stub,
     AIGrading: stub,

@@ -69,12 +69,15 @@ const Today = {
      <p>可以打开原卷练习，已提交的成绩和解析保存在<a href="#saved">学习档案</a>。</p>
      <div class="learn-buttons"><a class="learn-primary" href="#packet/${e(latest.id)}" id="today-continue">打开训练卷 <span aria-hidden="true">→</span></a>${common}</div>`
     const goal = data?.goal?.selection
+    const schoolPath = goal?.training
+      ? '#school/' + e(goal.id) + (goal.languageId ? '/' + e(goal.languageId) : '')
+      : '#schools'
     return `<span class="learn-kicker">${goal ? e(goal.name) + '　/　备考' : '笔试　/　口试　/　写作'}</span>
      <h1>${goal ? '选择今天的训练' : '从一份试卷开始'}</h1>
-     <p>${goal ? '按学校和目标语种查看训练项目，或自行选择题型、难度与题量。' : '语文、数学、英语三科模拟卷随时可练。也可以按学校、题型和难度自己组卷。'}</p>
+     <p>${goal?.unavailable ? '这所学校尚无所选语种的训练。可查看其他语种或选择笔试科目。' : goal && !goal.training ? '这所学校暂未开设训练专区。可选择其他学校的通用训练。' : goal ? '按学校和目标语种查看训练项目，或自行选择题型、难度与题量。' : '语文、数学、英语三科模拟卷随时可练。也可以按学校、题型和难度自己组卷。'}</p>
      <div class="learn-buttons">${
        member
-         ? `<a class="learn-primary" href="${goal?.training ? '#school/' + e(goal.id) : '#studio'}">${goal?.training ? '进入学校专区' : '开始组卷'} <span aria-hidden="true">→</span></a><a class="learn-more" id="today-continue" href="#saved">学习档案</a>`
+         ? `<a class="learn-primary" href="${goal ? schoolPath : '#studio'}">${goal?.training ? (goal.unavailable ? '查看其他方向' : '进入学校专区') : goal ? '查看训练学校' : '开始组卷'} <span aria-hidden="true">→</span></a><a class="learn-more" id="today-continue" href="#saved">学习档案</a>`
          : `<a class="learn-primary" id="today-continue" href="#library">打开三科模拟卷 <span aria-hidden="true">→</span></a>${common}`
      }</div>`
   },

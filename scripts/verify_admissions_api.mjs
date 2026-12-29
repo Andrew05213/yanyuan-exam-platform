@@ -59,6 +59,16 @@ try{
   assert.equal((await call('POST','A',{...choice,preferredSchool:'pku'})).data.analysis.results[0].id,'pku');
   assert.equal((await call('POST','A',{...choice,preferredSchool:'thu'})).status,400);
   assert.equal((await call('POST','A',{...plan,evidence:[['E4']]})).status,400);
+  const unsupported=(await call('POST','A',{...plan,exams:[],schoolIds:['thu'],language:'法语'})).data.analysis.results[0];
+  assert.equal(unsupported.trainingLanguageUnavailable,true);
+  assert.equal(unsupported.trainingLanguageId,null);
+  assert.equal(unsupported.task,undefined);
+  const scopes=(await call('POST','A',{...plan,exams:[],schoolIds:['whu','speit','sisu'],language:'德语'})).data.analysis.results;
+  for(const school of scopes){
+    assert.equal(school.trainingLanguageId,'de');
+    assert.equal(school.hasSchoolHub,true);
+    assert.ok(['reading','personal'].includes(school.task.type));
+  }
   const created=await call('PUT','A',{plan,version:null,ownerId:'B'});
   assert.equal(created.status,200,JSON.stringify(created.data));
   assert.match(created.cache,/no-store/);

@@ -1,5 +1,5 @@
 import {scorePair,eligibility,examConflict,pathState,RULE_VERSION} from './core.mjs';
-import {admissionsPolicies,admissionsSchools} from './policies';
+import {admissionsPolicies,admissionsSchools,trainingTarget,trainingTask} from './policies';
 import {AccessError} from '../user-access';
 
 const schoolIds=new Set<string>(admissionsSchools.map(s=>s.id));
@@ -58,9 +58,10 @@ export function assessAdmissions(plan:AdmissionPlan,now=Date.now()){
     const program=school.programs.find(p=>p.field===plan.field&&(!plan.language||p.language===plan.language));
     const reasons=[program?('历史培养项目：'+program.label):null,cityMatch?'符合城市偏好':null,languageMatch?(reference||school.historicalLanguages.length?'参考简章列有意向语种':'站内有意向语种训练'):null].filter(Boolean);
     const type=plan.trainingFocus||(plan.profile?.[0]?.some(v=>v!==null&&v<=1)?'reading':'personal');
-    const task=school.training.find(t=>t.type===type)??school.training[0];
+    const target=trainingTarget(school.id,plan.language);
+    const task=target.hasSchoolHub&&!target.trainingLanguageUnavailable?trainingTask(school.id,type):undefined;
     const {training,...details}=school;
-    return {...details,status,policy:reference??null,historical:!!reference&&!current,reasons,firstChoice:school.id===plan.preferredSchool,task,hasSchoolHub:!school.id.startsWith('national-')&&school.id!=='gdufs'};
+    return {...details,status,policy:reference??null,historical:!!reference&&!current,reasons,firstChoice:school.id===plan.preferredSchool,task,...target};
 
   });
   const priority:Record<string,number>={eligible:0,conditional:1,excluded:2};

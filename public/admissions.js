@@ -193,9 +193,11 @@ const Admissions={
   const schoolName=id=>schools.find(s=>s.id===id)?.name||id;
   return '<section class="hub-panel"><h2>院校匹配与资格核对</h2><p>先按资格状态分组，组内优先本人首选，再按城市、语种和历史培养项目的吻合项数排列。未收录的项目保留未知。</p><p>'+e(paths[analysis.path])+'</p><div class="admissions-grid">'+analysis.results.map(s=>{
    const p=s.policy;
+   const suffix=s.trainingLanguageId?'/'+e(s.trainingLanguageId):'';
+   const training=s.trainingLanguageUnavailable?'查看其他训练方向':'学校训练';
    return '<article class="admissions-card"><h3>'+e(s.name)+'</h3><strong>'+e(statuses[s.status])+'</strong>'+
     '<p>'+e([...(s.firstChoice?['本人首选']:[]),...s.reasons].join(' · ')||'偏好信息不足或未匹配')+'</p>'+(p?'<p>'+(s.historical?'历史参考 · ':'招生简章 · ')+e(p.year)+' 年</p><p>报名 '+e(p.registration)+'</p><p>'+e(p.condition)+'</p><p>专业 '+e(p.eligibleLanguages.join('、'))+'</p><a href="'+e(p.source)+'" target="_blank" rel="noopener noreferrer">查看官方简章 ↗</a>':'<p>'+e(s.referenceYear+' 年资料 · '+s.referenceNote+(s.historicalLanguages?.length?' 历史招生语种：'+s.historicalLanguages.join('、'):'') )+'</p><a href="'+e(s.source)+'">'+e(s.sourceLabel)+'</a>')+
-    '<div class="toolbar"><a href="'+e(s.notices)+'" target="_blank" rel="noopener noreferrer">查招生资料 ↗</a>'+(s.hasSchoolHub?'<a href="#school/'+e(s.id)+'">学校训练</a>':'<a href="#oral">通用口试训练</a>')+(s.task?'<a href="#task/'+e(s.id)+'/'+e(s.task.id)+'">专项练习 · '+e(s.task.title)+'</a>':'')+'</div></article>';
+    (s.trainingLanguageUnavailable?'<p>本站暂未开设这所学校的意向语种训练，可先查看其他方向。</p>':'')+'<div class="toolbar"><a href="'+e(s.notices)+'" target="_blank" rel="noopener noreferrer">查招生资料 ↗</a>'+(s.hasSchoolHub?'<a href="#school/'+e(s.id)+suffix+'">'+training+'</a>':'<a href="#oral">通用口试训练</a>')+(s.task?'<a href="#task/'+e(s.id)+'/'+e(s.task.id)+suffix+'">专项练习 · '+e(s.task.title)+'</a>':'')+'</div></article>';
   }).join('')+'</div></section>'+(analysis.scores?'<section class="hub-panel"><h2>自报证据质量</h2><p>自评、具体经历、可核对记录分别计 0.5、0.75、1 分，未知为 0。按每维两项取平均。</p>'+analysis.scores.map((s,i)=>'第 '+(i+1)+' 维 '+Math.round(100*s.quality)+'%').join(' · ')+'</section>':'')+'<section class="hub-panel"><h2>日程冲突</h2>'+
   (!analysis.conflicts.length?'<p>至少填写两场考试，才能比较日程。</p>':'<ul>'+analysis.conflicts.map(c=>{
    const a=exams[c.first],b=exams[c.second];

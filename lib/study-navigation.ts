@@ -2,6 +2,7 @@
 // handoffs from literature. Data requirements belong to destinations.
 export type Feature =
   | 'admissions'
+  | 'directory'
   | 'centers'
   | 'projects'
   | 'network'
@@ -29,8 +30,8 @@ register(['knowledge-graph'], ['network'], true)
 register(['references'], ['references'], true)
 register(['deep-research'], ['research'], true)
 register(['research-results'], ['results'], true)
-register(['schools', 'oral', 'task'], ['schools'])
-register(['school'], ['schools', 'standards'])
+register(['oral', 'task'], ['schools'])
+register(['schools', 'school'], ['schools', 'standards', 'directory'])
 register(['standards'], ['schools', 'standards'])
 register(['exam-standard'], ['schools', 'standards', 'difficulty', 'catalog'])
 register(['studio'], studio)
@@ -68,12 +69,22 @@ export function resolve(raw: string, session: Session, currentPacket?: string) {
     'school',
   ].includes(key)
   const length =
-    key === 'run' || key === 'task' ? 3 : key === 'attempt' && parts.length === 4 ? 4 : deep ? 2 : 1
+    key === 'school' && parts.length === 3
+      ? 3
+      : key === 'task' && parts.length === 4
+        ? 4
+        : key === 'run' || key === 'task'
+          ? 3
+          : key === 'attempt' && parts.length === 4
+            ? 4
+            : deep
+              ? 2
+              : 1
   if (
     !page ||
     parts.length !== length ||
     parts.slice(1).some((p) => !/^[a-zA-Z0-9_-]{1,100}$/.test(p)) ||
-    (length === 4 && (parts[2] !== 'q' || !/^\d{1,6}$/.test(parts[3]))) ||
+    (key === 'attempt' && length === 4 && (parts[2] !== 'q' || !/^\d{1,6}$/.test(parts[3]))) ||
     (key === 'run' && !/^\d{1,4}$/.test(parts[2]))
   )
     return {
