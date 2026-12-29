@@ -2,7 +2,7 @@
 let bank,currentView='library',currentPaper=null,showAnswers=false,wrongOnly=false;
 let KEY='yanyuan-v2:guest';
 let practice={schema:1,papers:{},attempts:[]};
-let storageAvailable=true;
+let storageAvailable=true,practiceStore;
 const $=s=>document.querySelector(s);
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const allQuestions=p=>p.sections.flatMap(s=>s.blocks.flatMap(b=>b.questions));
@@ -10,7 +10,15 @@ const allPapers=()=>[...bank.papers,...(bank.archivedPapers||[])];
 const names={'library-center':'统一资料库','task-center':'任务中心',today:'今日学习',admissions:'保送择校',projects:'研究项目','knowledge-graph':'知识图谱',references:'学术文献','deep-research':'AI 深度研究','research-results':'研究成果','exam-imports':'试卷导入',community:'共享题库',schools:'学校中心',studio:'组卷工作台',oral:'口试训练',saved:'学习档案',mistakes:'错题库',writing:'作文与翻译',library:'三科模拟卷',sources:'原始样卷',blueprint:'题型蓝图',records:'旧版本机记录'};
 let toastTimer;
 function toast(message){$('#toast').textContent=message;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),3200)}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(practice))}catch(e){storageAvailable=false;toast('当前浏览器无法保存，请导出练习记录备份。')}}
+function persist(snapshot=practice){
+  if(!StudySession.current())return false;
+  try{
+    if(!practiceStore)throw Error('记录尚未打开');
+    practiceStore.save(snapshot);storageAvailable=true;return true;
+  }catch{
+    storageAvailable=false;toast(practiceStore?.warning||'当前浏览器无法保存，请导出练习记录备份。');return false;
+  }
+}
 function getState(id){if(!practice.papers[id])practice.papers[id]={answers:{},elapsed:0,startAt:null};return practice.papers[id]}
 function elapsed(s){return s.elapsed+(s.startAt?(Date.now()-s.startAt)/1000:0)}
 function pause(s){if(s.startAt){s.elapsed=elapsed(s);s.startAt=null}}
@@ -24,7 +32,7 @@ function cleanBackup(raw){
     const valid=new Set(allQuestions(p).map(q=>String(q.id)));
     if(st.answers&&typeof st.answers==='object')for(const [id,a] of Object.entries(st.answers))if(valid.has(id)&&['A','B','C','D'].includes(a))out.papers[p.id].answers[id]=a;
   }
-  for(const r of raw.attempts.slice(-1000)){
+  for(const r of raw.attempts){
     const p=allPapers().find(p=>p.id===r.paperId);if(!p||typeof r.date!=='string'||isNaN(Date.parse(r.date))||!r.answers)continue;
     const qs=allQuestions(p),answers={};for(const q of qs)if(['A','B','C','D'].includes(r.answers[q.id]))answers[q.id]=r.answers[q.id];
     const score=qs.reduce((a,q)=>a+(answers[q.id]===q.answer?q.points:0),0),correct=qs.filter(q=>answers[q.id]===q.answer).length;
@@ -33,7 +41,11 @@ function cleanBackup(raw){
   return out;
 }
 function init(){
-  try{const saved=localStorage.getItem(KEY);if(saved)practice=cleanBackup(JSON.parse(saved))}catch(e){storageAvailable=false}
+  try{
+    practiceStore=PracticeStorage.open(localStorage,KEY,cleanBackup);
+    if(practiceStore.value)practice=practiceStore.value;
+    if(practiceStore.warning){storageAvailable=false;toast(practiceStore.warning);}
+  }catch{storageAvailable=false;}
   // Stop the timer at the last persisted checkpoint after a browser was closed.
   for(const s of Object.values(practice.papers))s.startAt=null;
   document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.view)));
@@ -46,7 +58,7 @@ function init(){
   window.addEventListener('hashchange',route);
   window.addEventListener('pagehide',()=>{for(const s of Object.values(practice.papers))pause(s);persist()});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&currentPaper){const s=getState(currentPaper.id);if(s.startAt){pause(s);persist();updateLive()}}});
-  setInterval(()=>{if(currentPaper){const s=getState(currentPaper.id);if(s.startAt){if(elapsed(s)>=3600){pause(s);s.elapsed=3600;persist();toast('60 分钟计时结束，可提交核对。')}updateLive();if(Math.floor(elapsed(s))%5===0){const snap=structuredClone(practice);const t=snap.papers[currentPaper.id];t.elapsed=elapsed(s);t.startAt=null;try{localStorage.setItem(KEY,JSON.stringify(snap))}catch(e){storageAvailable=false}}}}},1000);
+  setInterval(()=>{if(currentPaper){const s=getState(currentPaper.id);if(s.startAt){if(elapsed(s)>=3600){pause(s);s.elapsed=3600;persist();toast('60 分钟计时结束，可提交核对。')}updateLive();if(Math.floor(elapsed(s))%5===0){const snap=structuredClone(practice);const t=snap.papers[currentPaper.id];t.elapsed=elapsed(s);t.startAt=null;persist(snap)}}}},1000);
   if(typeof WorkTabs!=='undefined')WorkTabs.init();
   route();
 }
@@ -138,7 +150,9 @@ function renderBlueprint(){
 }
 function renderRecords(){
   const attempts=[...practice.attempts].reverse();
-  $('#screen').innerHTML=`<div class="page-heading page-heading--split"><div><h1>旧版练习</h1><p>${escapeHTML(bank.storageNote)}</p></div><div class="page-actions"><button class="btn primary" data-action="export">导出记录</button><button class="btn secondary" data-action="import">导入备份</button></div></div>${!storageAvailable?'<div class="notice">当前浏览器未能正常读取或保存记录，请及时导出备份。</div>':''}<div class="record-panel">${attempts.length?`<div class="record-list">${attempts.map((r,i)=>{const p=allPapers().find(p=>p.id===r.paperId);return `<article class="record-row"><span class="record-index">${String(i+1).padStart(2,'0')}</span><div class="record-score">${r.score}<small>/100</small></div><div class="record-detail"><h3>${escapeHTML(p.title)}</h3><p>${new Date(r.date).toLocaleString('zh-CN',{hour12:false})} · 已答 ${r.answered}/${p.count} · 答对 ${r.correct} · 用时 ${formatDuration(r.elapsed)}</p></div><button class="btn secondary" data-open="${escapeHTML(p.id)}">返回试卷</button></article>`}).join('')}</div>`:`<div class="empty-state"><span class="empty-mark">◷</span><h2>还没有提交的练习</h2><p>完成一科模拟卷后提交计分，记录会显示在这里。</p><button class="btn primary" data-action="library">选择一科开始</button></div>`}</div>`;
+  const warning=practiceStore?.warning;
+  const rawButton=warning&&practiceStore.raw!==null?'<button class="btn secondary" data-action="export-raw">导出本页载入的原件</button>':'';
+  $('#screen').innerHTML=`<div class="page-heading page-heading--split"><div><h1>旧版练习</h1><p>${escapeHTML(bank.storageNote)}</p></div><div class="page-actions"><button class="btn primary" data-action="export">导出记录</button><button class="btn secondary" data-action="import">导入备份</button></div></div>${!storageAvailable?'<div class="notice" role="alert">'+escapeHTML(warning||'当前浏览器未能正常读取或保存记录，请及时导出备份。')+rawButton+'</div>':''}<div class="record-panel">${attempts.length?`<div class="record-list">${attempts.map((r,i)=>{const p=allPapers().find(p=>p.id===r.paperId);return `<article class="record-row"><span class="record-index">${String(i+1).padStart(2,'0')}</span><div class="record-score">${r.score}<small>/100</small></div><div class="record-detail"><h3>${escapeHTML(p.title)}</h3><p>${new Date(r.date).toLocaleString('zh-CN',{hour12:false})} · 已答 ${r.answered}/${p.count} · 答对 ${r.correct} · 用时 ${formatDuration(r.elapsed)}</p></div><button class="btn secondary" data-open="${escapeHTML(p.id)}">返回试卷</button></article>`}).join('')}</div>`:`<div class="empty-state"><span class="empty-mark">◷</span><h2>还没有提交的练习</h2><p>完成一科模拟卷后提交计分，记录会显示在这里。</p><button class="btn primary" data-action="library">选择一科开始</button></div>`}</div>`;
 }
 function openPaper(id,question,resetReview=false){
   if(typeof ExamWorkspace!=='undefined'&&!ExamWorkspace.allowNavigation('#paper/'+id))return;
@@ -207,6 +221,13 @@ async function reset(){
   if(result!=='confirm')return;
   practice.papers[currentPaper.id]={answers:{},elapsed:0,startAt:null};persist();showAnswers=false;wrongOnly=false;renderPaper();window.scrollTo({top:0,behavior:'smooth'});toast('已开始新的练习，历史提交记录保留。');
 }
+function exportOriginal(){
+  if(!StudySession.current()||!practiceStore?.warning||practiceStore.raw===null)return;
+  const url=URL.createObjectURL(new Blob([practiceStore.raw],{type:'application/json'}));
+  const link=document.createElement('a');
+  link.href=url;link.download='和知-练习记录原件.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 function exportBackup(){
   // Save the actual elapsed time, never the live timestamp that would keep running on another device.
   const copy=structuredClone(practice);for(const [id,s] of Object.entries(copy.papers)){s.elapsed=elapsed(practice.papers[id]);s.startAt=null}
@@ -216,14 +237,17 @@ async function importBackup(e){
   const file=e.target.files[0];if(!file)return;
   try{
     if(file.size>5*1024*1024)throw Error('文件过大');
-    const incoming=cleanBackup(JSON.parse(await file.text()));
+    const incoming=PracticeStorage.decode(await file.text(),cleanBackup);
+    if(!StudySession.current())return;
+    if(practiceStore?.warning){toast(practiceStore.warning);return;}
     // Merge: retain existing work, fill blank answers, and deduplicate past submissions.
     pauseAll();
+    if(!storageAvailable)return;
     for(const p of allPapers()){const n=incoming.papers[p.id];if(!n)continue;const s=getState(p.id);s.answers={...n.answers,...s.answers};s.elapsed=Math.max(s.elapsed,n.elapsed);delete s.submitted}
     const seen=new Set(practice.attempts.map(r=>r.paperId+'|'+r.date+'|'+JSON.stringify(r.answers)));
     for(const r of incoming.attempts){const id=r.paperId+'|'+r.date+'|'+JSON.stringify(r.answers);if(!seen.has(id)){practice.attempts.push(r);seen.add(id)}}
-    practice.attempts.sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));persist();if(currentPaper)renderPaper();else renderRecords();toast('已合并备份；当前已有的选项与记录保留。');
-  }catch(err){toast('导入失败：请使用本资料库导出的有效 JSON 备份。')}finally{e.target.value=''}
+    practice.attempts.sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));const saved=persist();if(currentPaper)renderPaper();else renderRecords();if(saved)toast('已合并备份，当前已有的选项与记录保留。');
+  }catch(err){toast('导入未完成，请核对文件大小、试卷版本与作答格式。已保留原始数据。')}finally{e.target.value=''}
 }
 function findPracticeSearchHits(value){
   const query=value.trim().toLocaleLowerCase();
@@ -250,7 +274,7 @@ function handleAction(e){
   if(names[action]){navigate(action);return}
   if(action==='timer'){const s=getState(currentPaper.id);if(s.startAt)pause(s);else if(elapsed(s)<3600)s.startAt=Date.now();else{toast('计时已结束。重新作答可重置计时。');return}persist();updateLive()}
   if(action==='answers'){showAnswers=!showAnswers;if(!showAnswers)wrongOnly=false;renderPaper()}
-  if(action==='submit')submit();if(action==='reset')reset();if(action==='export')exportBackup();if(action==='import')$('#import-file').click();
+  if(action==='submit')submit();if(action==='reset')reset();if(action==='export')exportBackup();if(action==='export-raw')exportOriginal();if(action==='import')$('#import-file').click();
 }
 function setBreadcrumb(view,title){
   $('#screen').dataset.workspaceView=view;
@@ -303,14 +327,17 @@ function setupNavigation(){
 }
 async function boot(){
   try{
+    const openingOwner=StudySession.markerValue();
     const paths=['bank.json','schools.json','workflows.json','difficulty.json?v=5081773c4661','exam-standards.json','/api/session'];let loaded=0;
     const [data,schools,workflows,difficulty,standards,session]=await Promise.all(paths.map(async path=>{
       const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
       try{const r=await fetch(path,{signal:controller.signal,...(path==='/api/session'?{credentials:'same-origin',cache:'no-store'}:{})});if(!r.ok)throw Error('内容加载失败');const data=await r.json();const status=document.querySelector('.loading-state');if(status)status.textContent='正在打开资料库（'+(++loaded)+'/'+paths.length+'）…';return data;}catch(e){if(e.name==='AbortError')throw Error('连接超时，请刷新重试。');throw e;}finally{clearTimeout(timer);}
     }));
-    bank=data;Hub.init(schools);StudyFlow.init(workflows);TierStudio.init(difficulty);await PublicApp.init(session);OfflineWorkspace.init(PublicApp.session);ExamStandards.init(standards);SchoolTracks.init();QualityUI.init();AIGrading.init();OralAudioAnalysis.init();init();
+    StudySession.bind(session,openingOwner);
+    bank=data;Hub.init(schools);StudyFlow.init(workflows);TierStudio.init(difficulty);await PublicApp.init(session);if(!StudySession.current())return;OfflineWorkspace.init(PublicApp.session);ExamStandards.init(standards);SchoolTracks.init();QualityUI.init();AIGrading.init();OralAudioAnalysis.init();init();
     document.querySelectorAll('.topbar').forEach(el=>el.inert=false);setupNavigation();
   }catch(e){
+    if(!$('#screen'))return;
     document.querySelectorAll('.topbar').forEach(el=>el.inert=false);setupNavigation();
     $('#screen').innerHTML='<div class="empty-state"><span class="empty-mark">!</span><h2>资料暂时未能载入</h2><p>请刷新页面重试。</p><a class="btn primary" href="">刷新页面</a></div>';
   }

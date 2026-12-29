@@ -14,8 +14,8 @@ const OfflineWorkspace={
  init(session){this.reconcile(session?.authenticated?session.userId:null);if(this.started)return;this.started=true;
  const status=document.getElementById('offline-connection');const show=()=>{if(status)status.textContent=navigator.onLine?'在线 · 服务器操作仍需确认成功':'网络离线 · 已打开的作答可继续，本机草稿不会自动成为成绩';};
  show();window.addEventListener('online',show);window.addEventListener('offline',show);
- document.addEventListener('click',e=>{const a=e.target.closest?.('a[href]');if(!a)return;const u=new URL(a.href,location.href);if(u.origin===location.origin&&u.pathname==='/signout-with-chatgpt'){if(!window.confirm('退出登录将清除此设备当前账号的待同步队列及本机答题、笔记草稿；未同步内容请先备份。继续？')){e.preventDefault();return;}this.reconcile(null);}},true);
- window.addEventListener('storage',e=>{if(e.key===this.marker&&e.newValue!==this.owner){this.owner=null;location.reload();}});
+ document.addEventListener('click',e=>{const a=e.target.closest?.('a[href]');if(!a)return;const u=new URL(a.href,location.href);if(u.origin===location.origin&&u.pathname==='/signout-with-chatgpt'){if(!window.confirm('退出登录将清除此设备当前账号的待同步队列及本机答题、笔记草稿；未同步内容请先备份。继续？')){e.preventDefault();return;}if(typeof StudySession!=='undefined'&&!StudySession.current()){e.preventDefault();return;}this.reconcile(null);if(typeof StudySession!=='undefined')StudySession.end();}},true);
+ window.addEventListener('storage',e=>{if(e.key===this.marker&&e.newValue!==this.owner){this.owner=null;if(typeof StudySession!=='undefined')StudySession.end();else location.reload();}});
  if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('/hezhi-sw.js',{scope:'/'}).catch(()=>{});
  }
 };

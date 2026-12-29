@@ -19,7 +19,7 @@ const MistakeUI={
  async loadSubjective(){
   const box=$('#subjective-review-list'),owner=PublicApp.session.userId,token=Hub.routeToken;if(!box)return;
   box.textContent='正在读取复习建议…';
-  try{const r=await fetch('/api/subjective-review',{credentials:'same-origin',cache:'no-store'}),data=await r.json();if(!r.ok)throw Error(data.error||'读取失败');if($('#subjective-review-list')!==box||Hub.routeToken!==token||PublicApp.session.userId!==owner)return;
+  try{const r=await StudySession.request('/api/subjective-review',{credentials:'same-origin',cache:'no-store'}),data=await r.json();if(!r.ok)throw Error(data.error||'读取失败');if($('#subjective-review-list')!==box||Hub.routeToken!==token||PublicApp.session.userId!==owner)return;
    this.subjective=data.items;box.innerHTML=(data.items.length?data.items.map((item,index)=>`<article class="flow-paragraph-note"><strong>${StudyFlow.e(item.kind==='essay'?'作文':'口语')} · ${StudyFlow.e(item.title)}</strong><p>${StudyFlow.e(item.focus)}</p><div class="toolbar"><a class="text-link" href="#${item.kind==='essay'?'essay':'attempt'}/${StudyFlow.e(item.id)}">查看原始档案</a><button type="button" class="btn secondary" data-flow="subjective-plan" data-index="${index}">加入今日任务草稿</button>${item.kind==='essay'||item.language==='English'?`<button type="button" class="btn secondary" data-flow="subjective-practice" data-index="${index}">准备专项题</button>`:''}</div></article>`).join(''):'<p>尚无已保存的改进建议；可先保存作文批改或口语复盘。</p>')+(data.truncated?'<p class="hub-form-note">仅检查最近 100 份作文及口语档案，其余请在原模块查看。</p>':'');
   }catch(e){if($('#subjective-review-list')===box&&Hub.routeToken===token&&PublicApp.session.userId===owner)box.textContent='读取失败：'+e.message;}
  },

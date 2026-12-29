@@ -30,7 +30,7 @@ const LibraryCenter=(()=>{
   return Object.entries(values).map(([id,title])=>'<option value="'+escapeHTML(id)+'"'+(id===selected?' selected':'')+'>'+escapeHTML(title)+'</option>').join('');
  }
  async function request(endpoint,query={},body){
-  const res=await fetch('/api/'+endpoint+(Object.keys(query).length?'?'+new URLSearchParams(query):''),{cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
+  const res=await StudySession.request('/api/'+endpoint+(Object.keys(query).length?'?'+new URLSearchParams(query):''),{cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
   const data=await res.json();
   if(!res.ok)throw Object.assign(Error(data.error||'操作失败，请稍后重试。'),{status:res.status});
   return data;

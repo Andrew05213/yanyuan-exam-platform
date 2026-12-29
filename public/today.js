@@ -79,7 +79,7 @@ const Today={
    return;
   }
   const current=()=>serial===this.serial&&!controller.signal.aborted&&currentView==='today'&&target.isConnected;
-  fetch('/api/today',{credentials:'same-origin',cache:'no-store',signal:controller.signal})
+  StudySession.request('/api/today',{credentials:'same-origin',cache:'no-store',signal:controller.signal})
    .then(response=>{if(!response.ok)throw Error();return response.json();})
    .then(data=>{
     if(!current())return;

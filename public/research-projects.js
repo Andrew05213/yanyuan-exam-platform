@@ -2,7 +2,7 @@
 
 const ResearchProjects={
  async request(query='',body){
-  const r=await fetch('/api/research-projects'+query,{cache:'no-store',...(body?{
+  const r=await StudySession.request('/api/research-projects'+query,{cache:'no-store',...(body?{
    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
   }:{})});
   const data=await r.json();

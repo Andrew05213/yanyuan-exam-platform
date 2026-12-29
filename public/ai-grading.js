@@ -2,7 +2,7 @@
 const AIGrading={
  enabled:false,info:'正在检查 AI 批改配置…',busy:false,requests:new Map(),
  init(){document.addEventListener('click',event=>{const b=event.target.closest('[data-ai-grade]');if(b)this.grade(b);});window.addEventListener('focus',()=>this.refresh());this.refresh();},
- async refresh(){if(!PublicApp.session.authenticated)return;try{const r=await fetch('/api/ai-grading',{cache:'no-store'}),s=await r.json();this.enabled=!!s.enabled;this.info=s.message||'AI 批改暂时不可用。';}catch{this.info='AI 配置暂时无法读取，请刷新后重试。';}this.buttons();},
+ async refresh(){if(!PublicApp.session.authenticated)return;try{const r=await StudySession.request('/api/ai-grading',{cache:'no-store'}),s=await r.json();this.enabled=!!s.enabled;this.info=s.message||'AI 批改暂时不可用。';}catch{this.info='AI 配置暂时无法读取，请刷新后重试。';}this.buttons();},
  buttons(){document.querySelectorAll('[data-ai-grade]').forEach(b=>{const blocked=b.dataset?.aiGrade==='oral'&&Hub.draft?.answerNeedsReview;b.disabled=this.busy||!this.enabled||!!blocked;b.title=blocked?'请先确认本次作答文字。':this.info;});document.querySelectorAll('.ai-grading-state').forEach(n=>{n.textContent=this.busy?'正在批改，请稍候…':this.info;});},
  placeholder(kind,{score=null,maxScore=100,questionId='',assessment=null}={}){
   if(!PublicApp.session.authenticated)return '<p class="hub-form-note">可先独立作答并对照参考；AI 批改需要登录。</p>';
@@ -18,11 +18,11 @@ const AIGrading={
   if(button.dataset.aiGrade==='oral'){const d=Hub.draft;if(d?.answerNeedsReview)throw Error('请先核对录音并确认本次作答文字。');if(!d?.answer?.trim())throw Error('请填写作答文字，或分析录音后填入并核对转写。');if(!d.meta||d.dirty)await Hub.saveAttempt();if(Hub.draft!==d||d.answerNeedsReview)throw Error('作答已变更，请重新核对。');if(!d?.meta||d.dirty)throw Error('请先保存口试作答，并等待录音上传结束。');return {id:d.meta.id,revision:d.meta.revision,signature:()=>JSON.stringify([Hub.draft?.key,Hub.draft?.answer,Hub.draft?.audioId,Hub.draft?.answerNeedsReview]),reload:()=>Hub.loadAttempt(d.meta.id)};}
   WritingUI.readDraft();if(!WritingUI.draft.textConfirmed)throw Error('请先核对原稿并勾选确认。');if(WritingUI.dirty||!WritingUI.record)await WritingUI.save();const r=WritingUI.record;if(!r||WritingUI.dirty)throw Error('请先保存当前原稿。');return {id:r.id,revision:r.revision,signature:()=>JSON.stringify([WritingUI.record?.id,WritingUI.draft.originalText,WritingUI.draft.prompt,WritingUI.draft.wordLimit,WritingUI.draft.textConfirmed]),reload:()=>WritingUI.load(r.id)};
  },
- async request(body){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),110000);try{const r=await fetch('/api/ai-grading',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal});const data=await r.json();if(!r.ok)throw Error(data.error||'批改请求未完成。');return data;}finally{clearTimeout(timer);}},
+ async request(body){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),110000);try{const r=await StudySession.request('/api/ai-grading',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal});const data=await r.json();if(!r.ok)throw Error(data.error||'批改请求未完成。');return data;}finally{clearTimeout(timer);}},
  async grade(button){
   if(this.busy)return;this.busy=true;this.buttons();let key,context,failed=false;try{context=await this.context(button);const snapshot=context.signature(),token=Hub.routeToken;key=JSON.stringify([context.id,context.questionId,snapshot]);if(!this.requests.has(key))this.requests.set(key,Hub.id('ai-request'));
    this.busy=true;this.buttons();let result=await this.request({recordId:context.id,expectedRevision:context.revision,questionId:context.questionId,requestId:this.requests.get(key)});
-   for(let i=0;result.status==='pending'&&i<55;i++){await new Promise(r=>setTimeout(r,2000));const response=await fetch('/api/ai-grading?jobId='+encodeURIComponent(result.jobId),{cache:'no-store'});if(!response.ok)throw Error('读取批改状态失败，请稍后再次点击查询。');result=await response.json();}
+   for(let i=0;result.status==='pending'&&i<55;i++){await new Promise(r=>setTimeout(r,2000));const response=await StudySession.request('/api/ai-grading?jobId='+encodeURIComponent(result.jobId),{cache:'no-store'});if(!response.ok)throw Error('读取批改状态失败，请稍后再次点击查询。');result=await response.json();}
    if(result.status==='pending')throw Error('批改仍在进行，再次点击可查询同一请求，不会重复调用模型。');this.requests.delete(key);
    if(result.status!=='succeeded')throw Error(result.error||'批改未完成，请核对用量记录后重试。');
    if(!result.result.applied)throw Error('批改已完成，但作答在处理中发生变化或保存冲突；结果保留在批改记录中，当前成绩未覆盖。');

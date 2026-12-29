@@ -15,7 +15,7 @@ const KnowledgeGraph={
   this.root=screen.querySelector('.kg-workspace');this.query={q:'',kind:'',offset:0,focus:'',relation:'',edgeOffset:0,suggestionOffset:0};this.zoom=1;const url=new URL(location.href),focus=url.searchParams.get('kgFocus');if(focus&&focus.length<=1600){this.query.focus=focus;url.searchParams.delete('kgFocus');history.replaceState(history.state,'',url.pathname+url.search+url.hash);}void this.load();
  },
  async request(body,signal){
-  const r=await fetch('/api/knowledge-graph'+(body?'':'?'+new URLSearchParams(this.query)),{cache:'no-store',credentials:'same-origin',signal,...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
+  const r=await StudySession.request('/api/knowledge-graph'+(body?'':'?'+new URLSearchParams(this.query)),{cache:'no-store',credentials:'same-origin',signal,...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
   const d=await r.json();if(!r.ok){const error=Error(d.error||'操作失败');error.status=r.status;throw error;}return d;
  },
  async load(patch={}){
