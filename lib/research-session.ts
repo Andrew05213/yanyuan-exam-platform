@@ -41,7 +41,7 @@ async function start() {
     initial = localStorage.getItem('hezhi-sync-owner-v1')
   } catch {}
   const [, , response] = await Promise.all([
-    ensureScript('/offline-workspace.js?v=f718006cbf2f', () => typeof OfflineWorkspace !== 'undefined'),
+    ensureScript('/offline-workspace.js?v=84f6d070dd75', () => typeof OfflineWorkspace !== 'undefined'),
     ensureScript('/study-session.js?v=d122a28056cd', () => typeof StudySession !== 'undefined'),
     fetch('/api/session?check=1', {
       credentials: 'same-origin',

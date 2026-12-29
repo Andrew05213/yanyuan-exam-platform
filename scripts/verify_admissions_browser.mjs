@@ -1,3 +1,9 @@
+import {verifyResearchHome} from './browser-research-home.mjs'
+import {verifyAtlasEvidence} from './browser-atlas-evidence.mjs'
+import {verifyNoteEvidence} from './browser-note-evidence.mjs'
+import {verifyIntake} from './browser-intake.mjs'
+import {verifyProjectDirectory} from './browser-projects.mjs'
+import {verifyParallelDesk} from './browser-parallel.mjs'
 import {verifyEditionDesk} from './browser-editions.mjs'
 import {verifyAdmissionRecovery} from './browser-admissions.mjs'
 // Run with Chromium installed, against the compiled worker and an empty private D1.
@@ -2086,7 +2092,15 @@ try{
  // Real controls grant user activation. Without it Chromium can skip
  // script-created history entries when returning to a document after reload.
  const researchContext={base,send,js:expression=>js(expression,true),until,screenshot,db}
+ if(!process.argv.includes('--maps-only')){
+ await verifyProjectDirectory(researchContext)
+ await verifyIntake(researchContext)
  await verifyEditionDesk(researchContext)
+ await verifyParallelDesk({...researchContext,mf})
+ await verifyNoteEvidence(researchContext)
+ }
+ await verifyAtlasEvidence(researchContext)
+ await verifyResearchHome({...researchContext,setGuest:value=>{guestMode=value}})
  assert.deepEqual([researchCalls,questionCalls],[priorResearch,priorQuestions])
 }finally{
  try{socket?.close();await closeBrowser();}finally{

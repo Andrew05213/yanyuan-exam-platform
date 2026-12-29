@@ -1,3 +1,4 @@
+import {verifyResearchHomeApi} from './check-research-home.mjs'
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {readFileSync,readdirSync} from "node:fs";
@@ -44,5 +45,6 @@ try{
  const handoffText=await call("A","/api/humanities?trainKind=text&trainId=text-a&trainVersion=1");assert.equal(handoffText.status,200,JSON.stringify(handoffText.body));assert.equal(handoffText.body.paragraphs[0].text,"PRIVATE_TEXT_BODY_A");
  const handoffReport=await call("A","/api/humanities?trainKind=report&trainId=report-a&trainVersion="+encodeURIComponent(stamp));assert.equal(handoffReport.status,200,JSON.stringify(handoffReport.body));assert.ok(handoffReport.body.paragraphs.some(p=>p.text==="PRIVATE_REPORT_BODY_A"));
  assert.equal((await call("B","/api/humanities?trainKind=private&trainId=note-a&trainVersion="+encodeURIComponent(stamp))).status,404);assert.equal((await call("B","/api/humanities?trainKind=text&trainId=text-a&trainVersion=1")).status,404);assert.equal((await call("B","/api/humanities?trainKind=report&trainId=report-a&trainVersion="+encodeURIComponent(stamp))).status,404);
+ await verifyResearchHomeApi({db,call})
  console.log("PASS: stage 6 integration API, metadata-only personal archive, three versioned source handoffs, cross-account isolation and evidence-qualified recommendations.");
 }finally{await mf.dispose();}

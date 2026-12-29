@@ -24,6 +24,9 @@ const OfflineWorkspace = {
       'hezhi-essay-v1:',
       'hz-review-v1:',
       'hz-essay-review:',
+      'hezhi-parallel:',
+      'hezhi-project:',
+      'hezhi-intake:',
       'hezhi:note:',
     ]
     const prefixes = names.map((n) => n + user + ':')

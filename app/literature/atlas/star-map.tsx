@@ -7,6 +7,7 @@ import type {Passage} from "./star-articles";
 import type {Entity,Relation,Source} from "./network";
 import {entityHref,readerHref} from "./identity";
 import "./star-map.css";
+import {EditionLinks,PathReview,RelationEvidence} from "./relation-view";
 
 type Edge=Relation & {left:Entity;right:Entity;citation:Source};
 type Cluster={id:string;name:string;count:number};
@@ -147,16 +148,10 @@ function ArticleText({passages,sources,link}:{
  </div>)}</>;
 }
 
-function EvidenceBody({edge}: {edge:Edge}){
- return <div className="star-citation">
-  <p>{edge.evidence}</p>
-  <p>{edge.status}{edge.year?" · "+edge.year:""}</p>
-  <a href={edge.citation.url}>{edge.citation.publisher} · {edge.citation.title}</a>
-  <p>{edge.locator??edge.citation.locator}</p>
-  {edge.referenceUrl&&<p><a href={edge.referenceUrl}>查看原始记录</a></p>}
-  {edge.citation.licenseUrl&&<a href={edge.citation.licenseUrl}>{edge.citation.license}</a>}
- </div>;
+function EvidenceBody({edge}:{edge:Edge}){
+ return <div className="star-citation"><RelationEvidence edge={edge}/></div>
 }
+
 export function StarMap(){
  const [position,setPosition]=useState<Position>(home);
  const [depth,setDepth]=useState(0);
@@ -322,6 +317,7 @@ export function StarMap(){
   {focus&&mode==="local"&&<div className="star-reading-layout">
    <article aria-label={focus.name+"正文"} className="star-article">
     <p className="star-meta">{focus.kind}{focus.genre&&" · "+focus.genre}{focus.alias&&" · "+focus.alias}</p>
+    <EditionLinks ids={[focus.id]}/>
     {article&&<ArticleText passages={article} sources={data?.articleSources} link={link}/>}
     {neighborhood.length>0&&<details open={article?undefined:true} className="star-neighbors">
      <summary>相关词条</summary>
@@ -337,6 +333,7 @@ export function StarMap(){
    {diagram}
   </div>}
   {mode==="path"&&edges.length>0&&<p className="star-itinerary">{stars.map((s,i)=><span key={s.id}>{i>0&&" › "}{link(s.id,s.name)}</span>)}</p>}
+  {mode==="path"&&edges.length>0&&<PathReview start={id} end={target} edges={edges}/>}
   {(mode==="path"||browsing)&&diagram}
   {list&&mode==="overview"&&<ul className="star-list">{all?.clusters.map(c=><li key={c.id}><button onClick={()=>openGroup(c.id)}>{sectorName(c)} <small>{c.count} 颗星</small></button></li>)}</ul>}
   {list&&browsing&&<ul className="star-list">{stars.map(s=><li key={s.id}>{link(s.id,s.name)} <small>{s.hint}</small></li>)}</ul>}

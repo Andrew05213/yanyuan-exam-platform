@@ -1,3 +1,5 @@
+import {verifyEvidence} from './check-project-evidence.mjs'
+import {verifyProjectReceipts} from './check-project-receipts.mjs'
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFileSync,readdirSync} from 'node:fs';
@@ -27,6 +29,7 @@ try{
     await db.prepare("INSERT INTO research_memberships(user_id,id,role,state,change_id,created_at,updated_at) VALUES(?,?,'member','active',?,?,?)").bind(actor,codes[actor],crypto.randomUUID(),stamp,stamp).run();
     await db.prepare("INSERT INTO entries(user_id,id,title,content,updated_at) VALUES(?,?,?,?,?)").bind(actor,'note_'+actor,'私人标题 '+actor,'PRIVATE_BODY_'+actor,stamp).run();
   }
+  await verifyProjectReceipts({call,db})
   assert.equal((await call(null)).status,401);
   assert.equal((await call('A','',{action:'create',title:'Project'},'https://elsewhere.invalid')).status,403);
   const {data:{id},status}=await call('A','',{action:'create',title:'Project',question:'Private question'});
@@ -108,6 +111,23 @@ try{
   const report=(await call('A',reportQuery)).data;
   assert.match(JSON.stringify(report.report),/反面.*PRIVATE_BODY_A/);
   assert.match(report.links[0].href,/reading-notes#note\/note_A/);
+  assert.equal(report.manifest.sources.length,1)
+  assert.deepEqual(report.manifest.sources[0].source,pointer)
+  assert.equal(report.links.length,2)
+  assert.match(report.links[1].href,/from=0&to=14&digest=[a-f0-9]{64}&noteRevision=\d+#note\/note_A/)
+  assert.deepEqual((await call('A',reportQuery+'&format=check')).data,{available:true,legacy:false,sources:1})
+  const child=(await call('A','',{action:'create',title:'引用旧报告',question:'历史引用如何变化？'})).data.id
+  const derive=(revision,action,extra={})=>call('A','',{id:child,revision,action,...extra})
+  assert.equal((await derive(1,'bench-hypothesis',{claim:'既有判断待核'})).status,200)
+  const childHyp=(await call('A','?id='+child)).data.workbench.bench.hypotheses[0].id
+  assert.equal((await derive(2,'bench-evidence',{hypothesis:childHyp,source:{kind:'report',id:rid},side:'support',quote:'',reason:'回查内部报告',locator:'结论'})).status,200)
+  assert.equal((await derive(3,'bench-update-hypothesis',{hypothesis:childHyp,confirmed:true,judgment:'仅供对照'})).status,200)
+  assert.equal((await derive(4,'bench-draft',{background:'',method:'',limitations:'',conclusion:'仅供回查'})).status,200)
+  assert.equal((await derive(5,'bench-archive')).status,200)
+  const nestedId=(await call('A','?id='+child)).data.workbench.bench.reports[0].id
+  const nestedQuery='?id='+child+'&mode=bench-report&report='+nestedId
+  assert.equal((await call('A',nestedQuery+'&format=check')).status,200)
+
   assert.equal((await call('B',reportQuery)).status,404);
   const catalog=await call('A',query+'&mode=bench-search&kind=report&q='+encodeURIComponent('雪国'));
   assert.deepEqual(catalog.data.items,[{id:rid,title:'雪国的季节线索'}]);
@@ -118,6 +138,18 @@ try{
   assert.equal(download.status,200);assert.match(Buffer.from(await download.arrayBuffer()).toString(),/word\/document.xml/);
   await db.prepare("UPDATE entries SET revision=revision+1 WHERE user_id='A' AND id='note_A'").run();
   assert.equal((await work('A',9,'bench-archive')).status,409);
+  for(const format of ['markdown','print','docx','check']){
+   for(const q of [reportQuery,nestedQuery]){
+    const blocked=await call('A',q+'&format='+format)
+    assert.equal(blocked.status,409)
+    assert.doesNotMatch(JSON.stringify(blocked.data),/PRIVATE_BODY_A/)
+    assert.equal((await call('B',q+'&format='+format)).status,404)
+   }
+  }
+  assert.equal((await archivedSource('A')).status,409)
+  assert.equal((await derive(6,'bench-archive')).status,409)
+  assert.equal((await call('A',nestedQuery)).status,200)
+  console.log('PASS: exact report locators, nested source validation, stale training or export denied, owner historical versions retained.')
   assert.deepEqual((await call('A',reportQuery)).data,report);
   assert.equal((await work('A',9,'archive')).status,200);
   assert.equal((await call('A',reportQuery)).status,200);
@@ -143,5 +175,6 @@ try{
   const linkedDetail=(await call('A','?id='+linkedProject.data.id)).data;
   assert.equal(linkedDetail.project.question,createFromSource.question);
   assert.deepEqual(linkedDetail.workbench.bench.materials,[createFromSource.source]);
+  await verifyEvidence({db,call})
   console.log('PASS: private project access, consent, community suspension, owner-only controls, note isolation, revocation, concurrency, archive and deletion.');
 }finally{await mf.dispose();}

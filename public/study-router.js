@@ -74,6 +74,10 @@ function openStudyDetail({ key, parts, target }) {
       Hub.page('schools', '考试标准')
       ExamStandards.render(id)
       break
+    case 'projects':
+      Hub.page('projects','研究项目')
+      ResearchProjects.render(id)
+      return true
     case 'reviews':
       ReviewSchedule.open(id)
       break

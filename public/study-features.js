@@ -74,8 +74,8 @@ const StudyFeatures = (() => {
     projects: {
       label: '研究项目',
       scripts: [
-        ['project-workbench.js?v=ee497a635775', () => typeof ProjectWorkbench !== 'undefined'],
-        ['research-projects.js?v=c5fa828ca314', () => typeof ResearchProjects !== 'undefined'],
+        ['project-workbench.js?v=ce6d3688f664', () => typeof ProjectWorkbench !== 'undefined'],
+        ['research-projects.js?v=e7bec39c08d9', () => typeof ResearchProjects !== 'undefined'],
       ],
     },
     network: {
