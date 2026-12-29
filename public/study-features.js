@@ -3,6 +3,7 @@
 // never derived from the current hash, the API response or user data.
 const StudyFeatures = (() => {
   const definitions = {
+    practiceLayout: { label: '练习页面样式', scripts: [] },
     packetView: { label: '试卷作答', scripts: [] },
     searchView: { label: '全站搜索', scripts: [] },
     homeView: {
@@ -156,6 +157,28 @@ const StudyFeatures = (() => {
     scripts.set(file, pending)
     return pending
   }
+  // Template contents are inert. Insert a real link at its original position
+  // so cascade order is independent of navigation and network completion order.
+  const styles = new Map()
+  function loadStyle(slot) {
+    if (styles.has(slot)) return styles.get(slot)
+    const link = slot.content.firstElementChild?.cloneNode()
+    if (link?.rel !== 'stylesheet' ||
+        !/^(?:study-entry\/)?[a-z-]+\.css\?v=[a-f0-9]{12}$/.test(link.getAttribute('href'))) {
+      return Promise.reject(Error('未登记的页面样式。'))
+    }
+    const pending = new Promise((resolve, reject) => {
+      link.onload = () => resolve()
+      link.onerror = () => {
+        link.remove()
+        styles.delete(slot)
+        reject(Error('页面样式暂不可用。'))
+      }
+      slot.before(link)
+    })
+    styles.set(slot, pending)
+    return pending
+  }
   function has(key) {
     return Object.hasOwn(definitions, key)
   }
@@ -165,6 +188,8 @@ const StudyFeatures = (() => {
   function ready(key) {
     if (!has(key)) return Promise.reject(Error('页面没有登记。'))
     const pending = definitions[key].scripts.map(load)
+    for (const slot of document.querySelectorAll('head > template[data-study-style~="' + key + '"]'))
+      pending.push(loadStyle(slot))
     if (Object.hasOwn(needs, key)) {
       pending.push(load(definitions.homeView.scripts[0]).then(() =>
         Promise.all(needs[key].map(name => load(views[name]))),

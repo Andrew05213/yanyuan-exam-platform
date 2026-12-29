@@ -2,7 +2,7 @@
 // For a cross-version drill, pass a trusted, already built baseline server directory.
 // All bindings are local to a newly allocated temporary directory. No deployment files are read.
 import { createRequire } from 'node:module'
-import { readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { cpSync, readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
@@ -12,6 +12,7 @@ const { Miniflare } = require(createRequire(require.resolve('wrangler')).resolve
 const current = resolve('dist/server')
 const previous = process.argv[2] ? resolve(process.argv[2]) : current
 const dir = mkdtempSync(join(tmpdir(), 'hezhi-roll-'))
+let active = join(dir, 'live')
 const migrations = readdirSync('drizzle')
   .filter((f) => f.endsWith('.sql'))
   .sort()
@@ -41,14 +42,15 @@ async function boot(root) {
     ...readdirSync(root, { recursive: true }).filter((f) => f !== 'index.js' && /\.m?js$/.test(f)),
   ]
   mf = new Miniflare({
+    cf: false,
     modulesRoot: root,
     modules: files.map((f) => ({ type: 'ESModule', path: join(root, f) })),
     compatibilityDate: '2026-05-15',
     compatibilityFlags: ['nodejs_compat'],
     d1Databases: ['DB'],
-    d1Persist: join(dir, 'd1'),
+    d1Persist: join(active, 'd1'),
     r2Buckets: ['BUCKET'],
-    r2Persist: join(dir, 'r2'),
+    r2Persist: join(active, 'r2'),
     outboundService: () => new Response(null, { status: 403 }),
   })
   db = await mf.getD1Database('DB')
@@ -95,6 +97,14 @@ async function snapshot() {
   )
   return hash(JSON.stringify(values))
 }
+async function verifyIndex(title, revision) {
+  const row = await db.prepare('SELECT owner_id, revision, title, question FROM research_project_directory WHERE project_id=?')
+    .bind(project).first()
+  assert.deepEqual(row, { owner_id: owner, revision, title, question: '如何校读？' })
+  const indexed = await db.prepare('SELECT report_id FROM research_project_reports WHERE owner_id=? AND project_id=?')
+    .bind(owner, project).all()
+  assert.deepEqual(indexed.results, [{ report_id: 'report-drill' }])
+}
 async function verify(revision) {
   const saved = await send(drafts)
   assert.equal(saved.revision, revision)
@@ -125,6 +135,7 @@ async function verify(revision) {
 try {
   assert.ok(migrations[36].startsWith('0036_'))
   assert.equal(migrations[37], '0037_research_index.sql')
+  assert.equal(migrations[38], '0038_research_incremental.sql')
   await boot(previous)
   await migrate(0, 36)
   await send(drafts, { revision: 0, draft })
@@ -148,9 +159,7 @@ try {
   await boot(current)
   await verify(1)
   await migrate(36)
-  const indexed = await db.prepare('SELECT report_id FROM research_project_reports WHERE owner_id=? AND project_id=?')
-    .bind(owner, project).first()
-  assert.equal(indexed.report_id, legacyReport.id)
+  await verifyIndex('测试项目', 1)
   assert.equal(await snapshot(), originalShape)
   await send(notes, { ...note, revision: 1, content: '新版内容' }, 'PUT')
   await send(drafts, { revision: 1, draft: { ...draft, answers: { ...draft.answers, 2: 'β' } } })
@@ -193,8 +202,18 @@ try {
   receipt = await send(dh, compare)
   await verify(2)
   upgradedShape = await snapshot()
+  // Stop all writers before copying both persisted bindings. Booting the
+  // restored copy separately catches a recovery that reuses the live files.
+  await mf.dispose()
+  mf = undefined
+  const backup = join(dir, 'backup')
+  cpSync(active, backup, { recursive: true })
+  const original = active
+  active = join(dir, 'restored')
+  cpSync(backup, active, { recursive: true })
   await boot(previous)
   await verify(2)
+  await verifyIndex('测试项目', 1)
   assert.equal(await snapshot(), upgradedShape)
   await send(drafts, { revision: 1, draft }, 'POST', 409)
   await send(notes, { ...note, revision: 1 }, 'PUT', 409)
@@ -204,10 +223,29 @@ try {
   assert.equal((await send(dh, op)).replayed, true)
   assert.equal((await send(dh, compare)).replayed, true)
   assert.equal(await snapshot(), upgradedShape)
+  await verifyIndex('测试项目', 1)
+  // Exercise a real write through the previous API on the restored copy.
+  await boot(previous)
+  const patch = { action: 'update', id: project, revision: 1, title: '恢复副本', question: '如何校读？', description: '' }
+  // Legacy clients do not send a request ID. Their write acknowledgment
+  // only includes ok and id. Read back the revision from the project API.
+  assert.deepEqual(await send(projects, patch), { ok: true, id: project })
+  assert.equal((await send(projects + '?id=' + project)).project.revision, 2)
+  await send(projects, patch, 'POST', 409)
+  await verifyIndex(patch.title, 2)
+  await boot(current)
+  await verify(2)
+  await verifyIndex(patch.title, 2)
+  assert.equal((await send(projects + '?id=' + project)).project.title, patch.title)
+  active = original
+  await boot(current)
+  await verify(2)
+  await verifyIndex('测试项目', 1)
+  assert.equal(await snapshot(), upgradedShape)
   console.log(
     'PASS: ' +
       (previous === current ? 'current worker with legacy schema' : 'two independent worker builds') +
-      ' on ephemeral D1/R2, upgrade, read-only recovery, stale write refusal and exact replay. Rows unchanged across eight tables.',
+      ' on ephemeral D1/R2, upgrade, stopped backup, independent restore, stale write refusal, exact replay and rollback write. Eight original tables unchanged.',
   )
 } finally {
   try {

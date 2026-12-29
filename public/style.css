@@ -1240,6 +1240,7 @@ tr:last-child td { border-bottom: 0; }
   line-height: 1.5;
 }
 
+/* study:practice */
 /* --------------------------------------------------------------------------
    组卷工作台
    -------------------------------------------------------------------------- */
@@ -2467,6 +2468,7 @@ tr:last-child td { border-bottom: 0; }
 .flow-answer-label input, .flow-answer-label textarea { margin-top: 5px; }
 .flow-mixed-paper { max-width: 960px; }
 
+/* study:responsive */
 /* 共享资料 */
 .community-card h2 { font-family: var(--serif); font-size: 20px; line-height: 1.5; font-weight: 600; }
 .community-card h2 a:hover { color: var(--accent-deep); }

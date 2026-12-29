@@ -73,7 +73,33 @@ export const entryOrder = [
 const sourceNames = (path) =>
   path.startsWith('study-entry/') ? groups[path.slice('study-entry/'.length, -3)] : [path]
 export const eagerScripts = new Set(entryOrder.flatMap(sourceNames))
+// Preserve the single authored stylesheet and its cascade. Only the middle
+// section belongs to practice pages. Common rules and later media overrides
+// must remain on opposite sides of it even on a cold deep link.
+export const styleOrder = ['study-entry/base.css', 'study-entry/practice.css', 'study-entry/responsive.css']
+function styleBytes(path) {
+  const source = readFileSync(new URL('style.css', root), 'utf8')
+  const markers = [...source.matchAll(/\/\* study:(\w+) \*\//g)]
+  assert.deepEqual(markers.map((match) => match[1]), ['practice', 'responsive'])
+  const sections = source.split(/\/\* study:\w+ \*\//)
+  const css = sections[styleOrder.indexOf(path)]
+  // Generated sheets live one directory lower, so a relative URL would break.
+  assert.doesNotMatch(css, /@import\b/i)
+  for (const [, url] of css.matchAll(/url\(\s*["']?([^"')\s]+)/gi))
+    assert.match(url, /^(?:data:|\/(?!\/))/, 'Use a root-relative stylesheet URL')
+  const result = transformSync(css, {
+    sourcefile: 'style.css',
+    loader: 'css',
+    charset: 'utf8',
+    minifyWhitespace: true,
+    target: 'esnext',
+    legalComments: 'eof',
+  })
+  assert.deepEqual(result.warnings, [])
+  return Buffer.from(result.code)
+}
 export function entryBytes(path) {
+  if (styleOrder.includes(path)) return styleBytes(path)
   if (!entryOrder.includes(path)) throw Error('Unrecognized study entry ' + path)
   const source = sourceNames(path)
     .map((file) => readFileSync(new URL(file, root), 'utf8'))
@@ -100,8 +126,10 @@ export function prepareEntries(write) {
   assert.equal((html.match(/<script\b/g) || []).length, entryOrder.length)
   assert.equal(eagerScripts.size, entryOrder.flatMap(sourceNames).length)
   mkdirSync(new URL('study-entry/', root), { recursive: true })
+  const styles = [...html.matchAll(/<link rel="stylesheet" href="(study-entry\/[a-z-]+\.css)\?v=([a-f0-9]{12})">/g)]
+  assert.deepEqual(styles.map((t) => t[1]), styleOrder, 'Study stylesheet order or digest missing')
   let size = 0
-  for (const [, path, version] of tags) {
+  for (const [, path, version] of [...tags, ...styles]) {
     const data = entryBytes(path)
     assert.equal(
       createHash('sha256').update(data).digest('hex').slice(0, 12),
@@ -113,7 +141,7 @@ export function prepareEntries(write) {
       if (write || !existsSync(file)) writeFileSync(file, data)
       else assert.ok(data.equals(readFileSync(file)), 'Outdated build: ' + path)
     }
-    size += data.length
+    if (path.endsWith('.js')) size += data.length
   }
   console.log('Study startup:', eagerScripts.size, 'sources,', tags.length, 'scripts,', size, 'bytes')
 }

@@ -176,9 +176,9 @@ var StudyRoutes = (() => {
   register(["exam-standard"], ["schools", "standards", "difficulty", "catalog"]);
   register(["studio"], studio);
   register(["preset"], studio, true);
-  register(["community", "material"], ["schools", "difficulty", "catalog"]);
+  register(["community", "material"], ["schools", "difficulty", "catalog", "practiceLayout"]);
   register(["exam-imports"], ["difficulty", "catalog", "imports"], true);
-  register(["library", "sources", "blueprint"], ["bank"]);
+  register(["library", "sources", "blueprint"], ["bank", "practiceLayout"]);
   register(["records", "paper", "fixed-review"], ["bank", "fixedView"]);
   register(["mistakes"], ["workflows", "schools", "bank", "mistakeLibrary"]);
   register(["mistake"], ["workflows", "schools", "bank", "reviewView"], true);

@@ -13,6 +13,7 @@ const mf=new Miniflare({
   modules:modules.map(f=>({type:'ESModule',path:path.join(server,f)})),
   modulesRoot:server,compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],
   d1Databases:['DB'],r2Buckets:['BUCKET'],bindings:{ADMIN_USER_IDS:'admin'},
+  outboundService:()=>new Response(null,{status:403}),
 });
 async function call(actor,query='',body,origin='https://study.test'){
   const headers={...(actor?{'oai-authenticated-user-id':actor,'oai-authenticated-user-email':actor+'@qa.invalid'}:{}),
@@ -58,9 +59,17 @@ try{
   const pending=await get('B');
   assert.equal(pending.data.project.role,'invited');
   assert.equal(pending.data.project.question,undefined);
+  const invitation=(await call('B','?q=Project')).data.projects[0]
+  assert.equal(invitation.role,'invited')
+  assert.equal(invitation.question,undefined)
+  assert.equal((await call('A','?q=Project')).data.projects[0].question,'Private question')
+  assert.doesNotMatch(JSON.stringify(invitation),/description|members|links|createdWith|lastWrite/)
   assert.equal((await act('B',3,'respond',{accept:true})).status,200);
   const shared=await get('B');
   assert.equal(shared.data.project.question,'Private question');
+  const collaboration=(await call('B','?q=Project')).data.projects[0]
+  assert.equal(collaboration.role,'collaborator')
+  assert.equal(collaboration.question,undefined)
   assert.equal(shared.data.project.members,undefined);
   assert.deepEqual(shared.data.project.links,[]);
   assert.ok(!JSON.stringify(shared.data).includes('私人标题 A'));
@@ -75,6 +84,7 @@ try{
   assert.ok(!('userId' in owner.data.project.members[0]));
   assert.equal((await act('A',5,'revoke',{memberId})).status,200);
   assert.equal((await get('B')).status,404);
+  assert.deepEqual((await call('B','?q=Project')).data.projects,[])
   assert.equal((await db.prepare("SELECT count(*) AS n FROM entries WHERE id='note_B'").first()).n,1);
   const race=await Promise.all(['一','二'].map(title=>act('A',6,'milestone-add',{title})));
   assert.deepEqual(race.map(r=>r.status).sort(),[200,409]);
@@ -159,6 +169,35 @@ try{
 
   const download=await mf.dispatchFetch('https://study.test/api/research-projects'+reportQuery+'&format=docx',{headers:{'oai-authenticated-user-id':'A'}});
   assert.equal(download.status,200);assert.match(Buffer.from(await download.arrayBuffer()).toString(),/word\/document.xml/);
+  // Seed nine synthetic versions from the archived fixture, including
+  // historical private body content that must not appear in the editor.
+  const copy=JSON.parse((await db.prepare('SELECT payload FROM research_projects WHERE id=?').bind(pid).first()).payload)
+  copy.id=crypto.randomUUID()
+  copy.revision=1
+  copy.workbench.reports=Array.from({length:9},(_,index)=>({
+    ...report,id:crypto.randomUUID(),report:{...report.report,title:'旧档 '+index},legacyField:'ORIGINAL_ONLY_'+index,
+  }))
+  await db.prepare("INSERT INTO research_projects VALUES(?,?,?,'active',1,?)")
+    .bind(copy.id,'A',JSON.stringify(copy),stamp).run()
+  const saveCopy=(revision,action,fields={})=>call('A','',{id:copy.id,revision,action,...fields})
+  const copyQuery='?id='+copy.id
+  const retry={requestId:crypto.randomUUID()}
+  assert.equal((await saveCopy(1,'bench-archive',retry)).status,200)
+  assert.equal((await saveCopy(1,'bench-archive',retry)).data.replayed,true)
+  assert.equal((await saveCopy(2,'bench-archive')).status,400)
+  assert.equal((await saveCopy(2,'update',{title:'保留测试',description:'核验',question:'十份报告是否仍可回查？'})).status,200)
+  assert.equal((await saveCopy(3,'bench-plan',{theme:'测试',purpose:'核验',plan:'再查',progress:'初读'})).status,200)
+  const editedCopy=(await call('A',copyQuery)).data
+  assert.equal(editedCopy.project.revision,4)
+  assert.equal(editedCopy.workbench.bench.reports.length,10)
+  assert.deepEqual(editedCopy.workbench.bench.reports.slice(1).map((r)=>r.id),copy.workbench.reports.map((r)=>r.id))
+  assert.doesNotMatch(JSON.stringify(editedCopy.workbench.bench.reports),/ORIGINAL_ONLY_|PRIVATE_BODY_/)
+  const oldCopy=copyQuery+'&mode=bench-report&report='+copy.workbench.reports[8].id
+  assert.deepEqual((await call('A',oldCopy)).data,copy.workbench.reports[8])
+  assert.equal((await call('B',oldCopy)).status,404)
+  assert.equal((await saveCopy(4,'delete',{confirm:true})).status,200)
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM research_project_directory WHERE project_id=?').bind(copy.id).first()).n,0)
+  console.log('PASS: archive prepending, exact retry, ten-version ceiling, legacy originals after sparse updates and owner-private directory cleanup.')
   await db.prepare("UPDATE entries SET revision=revision+1 WHERE user_id='A' AND id='note_A'").run();
   assert.equal((await work('A',9,'bench-archive')).status,409);
   for(const format of ['markdown','print','docx','check']){

@@ -85,6 +85,8 @@ const suites=[
  'verify_admissions_api.mjs',
  'verify_research_projects_core.mjs',
  'verify_research_index.mjs',
+ 'verify_research_incremental.mjs',
+ 'verify_research_load.mjs',
  'verify_research_projects_api.mjs',
  'verify_research_governance.mjs',
  'verify_admin_contracts.mjs',
