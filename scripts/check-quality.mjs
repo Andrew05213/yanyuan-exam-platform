@@ -17,7 +17,7 @@ const edges = new Map()
 const files = new Set(results.map((r) => slash(r.filePath)))
 for (const r of results) {
   const name = slash(r.filePath)
-  if (!/\.tsx?$/.test(name)) continue
+  if (!/\.(?:tsx?|[mc]ts)$/.test(name)) continue
   const ast = ts.createSourceFile(name, readFileSync(name, 'utf8'), ts.ScriptTarget.Latest, false)
   const deps = []
   for (const s of ast.statements) {
@@ -29,10 +29,10 @@ for (const r of results) {
     const spec = s.moduleSpecifier.text
     if (!spec.startsWith('.') && !spec.startsWith('@/')) continue
     const stem = slash(spec.startsWith('@/') ? resolve(spec.slice(2)) : resolve(dirname(name), spec)).replace(
-      /\.js$/,
+      /\.[mc]?js$/,
       '',
     )
-    const dep = [stem, stem + '.ts', stem + '.tsx', stem + '/index.ts', stem + '/index.tsx'].find((p) =>
+    const dep = [stem, stem + '.ts', stem + '.tsx', stem + '.mts', stem + '.cts', stem + '/index.ts', stem + '/index.tsx'].find((p) =>
       files.has(p),
     )
     if (!dep) continue
