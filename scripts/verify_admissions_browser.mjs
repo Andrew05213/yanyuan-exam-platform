@@ -1,3 +1,4 @@
+import {verifyEditionDesk} from './browser-editions.mjs'
 import {verifyAdmissionRecovery} from './browser-admissions.mjs'
 // Run with Chromium installed, against the compiled worker and an empty private D1.
 import assert from 'node:assert/strict';
@@ -117,7 +118,7 @@ try{
   const id=++serial;const response=new Promise(resolve=>pending.set(id,resolve));socket.send(JSON.stringify({id,method,params}));
   try{const r=await response;if(r.error)throw Error(r.error.message);return r.result;}finally{pending.delete(id);}
  }
- async function js(expression){const r=await send('Runtime.evaluate',{expression,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value;}
+ async function js(expression,userGesture=false){const r=await send('Runtime.evaluate',{expression,returnByValue:true,userGesture});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value;}
  async function until(expr,attempts=120){for(let i=0;i<attempts;i++){try{if(await js(expr))return;}catch(e){if(!/Inspected target navigated or closed|Execution context was destroyed|Cannot find context with specified id/.test(String(e.message)))throw e;}await new Promise(r=>setTimeout(r,100));}throw Error('Timed out: '+expr+' '+await js('document.body.innerText.slice(-900)'));}
  // This uses a real anonymous session served by the worker, not a fake login flag.
  // Optional local screenshots from this isolated fixture only. Nothing is uploaded.
@@ -131,6 +132,7 @@ try{
   const {data}=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})
   await writeFile(path.join(target,name+'.png'),Buffer.from(data,'base64'))
  }
+ if(!process.argv.includes('--research-only')){
  if(process.argv.includes('--admissions-only')){
   for(const width of [1280,390]){
    await send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:width===390})
@@ -2079,6 +2081,13 @@ try{
  console.log('PASS: Chromium desktop/mobile admissions and study planner save, reload, reflection, delete, long-term preferences, weekly preview/save, private graph and references create, search, link, export, edit, delete, reload and navigation.');
  }
  }
+ }
+ const priorResearch=researchCalls,priorQuestions=questionCalls
+ // Real controls grant user activation. Without it Chromium can skip
+ // script-created history entries when returning to a document after reload.
+ const researchContext={base,send,js:expression=>js(expression,true),until,screenshot,db}
+ await verifyEditionDesk(researchContext)
+ assert.deepEqual([researchCalls,questionCalls],[priorResearch,priorQuestions])
 }finally{
  try{socket?.close();await closeBrowser();}finally{
   app.closeAllConnections();app.close();
