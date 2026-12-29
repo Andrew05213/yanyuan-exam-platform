@@ -64,7 +64,7 @@ var StudyAgenda = (() => {
     return next.updatedAt > previous.updatedAt ? next : previous;
   }
   function path(href) {
-    return typeof href === "string" && /^(?:#(?:essay|attempt|packet|mistake)\/[A-Za-z0-9_-]{1,100}|#task\/[A-Za-z0-9_-]{1,100}\/[A-Za-z0-9_-]{1,100}|#(?:studio|oral|writing|mistakes|admissions|saved|projects|schools|library|report)|\/reading-notes#note\/[A-Za-z0-9_-]{1,100})$/.test(
+    return typeof href === "string" && /^(?:#(?:essay|attempt|packet|mistake)\/[A-Za-z0-9_-]{1,100}|#task\/[A-Za-z0-9_-]{1,100}\/[A-Za-z0-9_-]{1,100}(?:\/[A-Za-z0-9_-]{1,100})?|#(?:studio|oral|writing|mistakes|admissions|saved|projects|schools|library|report)|\/reading-notes#note\/[A-Za-z0-9_-]{1,100})$/.test(
       href
     ) ? href : null;
   }

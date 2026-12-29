@@ -53,7 +53,7 @@ export function preferred(previous: Summary | null, next: Summary) {
 }
 function path(href: unknown) {
   return typeof href === 'string' &&
-    /^(?:#(?:essay|attempt|packet|mistake)\/[A-Za-z0-9_-]{1,100}|#task\/[A-Za-z0-9_-]{1,100}\/[A-Za-z0-9_-]{1,100}|#(?:studio|oral|writing|mistakes|admissions|saved|projects|schools|library|report)|\/reading-notes#note\/[A-Za-z0-9_-]{1,100})$/.test(
+    /^(?:#(?:essay|attempt|packet|mistake)\/[A-Za-z0-9_-]{1,100}|#task\/[A-Za-z0-9_-]{1,100}\/[A-Za-z0-9_-]{1,100}(?:\/[A-Za-z0-9_-]{1,100})?|#(?:studio|oral|writing|mistakes|admissions|saved|projects|schools|library|report)|\/reading-notes#note\/[A-Za-z0-9_-]{1,100})$/.test(
       href,
     )
     ? href

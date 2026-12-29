@@ -7,6 +7,8 @@ const suites=[
  'prepare-study-scoring.mjs',
  'prepare-study-navigation.mjs',
  'prepare-study-agenda.mjs',
+ 'prepare-school-directory.mjs',
+ 'verify_school_directory.mjs',
  'verify_study_agenda.mjs',
  'verify_study_navigation.mjs',
  'verify_study_features_loader.mjs',

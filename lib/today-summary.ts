@@ -1,5 +1,5 @@
 import type { AdmissionPlan } from './admissions/plan'
-import { admissionsSchools } from './admissions/policies'
+import { admissionsSchools, trainingTarget } from './admissions/policies'
 import type { storage } from '../db/store'
 type Db = ReturnType<typeof storage>
 type SavedPaper = {
@@ -92,7 +92,14 @@ export function targetSummary(payload: string | undefined, now: number) {
     const next = agenda[0]
     const describe = (id: string) => {
       const school = schools.get(id)!
-      return { id, name: school.name, training: !!school.training.length }
+      const target = trainingTarget(id, plan.language)
+      return {
+        id,
+        name: school.name,
+        training: target.hasSchoolHub,
+        languageId: target.trainingLanguageId,
+        unavailable: target.trainingLanguageUnavailable,
+      }
     }
     return {
       selection: describe(selected),

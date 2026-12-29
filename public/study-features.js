@@ -3,9 +3,16 @@
 // never derived from the current hash, the API response or user data.
 const StudyFeatures = (() => {
   const definitions = {
+    directory: {
+      label: '学校训练方向',
+      scripts: [
+        ['school-directory.js?v=2fc60f106a43', () => typeof SchoolDirectory !== 'undefined'],
+        ['school-workspace.js?v=ab9266624dac', () => typeof SchoolWorkspace !== 'undefined'],
+      ],
+    },
     admissions: {
       label: '招生与择校',
-      scripts: [['admissions.js?v=afe16614847c', () => typeof Admissions !== 'undefined']],
+      scripts: [['admissions.js?v=f430af2976d4', () => typeof Admissions !== 'undefined']],
     },
     centers: {
       label: '资料与任务',

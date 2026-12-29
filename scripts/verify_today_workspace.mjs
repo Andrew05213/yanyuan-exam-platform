@@ -59,6 +59,8 @@ try{
  assert.equal(agenda.status,200)
  assert.deepEqual(agenda.body.resume,{id:'open-paper',title:'Open',count:7,answered:2,flagged:2,position:4,elapsedSeconds:312})
  assert.equal(agenda.body.goal.selection.id,'thu')
+ assert.equal(agenda.body.goal.selection.languageId,'ja')
+ assert.equal(agenda.body.goal.selection.unavailable,false)
  assert.equal(agenda.body.goal.count,2)
  assert.equal(agenda.body.goal.exam.id,'pku')
  assert.equal(agenda.body.goal.exam.ongoing,false)

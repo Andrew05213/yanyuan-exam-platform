@@ -4,6 +4,28 @@ import national from '../../content/admissions-national.json';
 import directories from '../../content/admissions-directories.json';
 
 const cities:Record<string,string>={pku:'北京',thu:'北京',ruc:'北京',bfsu:'北京',speit:'上海',fudan:'上海',sisu:'上海',whu:'武汉',nju:'南京',zju:'杭州'};
+// Resolve by the exact catalogue label. A historical admissions language
+// may have no training direction and must not silently fall back to another.
+export function trainingTarget(id: string, language?: string) {
+  const school=catalog.schools.find(item=>item.id===id)
+  const trainingLanguageId=school?.languageIds.find(key=>catalog.languages[key as keyof typeof catalog.languages].label===language)??null
+  return {
+    hasSchoolHub:!!school,
+    trainingLanguageId,
+    trainingLanguageUnavailable:!!(school && language && !trainingLanguageId)
+  }
+}
+
+export function trainingTask(id: string, type: string) {
+  // These tasks are shared by all schools in the oral engine. Several
+  // school-specific inventories contain only country tasks, so choosing the
+  // first raw school item can return an unrelated language or a dead link.
+  const common=['reading','speech','zh-en','en-zh']
+  const item=catalog.oralItems.find(row=>row.type===type&&!row.countryLanguageId&&(common.includes(row.type)||row.schoolIds.includes(id)))
+    ?? catalog.oralItems.find(row=>row.type==='reading'&&!row.countryLanguageId)
+  return item?{id:item.id,type:item.type,title:item.title}:undefined
+}
+
 const trainingSchools=catalog.schools.map(s=>({
   id:s.id,name:s.name,city:cities[s.id],
   notices:directories[s.id as keyof typeof directories],
