@@ -29,18 +29,6 @@ const SchoolTracks = {
       : ''
     return `<div class="school-language-filter"><label>目标语种<select data-school-language="${e(id)}">${options}</select></label>${note}</div>`
   },
-  decorateStudio() {
-    const heading = document.querySelector('#screen .page-heading')
-    if (!heading) return
-    document.querySelector('#school-training-language')?.remove()
-    heading.insertAdjacentHTML(
-      'afterend',
-      '<div id="school-training-language" class="training-language">' +
-        this.selector(Hub.school) +
-        (Hub.schoolById(Hub.school).examStandardStatus === 'pending' ? this.pendingNote() : '') +
-        '</div>',
-    )
-  },
   syncOralCount() {
     const type = document.querySelector('#hub-type')?.value,
       count = document.querySelector('#hub-count'),
@@ -123,7 +111,7 @@ const SchoolTracks = {
         document.querySelector('#screen [data-school-language]')?.focus({ preventScroll: true })
       } else if (currentView === 'oral') Hub.refreshOralTypes()
       else if (document.querySelector('#hub-mode')) Hub.studioFields()
-      else TierStudio.render()
+      // Written subjects and inventory are independent of the oral language.
     })
   },
 }

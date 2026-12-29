@@ -20,7 +20,7 @@ const ctx = vm.createContext({
   structuredClone,
   escapeHTML: String,
   $: (selector) => nodes.get(selector),
-  document: { querySelector: (selector) => nodes.get(selector) },
+  document: { getElementById: () => null, querySelector: (selector) => nodes.get(selector) },
   toast() {},
   Hub: {
     id: () => 'preset-' + ++serial,
@@ -37,6 +37,7 @@ for (const name of [
   'hub-engine',
   'workflows-engine',
   'difficulty-engine',
+  'studio-workspace',
   'difficulty-ui',
   'community',
 ])
@@ -98,7 +99,8 @@ function deferred() {
   return { done, resolve, reject }
 }
 ui.data = structuredClone(bank)
-ui.read = () => c
+ui.config = c
+ui.read = () => ui.config
 ui.loadPresets = async () => {}
 app.session = { authenticated: true, userId: 'one' }
 const first = deferred(),

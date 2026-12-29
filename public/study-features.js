@@ -3,6 +3,13 @@
 // never derived from the current hash, the API response or user data.
 const StudyFeatures = (() => {
   const definitions = {
+    studioView: {
+      label: '组卷工作台',
+      scripts: [
+        ['school-directory.js?v=2fc60f106a43', () => typeof SchoolDirectory !== 'undefined'],
+        ['studio-workspace.js?v=39d197b0a0ca', () => typeof StudioView !== 'undefined'],
+      ],
+    },
     directory: {
       label: '学校训练方向',
       scripts: [

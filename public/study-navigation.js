@@ -25,7 +25,15 @@ var StudyRoutes = (() => {
     pages: () => pages,
     resolve: () => resolve
   });
-  var studio = ["schools", "bank", "workflows", "difficulty", "standards", "catalog"];
+  var studio = [
+    "schools",
+    "bank",
+    "workflows",
+    "difficulty",
+    "standards",
+    "catalog",
+    "studioView"
+  ];
   var attempts = ["schools", "workflows"];
   var pages = /* @__PURE__ */ Object.create(null);
   function register(names, data = [], personal = false) {
