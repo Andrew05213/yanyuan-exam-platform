@@ -34,17 +34,14 @@ var StudyRoutes = (() => {
       pages[path] = { path, data, private: personal };
     }
   }
-  register([
-    "today",
-    "admissions",
-    "library-center",
-    "task-center",
-    "projects",
-    "knowledge-graph",
-    "references",
-    "deep-research",
-    "research-results"
-  ]);
+  register(["today"]);
+  register(["admissions"], ["admissions"], true);
+  register(["library-center", "task-center"], ["centers"], true);
+  register(["projects"], ["projects"], true);
+  register(["knowledge-graph"], ["network"], true);
+  register(["references"], ["references"], true);
+  register(["deep-research"], ["research"], true);
+  register(["research-results"], ["results"], true);
   register(["schools", "oral", "task"], ["schools"]);
   register(["school"], ["schools", "standards"]);
   register(["standards"], ["schools", "standards"]);
@@ -52,7 +49,7 @@ var StudyRoutes = (() => {
   register(["studio"], studio);
   register(["preset"], studio, true);
   register(["community", "material"], ["schools", "difficulty", "catalog"]);
-  register(["exam-imports"], ["difficulty", "catalog"], true);
+  register(["exam-imports"], ["difficulty", "catalog", "imports"], true);
   register(["library", "sources", "blueprint", "records", "paper"], ["bank"]);
   register(["mistakes"], ["workflows", "schools", "bank"]);
   register(["mistake"], ["workflows", "schools", "bank"], true);

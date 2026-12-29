@@ -52,10 +52,14 @@ async function closeBrowser(){
  signalBrowser('SIGKILL');if(!await waitForExit(3000))throw Error('Chromium did not exit after shutdown');
 }
 
-const loadedAssets=[],failOnce=new Set();
+const loadedAssets=[],moduleRequests=[],failOnce=new Set();
 const app=createServer(async(req,res)=>{
  try{
   const url=new URL(req.url,'http://'+req.headers.host);
+  if(["/admissions.js","/library-center.js","/project-workbench.js","/research-projects.js","/knowledge-graph.js","/references.js","/deep-research.js","/research-results.js","/exam-import-parser.js","/exam-pdf.js","/exam-imports.js"].includes(url.pathname)){
+   moduleRequests.push(url.pathname);
+   if(failOnce.delete(url.pathname)){res.writeHead(503);res.end();return;}
+  }
   if(['/bank.json','/schools.json','/workflows.json','/difficulty.json','/exam-standards.json'].includes(url.pathname)){
    loadedAssets.push(url.pathname);
    if(failOnce.delete(url.pathname)){res.writeHead(503);res.end();return;}
@@ -239,6 +243,19 @@ try{
  await until("!!document.querySelector('[data-action=export]')");
  assert.equal(await js("StudySession.current() && PublicApp.session.authenticated"),true);
  console.log('PASS: account switch blocks old API requests, hides stale records and reopens a verified workspace.');
+ assert.deepEqual(moduleRequests,[],'today, guest training and archive records do not request unrelated panels');
+ failOnce.add('/admissions.js');
+ await js("location.hash='#admissions'");
+ await until("!!document.querySelector('.study-resource-error button')");
+ assert.match(await js("document.querySelector('.study-resource-error').textContent"),/招生与择校/);
+ await js("document.querySelector('.study-resource-error button').click()");
+ await until("!!document.querySelector('.admissions-workspace form')");
+ await js("location.hash='#records'");
+ await until("!!document.querySelector('[data-action=export]')");
+ await js("location.hash='#admissions'");
+ await until("!!document.querySelector('.admissions-workspace form')");
+ assert.deepEqual(moduleRequests,['/admissions.js','/admissions.js'],'a successful module is kept for return visits');
+ console.log('PASS: public entry skips private feature scripts; admission module retry and reuse through real navigation.');
  async function verifyStudyLinks(){
   for(const width of [390,1280]){
    await send('Emulation.setDeviceMetricsOverride',{width,height:860,deviceScaleFactor:1,mobile:width===390});

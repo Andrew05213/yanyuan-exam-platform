@@ -6,11 +6,11 @@ function openStudyDestination(hash, push) {
   if (!ExamWorkspace.allowNavigation(next, !push)) return
   WorkTabs.before(next)
   Today.leave()
-  KnowledgeGraph.leave()
-  References.leave()
-  DeepResearch.leave()
-  ResearchResults.leave()
-  ExamImports.leave()
+  if (typeof KnowledgeGraph !== 'undefined') KnowledgeGraph.leave()
+  if (typeof References !== 'undefined') References.leave()
+  if (typeof DeepResearch !== 'undefined') DeepResearch.leave()
+  if (typeof ResearchResults !== 'undefined') ResearchResults.leave()
+  if (typeof ExamImports !== 'undefined') ExamImports.leave()
   Hub.leave()
   if (currentPaper) pauseAll()
   currentPaper = null

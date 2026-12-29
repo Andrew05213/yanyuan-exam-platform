@@ -47,7 +47,7 @@ const StudyResources = (() => {
   }
   async function prepare(files, publicKeys) {
     paths = files
-    const initial = Array.from(new Set(publicKeys.filter((key) => key !== 'catalog')))
+    const initial = Array.from(new Set(publicKeys.filter((key) => Object.hasOwn(files, key))))
     let count = 0
     progress = () => {
       const status = document.querySelector('.loading-state')
@@ -72,7 +72,23 @@ const StudyResources = (() => {
   function install(map) {
     handlers = map
   }
+  function feature(key) {
+    const previous = tasks.get(key)
+    if (previous) return previous.done
+    const record = { key, ready: false, failed: false }
+    tasks.set(key, record)
+    record.done = StudyFeatures.ready(key)
+      .then(() => {
+        record.ready = true
+      })
+      .catch(() => {
+        record.failed = true
+      })
+      .then(() => record)
+    return record.done
+  }
   function ensure(key) {
+    if (StudyFeatures.has(key)) return feature(key)
     if (key === 'catalog') {
       // A private request can only follow a successful public inventory load.
       return ensure('difficulty').then(async (base) => {
@@ -120,7 +136,8 @@ const StudyResources = (() => {
     const loading = document.createElement('p')
     loading.className = 'loading'
     loading.setAttribute('role', 'status')
-    loading.textContent = '正在读取' + needed.map((key) => labels[key]).join('、') + '…'
+    loading.textContent =
+      '正在读取' + needed.map((key) => labels[key] || StudyFeatures.label(key)).join('、') + '…'
     screen.replaceChildren(loading)
     return Promise.all(needed.map(ensure)).then((records) => {
       if (!current()) return
@@ -133,7 +150,8 @@ const StudyResources = (() => {
       panel.className = 'empty-state study-resource-error'
       panel.setAttribute('role', 'alert')
       const title = document.createElement('h2')
-      title.textContent = failed.map((key) => labels[key]).join('、') + '暂时无法读取'
+      title.textContent =
+        failed.map((key) => labels[key] || StudyFeatures.label(key)).join('、') + '暂时无法读取'
       const help = document.createElement('p')
       help.textContent = '已载入的资料仍可使用。可以重试这一页，或回到今日学习。'
       const retry = document.createElement('button')
