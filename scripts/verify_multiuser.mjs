@@ -167,6 +167,28 @@ try{
  check((await call('/api/archive?id=qa-essay','A')).revision,nextReview.record.revision)
  const review={id:'qa-review',kind:'review-attempt',schoolId:'pku',title:'Redo',payload:{parentId:'qa-error-A',answers:{}},expectedRevision:0};
  check((await call('/api/archive','B',review)).status,400);
+ const q1={id:1,kind:'multiple',answer:'AC',points:10,options:['A','B','C','D']}
+ const q2={id:7,kind:'fill',accepted:['x'],points:10}
+ const cases=[{qid:1,question:q1,selected:'B',correct:'AC'},{qid:7,question:q2,selected:'X',correct:'x'}]
+ const baseErrors={id:'qa-review-parent',kind:'error-set',schoolId:'pku',title:'Review originals',expectedRevision:0,payload:{entries:cases,packet:{title:'Reference',subject:'数学'}}}
+ check((await call('/api/archive','A',baseErrors)).status,201)
+ check((await call('/api/archive','A',{...baseErrors,expectedRevision:1,payload:{...baseErrors.payload,entries:cases.slice(1)}})).status,400)
+ check((await call('/api/archive','A',{...baseErrors,expectedRevision:1,payload:{...baseErrors.payload,reflection:'First note'}})).status,200)
+ const redo={...review,id:'qa-review-stable',retryMode:'exact-v1',payload:{schema:1,reviewVersion:1,scoringVersion:1,parentId:baseErrors.id,packet:{subject:'数学',blocks:[{questions:[q1,q2]}]},answers:{1:'CA',7:'X'},answered:2,correct:1,total:2,reviewedAt:'2026-11-30T09:00:00.000Z'}}
+ for(const patch of [{correct:2},{answered:1},{total:3},{answers:{1:'CC'}},{answers:{1:'AC',7:'X',8:'foreign'}},{packet:{subject:'英语',blocks:[{questions:[q1,q2]}]}},{parentId:'qa-essay'},{reviewVersion:2},{scoringVersion:0}]){
+   check((await call('/api/archive','A',{...redo,payload:{...redo.payload,...patch}})).status,400)
+ }
+ check((await call('/api/archive','B',redo)).status,400)
+ check((await call('/api/archive','A',{...redo,schoolId:'thu'})).status,400)
+ const attempts=await Promise.all(Array.from({length:4},()=>call('/api/archive','A',redo)))
+ check(attempts.map(r=>r.status).sort(),[200,200,200,201])
+ check(attempts.map(r=>r.record.revision),[1,1,1,1])
+ check((await call('/api/archive','A',{...redo,expectedRevision:1})).status,409)
+ check((await call('/api/archive','A',{...redo,expectedRevision:1,payload:{...redo.payload,reviewVersion:undefined}})).status,409)
+ const roundTwo={...redo,id:'qa-next-round',payload:{...redo.payload,answers:{7:'x'},answered:1}}
+ check((await call('/api/archive','A',roundTwo)).status,201)
+ check((await call('/api/archive?id='+redo.id,'A')).payload.answers,redo.payload.answers)
+ check((await call('/api/archive?id='+baseErrors.id,'A')).payload.entries,cases)
  const upload=await mf.dispatchFetch('https://study.test/api/material-files',{method:'POST',headers:{...actor('A'),'X-File-Name':'shared.txt'},body:'original public source'});
  check(upload.status,201);const file=await upload.json();
  check((await mf.dispatchFetch('https://study.test/api/material-files?id='+file.id)).status,404);

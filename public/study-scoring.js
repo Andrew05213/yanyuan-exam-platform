@@ -29,6 +29,7 @@ var StudyScoring = (() => {
     hasKey: () => hasKey,
     normalize: () => normalize,
     objective: () => objective,
+    reviewScore: () => reviewScore,
     scoringVersion: () => scoringVersion,
     subjective: () => subjective
   });
@@ -143,6 +144,36 @@ var StudyScoring = (() => {
       answered,
       correct,
       count: packet.count,
+      details
+    };
+  }
+  function reviewScore(entries, answers, subject) {
+    if (!Array.isArray(entries) || !entries.length || entries.length > 200 || !answers || typeof answers !== "object" || Array.isArray(answers))
+      throw Error("错题组或作答内容不完整。");
+    const ids = /* @__PURE__ */ new Set();
+    let correct = 0, answered = 0;
+    const details = entries.map((entry) => {
+      const id = String(entry?.qid), q = entry?.question;
+      if (!/^[1-9][0-9]{0,5}$/.test(id) || ids.has(id) || !q || String(q.id) !== id || !hasKey(q))
+        throw Error("原始题号或参考答案需要核对。");
+      ids.add(id);
+      if (!["fill", "order"].includes(q.kind || "mc") && entry.correct !== void 0 && objective(q, entry.correct, subject) !== true)
+        throw Error("错题记录与原卷答案不一致。");
+      const value = Object.hasOwn(answers, id) ? answers[id] : "";
+      if (typeof value !== "string" || value.length > 4e4) throw Error("复习答案格式不正确。");
+      const result = objective(q, value, subject);
+      if (value.trim() && result === null) throw Error("请检查第 " + id + " 题的答案格式。");
+      if (result !== null) answered++;
+      if (result) correct++;
+      return { id, result };
+    });
+    if (Object.keys(answers).some((k) => !ids.has(k))) throw Error("复习提交包含未报告题号。");
+    return {
+      correct,
+      answered,
+      total: entries.length,
+      wrong: answered - correct,
+      unanswered: entries.length - answered,
       details
     };
   }

@@ -40,7 +40,11 @@ export async function checkPrivateReferences(kind: string, payload: any, user: P
       .get()
     if (!audio?.size) throw new AccessError('录音不存在或不属于当前用户。', 400)
   }
-  if (kind === 'review-attempt' && payload.parentId) await getRecord(payload.parentId, user)
+  if (kind === 'review-attempt' && payload.parentId) {
+    const parent = await getRecord(payload.parentId, user)
+    if (parent.kind !== 'error-set') throw new AccessError('复习记录必须关联本人的错题档案。', 400)
+    return parent
+  }
 }
 export async function updateRecord(
   record: any,
