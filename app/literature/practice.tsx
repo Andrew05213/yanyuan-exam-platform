@@ -1,4 +1,5 @@
 "use client";
+import {researchRequest} from "@/lib/research-session";
 import {useEffect,useState} from "react";
 import {Dictation} from "./dictation";
 import type {Material} from "./materials";
@@ -60,7 +61,7 @@ export function Practice({work,save,enabled,previous,owner}:{
   async function review(){
     setBusy(true);setNotice("");
     try{
-      const response=await fetch("/api/literature/feedback",{
+      const response=await researchRequest("/api/literature/feedback",{
         method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({topic:work.title,question:work.question,evidence,answer})
       });

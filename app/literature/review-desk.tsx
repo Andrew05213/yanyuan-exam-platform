@@ -1,11 +1,12 @@
 "use client";
+import {researchRequest} from "@/lib/research-session";
 import {useState,useEffect} from "react";
 import {dueNotes,type Entry} from "./notes";
 import type {Material} from "./materials";
 type Report={uniqueWrong:number;reviewAnswered:number;reviewCorrect:number;tags:{tag:string;uniqueWrong:number;subject:string}[];truncated:boolean};
 export function ReviewDesk({entries,materials,edit,open}:{entries:Entry[];materials:Material[];edit:(n:Entry)=>void;open:(w:Material)=>void}){
  const [report,setReport]=useState<Report|null>(null),[error,setError]=useState(false),[attempt,setAttempt]=useState(0);
- useEffect(()=>{const c=new AbortController();setError(false);fetch("/api/learning-report",{signal:c.signal}).then(r=>{if(!r.ok)throw Error();return r.json() as Promise<Report>}).then(setReport).catch(()=>{if(!c.signal.aborted)setError(true)});return()=>c.abort()},[attempt]);
+ useEffect(()=>{const c=new AbortController();setError(false);researchRequest("/api/learning-report",{signal:c.signal}).then(r=>{if(!r.ok)throw Error();return r.json() as Promise<Report>}).then(setReport).catch(()=>{if(!c.signal.aborted)setError(true)});return()=>c.abort()},[attempt]);
  const due=dueNotes(entries);
  const recent=entries.filter(e=>e.content.trim()&&e.updated_at&&Date.parse(e.updated_at)>=Date.now()-7*86400000);
  const interviews=entries.filter(e=>e.tags?.split(/[，,]/).includes("面试复练")||e.title.startsWith("面试复练 · "));

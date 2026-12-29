@@ -1,4 +1,5 @@
 "use client";
+import {researchRequest} from "@/lib/research-session";
 import {useState} from "react";
 import {parseBackup,type Entry} from "./notes";
 import {works} from "./data";
@@ -18,12 +19,12 @@ export function Backup({entries,materials,reload}:{entries:Entry[];materials:Mat
    if(!Array.isArray(works)||!works.every(w=>validateMaterial(w)))throw Error("作品资料格式有误。");
    let workCount=0;
    for(let i=0;i<works.length;i+=20){
-    const r=await fetch("/api/literature/materials",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({materials:works.slice(i,i+20)})});
+    const r=await researchRequest("/api/literature/materials",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({materials:works.slice(i,i+20)})});
     if(!r.ok)throw Error("恢复资料时中断，可重试。");
     workCount+=((await r.json()) as {changed:number}).changed;
    }
    for(let i=0;i<notes.length;i+=20){
-    const r=await fetch("/api/literature/entries",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({entries:notes.slice(i,i+20)})});
+    const r=await researchRequest("/api/literature/entries",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({entries:notes.slice(i,i+20)})});
     if(!r.ok)throw Error("导入中断，可用同一文件重试。");
     count+=((await r.json()) as {changed:number}).changed;
    }

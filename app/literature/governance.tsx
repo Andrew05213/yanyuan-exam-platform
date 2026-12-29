@@ -1,4 +1,5 @@
 "use client";
+import {researchRequest} from "@/lib/research-session";
 import {useState,useEffect,type ReactNode} from "react";
 import {ResearchAssistant} from "./research-assistant";
 type Member={id:string;role:string;state:string;muteUntil:string|null;reason:string;revision:number};
@@ -8,7 +9,7 @@ type Invite={id:string;expiresAt:string;usedAt:string|null;revokedAt:string|null
 type Log={id:string;action:string;targetId:string;reason:string;createdAt:string};
 type Manage={members:Member[];nextOffset:number|null;appeals:Appeal[];invites:Invite[];logs:Log[]};
 async function api<T>(query="",body?:unknown):Promise<T>{
- const r=await fetch("/api/literature/governance"+query,{cache:"no-store",credentials:"same-origin",...(body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
+ const r=await researchRequest("/api/literature/governance"+query,{cache:"no-store",credentials:"same-origin",...(body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{})});
  const data:unknown=await r.json();
  if(!r.ok){const error=data&&typeof data==="object"&&"error" in data?data.error:undefined;throw Error(typeof error==="string"&&error?error:"治理操作暂不可用。");}
  return data as T;

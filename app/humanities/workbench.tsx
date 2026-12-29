@@ -1,4 +1,5 @@
 "use client";
+import {researchRequest} from "@/lib/research-session";
 import {WorkspaceContext} from "../../components/workspace-chrome";
 import type {Suggestions} from "../../lib/library-center/suggestions";
 import {useEffect,useState} from "react";
@@ -22,7 +23,7 @@ async function script(path:string){
   await new Promise<void>((ok,fail)=>{const el=document.createElement("script");el.src=path;el.onload=()=>{el.dataset.ready=path;ok();};el.onerror=()=>{el.remove();fail(Error("文件提取组件加载失败。"));};document.head.appendChild(el);});
 }
 async function request(query="",payload?:object){
-  const response=await fetch("/api/humanities"+query,payload?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)}:{cache:"no-store"});
+  const response=await researchRequest("/api/humanities"+query,payload?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)}:{cache:"no-store"});
   const data=await response.json<any>();
   if(!response.ok)throw Error(data.error||"请求失败。");
   return data;
@@ -141,7 +142,7 @@ export default function Workbench(){
       if(!meta.title.trim()||!meta.source.trim())throw Error("请填写资料标题与来源。");
       let metadata=meta;
       if(file){
-        const response=await fetch("/api/humanities?mode=original",{method:"POST",headers:{"X-File-Name":encodeURIComponent(file.name)},body:file});
+        const response=await researchRequest("/api/humanities?mode=original",{method:"POST",headers:{"X-File-Name":encodeURIComponent(file.name)},body:file});
         const uploaded=await response.json<{id?:string;filename?:string;error?:string}>();
         if(!response.ok||!uploaded.id)throw Error(uploaded.error||"原文件保存失败。");
         metadata={...meta,fileId:uploaded.id,filename:uploaded.filename??file.name};

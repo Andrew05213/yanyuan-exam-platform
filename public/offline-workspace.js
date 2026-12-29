@@ -14,6 +14,39 @@ const OfflineWorkspace = {
     }
     return this.prefix + encodeURIComponent(this.owner) + ':' + id
   },
+  clearPrivateDrafts(owner, tabOnly = false) {
+    if (!owner) return
+    const user = encodeURIComponent(owner)
+    const names = [
+      'yanyuan-draft-v1:',
+      'yanyuan-packet-pending-v1:',
+      'yanyuan-oral-draft-v1:',
+      'hezhi-essay-v1:',
+      'hz-review-v1:',
+      'hz-essay-review:',
+      'hezhi:note:',
+    ]
+    const prefixes = names.map((n) => n + user + ':')
+    // Include the tab-local fork that protects concurrent edits. Keep the
+    // original fixed-paper collection and all unrelated account keys.
+    for (const storageName of tabOnly ? ['tab'] : ['local', 'tab']) {
+      try {
+        const store = storageName === 'tab' ? sessionStorage : localStorage
+        for (let i = store.length - 1; i >= 0; i--) {
+          const key = store.key(i)
+          if (!key) continue
+          const base = key.startsWith('hz-tab-draft:') ? key.slice('hz-tab-draft:'.length) : key
+          if (
+            prefixes.some((prefix) => base.startsWith(prefix)) ||
+            key === 'hezhi-admission-pending:' + user ||
+            key === 'hezhi-worktabs-v1:' + user ||
+            key === 'hezhi-ai-recovery-v1:' + user
+          )
+            store.removeItem(key)
+        }
+      } catch {}
+    }
+  },
   reconcile(owner) {
     this.owner = owner || null
     try {
@@ -23,23 +56,7 @@ const OfflineWorkspace = {
         const k = localStorage.key(i)
         if (k?.startsWith(this.prefix) && (!prefix || !k.startsWith(prefix))) localStorage.removeItem(k)
       }
-      if (previous && previous !== this.owner) {
-        for (const store of [localStorage, sessionStorage])
-          for (let i = store.length - 1; i >= 0; i--) {
-            const k = store.key(i)
-            if (
-              k &&
-              (k.startsWith('yanyuan-draft-v1:' + encodeURIComponent(previous) + ':') ||
-                k.startsWith('yanyuan-packet-pending-v1:' + encodeURIComponent(previous) + ':') ||
-                k.startsWith('yanyuan-oral-draft-v1:' + encodeURIComponent(previous) + ':') ||
-                k === 'hezhi-worktabs-v1:' + encodeURIComponent(previous) ||
-                k === 'hezhi-admission-pending:' + encodeURIComponent(previous) ||
-                k === 'hezhi-ai-recovery-v1:' + encodeURIComponent(previous) ||
-                k.startsWith('hezhi:note:' + encodeURIComponent(previous) + ':'))
-            )
-              store.removeItem(k)
-          }
-      }
+      if (previous && previous !== this.owner) this.clearPrivateDrafts(previous)
       if (this.owner) localStorage.setItem(this.marker, this.owner)
       else localStorage.removeItem(this.marker)
     } catch {}
@@ -125,7 +142,8 @@ const OfflineWorkspace = {
       true,
     )
     window.addEventListener('storage', (e) => {
-      if (e.key === this.marker && e.newValue !== this.owner) {
+      if ((e.key === this.marker || e.key === null) && e.newValue !== this.owner) {
+        this.clearPrivateDrafts(this.owner, true)
         this.owner = null
         if (typeof StudySession !== 'undefined') StudySession.end()
         else location.reload()
@@ -137,7 +155,11 @@ const OfflineWorkspace = {
 }
 
 // The literature SPA is independently bootstrapped; verify the live session before local cleanup.
-if (typeof location !== 'undefined' && /^\/(literature|reading-notes)\/?$/.test(location.pathname))
+if (
+  typeof location !== 'undefined' &&
+  (typeof document === 'undefined' || !document.currentScript?.dataset?.researchSession) &&
+  /^\/(literature|reading-notes)\/?$/.test(location.pathname)
+)
   fetch('/api/session', { cache: 'no-store', credentials: 'same-origin' })
     .then((r) => {
       if (!r.ok) throw Error('session')

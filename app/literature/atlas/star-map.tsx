@@ -1,4 +1,5 @@
 "use client";
+import {researchRequest} from "@/lib/research-session";
 import {useEffect,useId,useRef,useState} from "react";
 import type {MouseEvent,ReactNode} from "react";
 import {entryArticles,featureArticle,featureTitle,passageParts} from "./star-articles";
@@ -36,7 +37,7 @@ function useDomain<T>(query:string){
  useEffect(()=>{
   if(!query)return;
   const controller=new AbortController();
-  fetch("/api/literature/domain?"+query,{signal:controller.signal}).then(async r=>{
+  researchRequest("/api/literature/domain?"+query,{signal:controller.signal}).then(async r=>{
    if(!r.ok)throw Error();return r.json() as Promise<T>;
   }).then(data=>{if(!controller.signal.aborted)set({query,data});})
   .catch(()=>{if(!controller.signal.aborted)set({query,error:true});});

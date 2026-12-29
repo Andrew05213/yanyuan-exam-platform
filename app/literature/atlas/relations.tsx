@@ -1,4 +1,5 @@
 "use client";
+import {researchRequest} from "@/lib/research-session";
 import {WorkspaceContext} from "../../../components/workspace-chrome";
 import {useEffect,useState} from "react";
 import {graphHref} from "./identity";
@@ -8,7 +9,7 @@ import {ProjectLink} from "./project-link";
 export function Relations(){
  const [id,focus]=useState("author:tagore"),[search,searchFor]=useState(""),[target,setTarget]=useState(""),[type,filter]=useState(""),[since,date]=useState(""),[country,region]=useState(""),[page,setPage]=useState(0),[data,show]=useState<any>(null),[hits,setHits]=useState<any[]>([]),[error,fail]=useState("");
  useEffect(()=>{const requested=new URLSearchParams(window.location.search).get("entity");if(requested)focus(requested);},[]);
- useEffect(()=>{let active=true;const ctrl=new AbortController();show(null);fail("");Promise.all([new URLSearchParams({search,country}),new URLSearchParams({id,target,type,since,page:String(page)})].map(async q=>{const r=await fetch("/api/literature/domain?"+q,{signal:ctrl.signal});if(!r.ok)throw Error("读取关系失败");return r.json<any>();})).then(([a,b])=>{if(active){setHits(a.nodes);show(b);}}).catch(e=>{if(active)fail(e.message);});return()=>{active=false;ctrl.abort();};},[id,target,type,since,page,search,country]);
+ useEffect(()=>{let active=true;const ctrl=new AbortController();show(null);fail("");Promise.all([new URLSearchParams({search,country}),new URLSearchParams({id,target,type,since,page:String(page)})].map(async q=>{const r=await researchRequest("/api/literature/domain?"+q,{signal:ctrl.signal});if(!r.ok)throw Error("读取关系失败");return r.json<any>();})).then(([a,b])=>{if(active){setHits(a.nodes);show(b);}}).catch(e=>{if(active)fail(e.message);});return()=>{active=false;ctrl.abort();};},[id,target,type,since,page,search,country]);
  function select(v:string){focus(v);setTarget("");setPage(0);}
  function openGuide(v:string){filter("");date("");region("");searchFor("");select(v);}
  const languageGuide=id.startsWith("guide:language:")?id.slice("guide:language:".length):"";

@@ -11,25 +11,34 @@ const StudySession = (() => {
 
   function identity(session) {
     if (session?.authenticated === false && !session.userId) return null
-    if (session?.authenticated !== true || typeof session.userId !== 'string' ||
-        !session.userId.trim() || session.userId.length > 300) {
+    if (
+      session?.authenticated !== true ||
+      typeof session.userId !== 'string' ||
+      !session.userId.trim() ||
+      session.userId.length > 300
+    ) {
       throw Error('登录状态无法确认，请重新载入。')
     }
     return session.userId
   }
 
   function markerValue() {
-    try { return localStorage.getItem(marker) } catch { return undefined }
+    try {
+      return localStorage.getItem(marker)
+    } catch {
+      return undefined
+    }
   }
 
   function end() {
     if (lifecycle.signal.aborted) return
     lifecycle.abort()
-    if(typeof OralCapture!=='undefined')OralCapture.end()
-    if(typeof EssayPhotos!=='undefined')EssayPhotos.leave()
+    if (typeof OfflineWorkspace !== 'undefined') OfflineWorkspace.clearPrivateDrafts?.(expected, true)
+    if (typeof OralCapture !== 'undefined') OralCapture.end()
+    if (typeof EssayPhotos !== 'undefined') EssayPhotos.leave()
     // Drop UI immediately. Do not let unload handlers repopulate cleared drafts.
-    window.addEventListener('beforeunload', event => event.stopImmediatePropagation(), true)
-    document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close())
+    window.addEventListener('beforeunload', (event) => event.stopImmediatePropagation(), true)
+    document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close())
     const panel = document.createElement('main')
     panel.className = 'empty-state'
     const title = document.createElement('h1')
@@ -68,10 +77,10 @@ const StudySession = (() => {
     expected = user
     OfflineWorkspace.reconcile(user)
     monitoring = markerValue() === user
-    window.addEventListener('storage', event => {
+    window.addEventListener('storage', (event) => {
       if (event.key === marker || event.key === null) current()
     })
-    window.addEventListener('pageshow', event => {
+    window.addEventListener('pageshow', (event) => {
       if (event.persisted) recheck()
     })
     window.addEventListener('online', recheck)
@@ -80,9 +89,13 @@ const StudySession = (() => {
     })
     // Stop late submits and draft saves from a signed-out document, even when
     // another tab is still on an old page and no network is available.
-    window.addEventListener('pagehide', event => {
-      if (!current()) event.stopImmediatePropagation()
-    }, true)
+    window.addEventListener(
+      'pagehide',
+      (event) => {
+        if (!current()) event.stopImmediatePropagation()
+      },
+      true,
+    )
   }
 
   async function request(path, options = {}) {
@@ -96,10 +109,17 @@ const StudySession = (() => {
     // Older WebKit has no AbortSignal.any. The post-response identity
     // check still discards a late reply when a caller supplied its own signal.
     const signal = options.signal
-      ? (AbortSignal.any ? AbortSignal.any([lifecycle.signal, options.signal]) : options.signal)
+      ? AbortSignal.any
+        ? AbortSignal.any([lifecycle.signal, options.signal])
+        : options.signal
       : lifecycle.signal
     const response = await fetch(path, {
-      ...options, signal, headers, cache: 'no-store', credentials: 'same-origin', redirect: 'error',
+      ...options,
+      signal,
+      headers,
+      cache: 'no-store',
+      credentials: 'same-origin',
+      redirect: 'error',
     })
     if (response.headers.get('X-Hezhi-Session') === 'changed') end()
     requireCurrent()
@@ -108,12 +128,16 @@ const StudySession = (() => {
 
   function recheck() {
     if (!current() || pending) return pending
-    pending = request('/api/session?check=1', {signal: AbortSignal.timeout?.(10000)})
-      .then(async response => {
+    pending = request('/api/session?check=1', { signal: AbortSignal.timeout?.(10000) })
+      .then(async (response) => {
         if (response.ok && identity(await response.json()) !== expected) end()
       })
-      .catch(() => { /* A temporary network failure does not sign the user out. */ })
-      .finally(() => { pending = undefined })
+      .catch(() => {
+        /* A temporary network failure does not sign the user out. */
+      })
+      .finally(() => {
+        pending = undefined
+      })
     return pending
   }
 
