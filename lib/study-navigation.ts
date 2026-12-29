@@ -7,6 +7,7 @@ export type Feature =
   | 'fixedView'
   | 'oralView'
   | 'writingView'
+  | 'reviewView'
   | 'centers'
   | 'projects'
   | 'network'
@@ -53,12 +54,12 @@ register(['exam-imports'], ['difficulty', 'catalog', 'imports'], true)
 register(['library', 'sources', 'blueprint'], ['bank'])
 register(['records', 'paper', 'fixed-review'], ['bank', 'fixedView'])
 register(['mistakes'], ['workflows', 'schools', 'bank'])
-register(['mistake'], ['workflows', 'schools', 'bank'], true)
+register(['mistake'], ['workflows', 'schools', 'bank', 'reviewView'], true)
 register(['writing'], ['schools', 'workflows', 'writingView'])
 register(['essay'], ['schools', 'workflows', 'writingView'], true)
 register(['packet'], attempts)
 register(['run'], [...attempts, 'oralView'])
-register(['attempt'], [...attempts, 'oralView'], true)
+register(['attempt'], [...attempts, 'oralView', 'reviewView'], true)
 register(['saved'], ['schools', 'bank'], true)
 register(['feedback'], ['schools'], true)
 register(['report'], [], true)
@@ -87,7 +88,7 @@ export function resolve(raw: string, session: Session, currentPacket?: string) {
       'school',
     ].includes(key)
   const length =
-    (key === 'school' || key === 'oral') && parts.length === 3
+    (key === 'school' || key === 'oral' || (key === 'mistake' && parts[2] === 'redo')) && parts.length === 3
       ? 3
       : key === 'task' && parts.length === 4
         ? 4

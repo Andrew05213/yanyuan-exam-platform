@@ -76,7 +76,7 @@ function openStudyDetail({ key, parts, target }) {
       break
     case 'mistake':
       Hub.page('mistakes', '错题分析与复习')
-      MistakeUI.load(id)
+      MistakeUI.load(id, parts[2] === 'redo')
       break
     case 'writing':
       return WritingWorkspace.topic(id, PublicApp.session.authenticated)

@@ -3,6 +3,10 @@
 // never derived from the current hash, the API response or user data.
 const StudyFeatures = (() => {
   const definitions = {
+    reviewView: {
+      label: '错题复习',
+      scripts: [['mistake-review.js?v=4d6245325e74', () => typeof MistakeReview !== 'undefined']],
+    },
     writingView: {
       label: '作文与翻译',
       scripts: [
