@@ -94,6 +94,9 @@ const app=createServer(async(req,res)=>{
    if(state.guestMode)guestApiRequests.push([req.method,url.pathname]);
    const r=await mf.dispatchFetch(url.href,{method:req.method,headers:{...req.headers,...identity},body:chunks.length?Buffer.concat(chunks):undefined});
    if(['/api/literature/entries','/api/humanities','/api/global-search'].includes(url.pathname))researchRequests.push({path:url.pathname,expected:req.headers['x-hezhi-session'],status:r.status})
+   if(state.pendingArchive && req.method==='GET' && url.pathname==='/api/humanities' && url.searchParams.get('archive')==='1'){
+    await state.pendingArchive
+   }
    if(url.pathname==='/api/ai-questions'&&req.method==='POST'){
     state.questionPostAttempts++;
     if(state.dropNextQuestionResponse){
@@ -175,7 +178,8 @@ try{
   await writeFile(path.join(target,name+'.png'),Buffer.from(data,'base64'))
  }
  const only=group=>process.argv.includes('--'+group+'-only')
- if(!['research','maps','compat','release'].some(only)){
+ if(only('reading')) await checkLegacyReading({state,send,mf,base,until,js})
+ else if(!['research','maps','compat','release'].some(only)){
  if(process.argv.includes('--admissions-only')){
   for(const width of [1280,390]){
    await send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:width===390})
@@ -222,7 +226,7 @@ try{
  // script-created history entries when returning to a document after reload.
  const researchContext={base,send,js:expression=>js(expression,true),until,screenshot,db}
  // With no filter CI runs all workflows, including the original study suite above.
- const group=['maps','compat','release'].find(only)
+ const group=['maps','compat','release','reading'].find(only)
  if(!group||group==='compat') await verifyProjectDirectory(researchContext)
  if(!group){
   await verifyIntake(researchContext)

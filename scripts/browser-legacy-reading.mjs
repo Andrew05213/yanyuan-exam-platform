@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-export async function checkLegacyReading({send, mf, base, until, js}) {
+export async function checkLegacyReading({send, mf, base, until, js, state}) {
  // Local lab observations, not production Core Web Vitals.
  await send('Page.addScriptToEvaluateOnNewDocument',{source:`window.__qaVitals={lcp:null,cls:null};for(const type of ['largest-contentful-paint','layout-shift']){try{if(!PerformanceObserver.supportedEntryTypes.includes(type))continue;if(type==='layout-shift')window.__qaVitals.cls=0;new PerformanceObserver(list=>{for(const e of list.getEntries()){if(type==='largest-contentful-paint')window.__qaVitals.lcp=e.startTime;else if(!e.hadRecentInput)window.__qaVitals.cls+=e.value;}}).observe({type,buffered:true});}catch{}}`});
  for(const width of [390,1440]){
@@ -37,9 +37,22 @@ export async function checkLegacyReading({send, mf, base, until, js}) {
   await js('Array.from(document.querySelectorAll("button")).find(b=>b.textContent==="添加主题").click()');
   await until('!!document.querySelector(".dh-work article")');
   await js(`(()=>{const article=document.querySelector(".dh-work article");for(const [selector,value] of [["input","月色"],["textarea","反复描写月光。"],["label:nth-of-type(1) input","月色"]]){const n=article.querySelector(selector);Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),"value").set.call(n,value);n.dispatchEvent(new Event("input",{bubbles:true}));}const n=article.querySelectorAll("textarea")[1];Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),"value").set.call(n,"月光洒落");n.dispatchEvent(new Event("input",{bubbles:true}));})()`);
-  await js('Array.from(document.querySelectorAll("button")).find(b=>b.textContent==="保存个人分析版本").click()');
-  await until('document.body.innerText.includes("个人修订版")');
-  await js('Array.from(document.querySelectorAll("button")).find(b=>b.textContent==="核对原文").click()');
+  // showRun publishes the saved revision before the archive refresh completes.
+  // Hold one real response on mobile to exercise this intermediate render.
+  const button = 'Array.from(document.querySelectorAll(".dh-work article button")).find(b=>b.textContent==="核对原文")'
+  let resume
+  if(width===390) state.pendingArchive=new Promise(resolve=>{resume=resolve})
+  try {
+    await js('Array.from(document.querySelectorAll("button")).find(b=>b.textContent==="保存个人分析版本").click()')
+    await until('document.body.innerText.includes("个人修订版")')
+    if(resume) assert.equal(await js(button+'?.matches(":disabled")'),true,'the archive refresh still owns the fieldset')
+  } finally {
+    resume?.()
+    delete state.pendingArchive
+  }
+  // A parent fieldset can disable a button even when button.disabled is false.
+  await until(button+'?.matches(":enabled")')
+  await js(button+'.click()')
   await until('document.querySelector("#dh-evidence mark")?.textContent==="月光洒落"');
   await js('(()=>{const root=document.querySelector(".dh-compare"),select=root.querySelector("select"),set=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set;set.call(select,"translation-versions");select.dispatchEvent(new Event("change",{bubbles:true}));})()');
   await until('document.querySelectorAll(".dh-compare select").length===3');
