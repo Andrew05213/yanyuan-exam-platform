@@ -62,42 +62,9 @@ function init(){
   if(typeof WorkTabs!=='undefined')WorkTabs.init();
   route();
 }
-function route(){
-  const hash=location.hash.slice(1);
-  if(typeof ExamWorkspace!=='undefined'&&!ExamWorkspace.allowNavigation(location.hash,true))return;
-  if(typeof WorkTabs!=='undefined')WorkTabs.before(location.hash||'#today');
-  if(typeof Hub!=='undefined'&&Hub.route(hash)){if(typeof WorkTabs!=='undefined')WorkTabs.after();return;}
-  if(hash.startsWith('paper/')){const id=hash.slice(6);if(allPapers().some(p=>p.id===id)){openPaper(id);if(typeof WorkTabs!=='undefined')WorkTabs.after();return}}
-  navigate(names[hash]?hash:'today',false);
-}
-function navigate(view,setHash=true){
-  if(setHash&&typeof ExamWorkspace!=='undefined'&&!ExamWorkspace.allowNavigation('#'+view))return;
-  if(typeof WorkTabs!=='undefined')WorkTabs.before('#'+view);
-  if(typeof Today!=='undefined')Today.leave();
-  if(typeof KnowledgeGraph!=='undefined')KnowledgeGraph.leave();
-  if(typeof References!=='undefined')References.leave();
-  if(typeof DeepResearch!=='undefined')DeepResearch.leave();
-  if(typeof ResearchResults!=='undefined')ResearchResults.leave();
-  if(typeof ExamImports!=='undefined')ExamImports.leave();
-  if(typeof Hub!=='undefined')Hub.leave();
-  if(currentPaper)pauseAll();currentPaper=null;currentView=view;showAnswers=false;wrongOnly=false;
-  if(setHash&&location.hash!=='#'+view){history.pushState(null,'','#'+view)}
-  document.querySelectorAll('[data-view]').forEach(el=>{el.classList.toggle('active',el.dataset.view===(['report','feedback'].includes(view)?'saved':view));el.setAttribute('aria-current',el.dataset.view===view?'page':'false')});
-  setBreadcrumb(['report','feedback'].includes(view)?'saved':view,names[view]);
-  if(view==='today'&&typeof Today!=='undefined')Today.render();
-  else if(view==='admissions')Admissions.render();
-  else if(view==='library-center'||view==='task-center')LibraryCenter.render(view);
-  else if(view==='projects')ResearchProjects.render();
-  else if(view==='knowledge-graph')KnowledgeGraph.render();
-  else if(view==='references')References.render();
-  else if(view==='deep-research')DeepResearch.render();
-  else if(view==='research-results')ResearchResults.render();
-  else if(view==='exam-imports')ExamImports.render();
-  else if(['schools','studio','oral','saved','mistakes','writing','community','standards','report','feedback'].includes(view))Hub.render(view);
-  else ({library:renderLibrary,sources:renderSources,blueprint:renderBlueprint,records:renderRecords}[view]||renderLibrary)();
-  window.scrollTo({top:0,behavior:'instant'});
-  if(typeof WorkTabs!=='undefined')WorkTabs.after();
-}
+function route(){openStudyDestination(location.hash||'#today',false)}
+function navigate(view,setHash=true){openStudyDestination('#'+view,setHash)}
+
 function renderSectionNavigation(view){
   const groups=[
     ['招生与择校','ejiri','骏州江尻',56988,[['admissions','保送信息与择校'],['schools','学校中心']]],
@@ -184,6 +151,7 @@ function renderPaper(){
   const currentScore=s.submitted;
   $('#screen').innerHTML=`<button class="back-link" data-action="library">← 三科模拟卷</button><header class="exam-header"><div><span class="eyebrow">${escapeHTML(p.subject)} · 模拟卷 A</span><h1>${escapeHTML(p.title)}</h1><div class="meta">${p.count} 道单选题 · 100 分 · 60 分钟 · v${escapeHTML(p.version)}</div></div><div class="pdf-links">${p.studentPdf?`<a class="btn secondary" href="${escapeHTML(p.studentPdf)}" download>下载学生卷</a><a class="btn secondary" href="${escapeHTML(p.answerPdf)}" download>下载答案解析</a>`:`<a class="btn secondary" href="sources/chinese-literary-reference.docx" download>下载参考卷（含答案）</a>`}</div></header><div class="exam-layout"><div class="exam-body"><details class="exam-brief" open><summary>本卷说明</summary><p>${escapeHTML(p.intro)}</p></details>${p.archived?`<div class="notice">${escapeHTML(p.archiveNote||'这是旧版语文卷，现代文为 AI 生成。')} <button class="text-link" data-open="chinese-a-literary">打开文学素养提升版</button></div>`:''}${p.sections.map(sec=>`<section class="exam-section"><div class="exam-section-head"><h2 class="exam-section-title">${sec.title}</h2><p class="exam-section-desc">${sec.description}</p></div>${sec.blocks.map(b=>reading(b,p)+b.questions.map(q=>questionHTML(q,p,sec)).join('')).join('')}</section>`).join('')}<p class="archive-note">题目与解析为训练材料；作答记录保存在本浏览器，可导出备份。</p></div><aside class="exam-rail" aria-label="作答工具">${currentScore?`<div class="score-box"><span class="rail-label">上次提交</span><div><strong>${currentScore.score}</strong><small>/ 100</small></div><p>答对 ${currentScore.correct}/${qs.length} · 未答 ${qs.length-currentScore.answered} 题</p></div>`:''}<div class="timer-card"><div class="timer-head"><span class="rail-label">限时练习</span><span class="rail-note">60:00</span></div><div id="timer" class="time-value">60:00</div><button class="btn secondary" data-action="timer" id="timer-button">开始计时</button><div class="progress-text"><span id="progress-label">已答 ${answered}/${qs.length}</span><span id="progress-percent">${Math.round(answered/qs.length*100)}%</span></div><div class="progress-bar" aria-hidden="true"><span id="progress-fill" style="width:${answered/qs.length*100}%"></span></div></div><div class="navigator"><div class="rail-label">题目导航</div><div class="question-nav">${qs.map(q=>navButton(q,s)).join('')}</div><label class="wrong-toggle"><input id="wrong-only" type="checkbox" ${wrongOnly?'checked':''} ${!showAnswers?'disabled':''}>仅看错题与未答</label></div><div class="rail-actions"><button class="btn primary" data-action="submit">提交并计分</button><button class="btn secondary" data-action="answers">${showAnswers?'隐藏答案解析':'查看答案解析'}</button><button class="btn ghost" data-action="reset">重新作答</button></div><p class="rail-help">离开页面时自动暂停计时。</p></aside></div>`;
   updateLive();
+  QualityUI.decorate();
 }
 function navButton(q,s){const a=s.answers[q.id];return `<button class="q-nav ${a?'answered':''} ${showAnswers&&a?(a===q.answer?'good':'bad'):''}" data-jump="${q.id}" aria-label="跳到第 ${q.id} 题${a?'，已选 '+a:''}">${q.id}</button>`}
 function formatDuration(seconds){const m=Math.floor(seconds/60),s=Math.floor(seconds%60);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')}

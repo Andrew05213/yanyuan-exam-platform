@@ -34,13 +34,9 @@ const UI={
  data:null,
  init(data){
   validate(data);this.data=data;
-  const renderSchool=Hub.renderSchool.bind(Hub);
-  Hub.renderSchool=s=>{renderSchool(s);if(data.schools[s.id]){this.banner(s.id);const b=document.querySelector('[data-hub="school-studio"]');if(b)b.textContent='专项练习 ↗';}};
-  const render=TierStudio.render.bind(TierStudio);
-  TierStudio.render=()=>{render();if(data.schools[Hub.school]){this.banner(Hub.school);const p=document.querySelector('#tier-preset option[value="default"]');if(p)p.textContent='专项训练默认配置（非整卷标准）';const button=document.querySelector('#tier-preview-button');if(button)button.textContent='核对专项训练与库存 ↗';}};
-  const route=Hub.route.bind(Hub);
-  Hub.route=hash=>{if(hash.startsWith('exam-standard/')){const id=hash.slice(14);if(!data.schools[id])return false;Hub.page('schools','考试标准');this.render(id);return true;}return route(hash);};
  },
+ decorateSchool(s){const data=this.data;if(!data)return;if(data.schools[s.id]){this.banner(s.id);const b=document.querySelector('[data-hub="school-studio"]');if(b)b.textContent='专项练习 ↗';}},
+ decorateStudio(){const data=this.data;if(!data)return;if(data.schools[Hub.school]){this.banner(Hub.school);const p=document.querySelector('#tier-preset option[value="default"]');if(p)p.textContent='专项训练默认配置（非整卷标准）';const button=document.querySelector('#tier-preview-button');if(button)button.textContent='核对专项训练与库存 ↗';}},
  banner(id){const e=Hub.e;(document.querySelector('.school-masthead')||document.querySelector('#screen .page-heading')).insertAdjacentHTML('afterend','<div class="notice no-print"><b>'+e(this.data.schools[id].schoolName)+'考试标准已录入</b> · 用户提供，待样卷校准。当前通用组卷仅用于专项训练。 <a class="text-link" href="#exam-standard/'+e(id)+'">查看各科结构与缺口 →</a></div>');},
  render(id){
   const s=this.data.schools[id],e=Hub.e,items=TierStudio.data.items;

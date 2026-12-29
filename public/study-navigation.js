@@ -1,0 +1,100 @@
+// Generated from lib/study-navigation.ts by scripts/prepare-study-navigation.mjs. Do not edit.
+"use strict";
+var StudyRoutes = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // lib/study-navigation.ts
+  var study_navigation_exports = {};
+  __export(study_navigation_exports, {
+    pages: () => pages,
+    resolve: () => resolve
+  });
+  var studio = ["schools", "bank", "workflows", "difficulty", "standards", "catalog"];
+  var attempts = ["schools", "workflows"];
+  var pages = /* @__PURE__ */ Object.create(null);
+  function register(names, data = [], personal = false) {
+    for (const path of names) {
+      if (Object.hasOwn(pages, path)) throw Error("Duplicate route " + path);
+      pages[path] = { path, data, private: personal };
+    }
+  }
+  register([
+    "today",
+    "admissions",
+    "library-center",
+    "task-center",
+    "projects",
+    "knowledge-graph",
+    "references",
+    "deep-research",
+    "research-results"
+  ]);
+  register(["schools", "oral", "task"], ["schools"]);
+  register(["school"], ["schools", "standards"]);
+  register(["standards"], ["schools", "standards"]);
+  register(["exam-standard"], ["schools", "standards", "difficulty", "catalog"]);
+  register(["studio"], studio);
+  register(["preset"], studio, true);
+  register(["community", "material"], ["schools", "difficulty", "catalog"]);
+  register(["exam-imports"], ["difficulty", "catalog"], true);
+  register(["library", "sources", "blueprint", "records", "paper"], ["bank"]);
+  register(["mistakes"], ["workflows", "schools", "bank"]);
+  register(["mistake"], ["workflows", "schools", "bank"], true);
+  register(["writing"], ["schools", "workflows"]);
+  register(["essay"], ["schools", "workflows"], true);
+  register(["packet", "run"], attempts);
+  register(["attempt"], attempts, true);
+  register(["saved"], ["schools", "bank"], true);
+  register(["feedback"], ["schools"], true);
+  register(["report"], [], true);
+  function resolve(raw, session, currentPacket) {
+    const target = raw.replace(/^#/, "") || "today";
+    const parts = target.split("/");
+    const key = parts[0];
+    const page = pages[key];
+    const deep = [
+      "packet",
+      "run",
+      "attempt",
+      "mistake",
+      "essay",
+      "preset",
+      "material",
+      "exam-standard",
+      "task",
+      "paper",
+      "school"
+    ].includes(key);
+    const length = key === "run" || key === "task" ? 3 : key === "attempt" && parts.length === 4 ? 4 : deep ? 2 : 1;
+    if (!page || parts.length !== length || parts.slice(1).some((p) => !/^[a-zA-Z0-9_-]{1,100}$/.test(p)) || length === 4 && (parts[2] !== "q" || !/^\d{1,6}$/.test(parts[3])) || key === "run" && !/^\d{1,4}$/.test(parts[2]))
+      return {
+        key: "today",
+        target: "today",
+        parts: ["today"],
+        deep: false,
+        gate: false,
+        data: [],
+        unknown: true
+      };
+    const owned = page.private || key === "material" && parts[1] === "new" || (key === "packet" || key === "run") && parts[1] !== currentPacket;
+    const gate = !!owned && !session.authenticated;
+    return { key, target, parts, deep, gate, data: gate ? [] : page.data, unknown: false };
+  }
+  return __toCommonJS(study_navigation_exports);
+})();

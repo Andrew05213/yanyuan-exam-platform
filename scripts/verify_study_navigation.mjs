@@ -1,0 +1,195 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import vm from 'node:vm'
+import { pages, resolve } from '../lib/study-navigation.ts'
+
+const read = (name) => readFileSync('public/' + name, 'utf8')
+const context = vm.createContext({})
+vm.runInContext(read('study-navigation.js'), context)
+const visitor = { authenticated: false }
+const member = { authenticated: true }
+const links = [
+  '#today',
+  '#admissions',
+  '#schools',
+  '#studio',
+  '#oral',
+  '#saved',
+  '#mistakes',
+  '#writing',
+  '#community',
+  '#standards',
+  '#report',
+  '#feedback',
+  '#exam-imports',
+  '#library',
+  '#records',
+  '#sources',
+  '#blueprint',
+  '#packet/packet-A',
+  '#run/packet-A/2',
+  '#attempt/attempt-X',
+  '#attempt/attempt-X/q/21',
+  '#mistake/n',
+  '#preset/preset-1',
+  '#essay/user-2',
+  '#material/new',
+  '#material/item-4',
+  '#paper/chinese-a-literary',
+  '#school/pku',
+  '#exam-standard/thu',
+  '#task/pku/jp-mono',
+  '#knowledge-graph',
+  '#references',
+  '#projects',
+  '#deep-research',
+  '#research-results',
+  '#library-center',
+  '#task-center',
+]
+assert.deepEqual(new Set(links.map((link) => link.slice(1).split('/')[0])), new Set(Object.keys(pages)))
+for (const link of links)
+  for (const session of [member, visitor]) {
+    const wanted = resolve(link, session)
+    assert.equal(wanted.target, link.slice(1), link)
+    assert.equal(wanted.unknown, false)
+    assert.deepEqual(JSON.parse(JSON.stringify(context.StudyRoutes.resolve(link, session))), wanted)
+    if (session.authenticated) assert.equal(wanted.gate, false)
+    if (wanted.gate) assert.deepEqual(wanted.data, [])
+  }
+for (const link of ['#packet/packet-A', '#run/packet-A/1']) {
+  assert.equal(resolve(link, visitor).gate, true)
+  assert.equal(resolve(link, visitor, 'packet-A').gate, false)
+  assert.equal(resolve(link, visitor, 'other').gate, true)
+}
+for (const link of [
+  '#material/new',
+  '#attempt/a/q/12',
+  '#mistake/a',
+  '#essay/a',
+  '#preset/a',
+  '#saved',
+  '#report',
+  '#exam-imports',
+])
+  assert.equal(resolve(link, visitor).gate, true)
+for (const invalid of [
+  '#constructor',
+  '#__proto__',
+  '#school/../pku',
+  '#attempt//q/3',
+  '#attempt/x/q/NaN',
+  '#packet/%2F',
+  '#run/p/1.2',
+  '#oral/other',
+]) {
+  const result = resolve(invalid, member)
+  assert.equal(result.unknown, true, invalid)
+  assert.equal(result.key, 'today')
+}
+for (const name of [
+  'community',
+  'ai-questions',
+  'workflow-app',
+  'quality',
+  'school-tracks',
+  'exam-editor',
+  'difficulty-ui',
+  'exam-standards',
+]) {
+  const source = read(name + '.js')
+  assert.doesNotMatch(
+    source,
+    /\b(?:Hub|StudyFlow|TierStudio|PublicApp)\.(?:init|render\w*|studioFields|oralFields|route|packetTools|state|savePreset|loadPresets?|validatePacket|packetMarkdown|detail)\s*=(?!=)/,
+    name,
+  )
+  assert.doesNotMatch(source, /\.bind\((Hub|StudyFlow|TierStudio|PublicApp)\)/, name)
+}
+const schools = JSON.parse(read('schools.json'))
+for (const school of schools.schools) assert.equal(resolve('#school/' + school.id, member).key, 'school')
+for (const item of schools.oralItems)
+  for (const schoolId of item.schoolIds) {
+    const route = resolve('#task/' + schoolId + '/' + item.id, member)
+    assert.equal(route.key, 'task')
+    assert.equal(route.parts[1], schoolId)
+    assert.equal(route.parts[2], item.id)
+  }
+const history = []
+const screen = {
+  querySelectorAll() {
+    return []
+  },
+}
+const record = (...args) => history.push(args)
+const generic = new Proxy(
+  {},
+  {
+    get:
+      (_, name) =>
+      (...args) =>
+        record(name, ...args),
+  },
+)
+Object.assign(context, {
+  WorkTabs: { before() {}, after() {} },
+  Today: {
+    ...generic,
+    leave() {},
+    render() {
+      record('today')
+    },
+  },
+  KnowledgeGraph: { leave() {} },
+  References: { leave() {} },
+  DeepResearch: { leave() {} },
+  ResearchResults: { leave() {} },
+  ExamImports: { leave() {} },
+  Hub: {
+    leave() {},
+    page() {},
+    loadAttempt: (id) => record('loadAttempt', id),
+    renderOralBank: () => record('oral'),
+  },
+  PublicApp: { session: member, gate: () => record('gate') },
+  StudySession: { current: () => true },
+  ExamWorkspace: { allowNavigation: () => true },
+  document: screen,
+  window: { scrollTo() {} },
+  names: {},
+  setBreadcrumb() {},
+  currentPaper: null,
+  currentView: '',
+  showAnswers: false,
+  wrongOnly: false,
+  TierStudio: generic,
+  StudyFlow: generic,
+})
+vm.runInContext(read('study-router.js'), context)
+const go = (target) => context.openStudyDestination(target, false)
+go('#attempt/t-1/q/2')
+go('#oral')
+go('#preset/preset-3')
+go('#today')
+context.PublicApp.session = visitor
+go('#attempt/private/q/4')
+go('#saved')
+go('#invalid-path')
+context.ExamWorkspace.allowNavigation = () => false
+go('#oral')
+context.StudySession.current = () => false
+context.ExamWorkspace.allowNavigation = () => true
+go('#today')
+assert.deepEqual(history, [
+  ['loadAttempt', 't-1'],
+  ['oral'],
+  ['loadPreset', 'preset-3', true],
+  ['today'],
+  ['gate'],
+  ['gate'],
+  ['today'],
+])
+console.log(
+  'PASS: ' +
+    links.length +
+    ' compatibility links, guest gates, current guest attempt, school and oral IDs, invalid paths and explicit module ownership.',
+)
