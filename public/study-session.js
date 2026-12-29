@@ -26,6 +26,7 @@ const StudySession = (() => {
     if (lifecycle.signal.aborted) return
     lifecycle.abort()
     if(typeof OralCapture!=='undefined')OralCapture.end()
+    if(typeof EssayPhotos!=='undefined')EssayPhotos.leave()
     // Drop UI immediately. Do not let unload handlers repopulate cleared drafts.
     window.addEventListener('beforeunload', event => event.stopImmediatePropagation(), true)
     document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close())

@@ -4,6 +4,7 @@ function openStudyDestination(hash, push) {
   const destination = StudyRoutes.resolve(hash, PublicApp.session, Hub.packet?.id)
   const next = '#' + destination.target
   if (!ExamWorkspace.allowNavigation(next, !push)) return
+  if (currentView === 'writing' && typeof EssayPhotos !== 'undefined' && !EssayPhotos.route(push)) return
   WorkTabs.before(next)
   if (currentView === 'studio' && typeof TierStudio !== 'undefined') TierStudio.leave?.()
   Today.leave()
