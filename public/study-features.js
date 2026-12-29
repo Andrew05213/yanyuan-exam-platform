@@ -31,7 +31,7 @@ const StudyFeatures = (() => {
       scripts: [
         ['essay-photos.js?v=fc1881f932fe', () => typeof EssayPhotos !== 'undefined'],
         ['essay-draft.js?v=c88e08bd0510', () => typeof EssayDraft !== 'undefined'],
-        ['essay-review.js?v=a86c77ac9499', () => typeof EssayReview !== 'undefined'],
+        ['essay-review.js?v=47a7e78f91a7', () => typeof EssayReview !== 'undefined'],
         ['writing-workspace.js?v=1fc1c92c0a61', () => typeof WritingWorkspace !== 'undefined'],
         ['writing.js?v=119a42dfaa8f', () => typeof WritingUI !== 'undefined'],
       ],
@@ -74,8 +74,8 @@ const StudyFeatures = (() => {
     projects: {
       label: '研究项目',
       scripts: [
-        ['project-workbench.js?v=ce6d3688f664', () => typeof ProjectWorkbench !== 'undefined'],
-        ['research-projects.js?v=e7bec39c08d9', () => typeof ResearchProjects !== 'undefined'],
+        ['project-workbench.js?v=53f08651f6a9', () => typeof ProjectWorkbench !== 'undefined'],
+        ['research-projects.js?v=c0a5c292f24a', () => typeof ResearchProjects !== 'undefined'],
       ],
     },
     network: {

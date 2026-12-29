@@ -1,4 +1,5 @@
 import {verifyResearchHomeApi} from './check-research-home.mjs'
+import {createHash} from "node:crypto";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {readFileSync,readdirSync} from "node:fs";
@@ -13,7 +14,8 @@ try{
  for(const file of readdirSync("drizzle").filter(file=>file.endsWith(".sql")).sort())for(const sql of readFileSync("drizzle/"+file,"utf8").split("--> statement-breakpoint").map(value=>value.trim()).filter(Boolean))await db.prepare(sql).run();
  await db.prepare("INSERT INTO entries(user_id,id,title,content,status,updated_at) VALUES(?,?,?,?,?,?)").bind("A","note-a","A 私人笔记","PRIVATE_NOTE_BODY_A","在读",stamp).run();
  await db.prepare("INSERT INTO entries(user_id,id,title,content,status,updated_at) VALUES(?,?,?,?,?,?)").bind("B","note-b","B 私人笔记","PRIVATE_NOTE_BODY_B","在读",stamp).run();
- const digestA="a".repeat(64),digestB="b".repeat(64);
+ const sha=value=>createHash("sha256").update(value).digest("hex");
+ const digestA=sha("PRIVATE_TEXT_BODY_A"),digestB=sha("PRIVATE_TEXT_BODY_B");
  await db.prepare("INSERT INTO dh_content(user_id,digest,body) VALUES(?,?,?)").bind("A",digestA,"PRIVATE_TEXT_BODY_A").run();
  await db.prepare("INSERT INTO dh_text_versions(user_id,text_id,revision,digest,metadata,created_at) VALUES(?,?,?,?,?,?)").bind("A","text-a",1,digestA,JSON.stringify({title:"A 数字人文文本",language:"ja",author:"A"}),stamp).run();
  await db.prepare("INSERT INTO dh_content(user_id,digest,body) VALUES(?,?,?)").bind("B",digestB,"PRIVATE_TEXT_BODY_B").run();
@@ -45,6 +47,39 @@ try{
  const handoffText=await call("A","/api/humanities?trainKind=text&trainId=text-a&trainVersion=1");assert.equal(handoffText.status,200,JSON.stringify(handoffText.body));assert.equal(handoffText.body.paragraphs[0].text,"PRIVATE_TEXT_BODY_A");
  const handoffReport=await call("A","/api/humanities?trainKind=report&trainId=report-a&trainVersion="+encodeURIComponent(stamp));assert.equal(handoffReport.status,200,JSON.stringify(handoffReport.body));assert.ok(handoffReport.body.paragraphs.some(p=>p.text==="PRIVATE_REPORT_BODY_A"));
  assert.equal((await call("B","/api/humanities?trainKind=private&trainId=note-a&trainVersion="+encodeURIComponent(stamp))).status,404);assert.equal((await call("B","/api/humanities?trainKind=text&trainId=text-a&trainVersion=1")).status,404);assert.equal((await call("B","/api/humanities?trainKind=report&trainId=report-a&trainVersion="+encodeURIComponent(stamp))).status,404);
+ assert.match(handoffReport.body.notice,/旧归档.*人工复核/);
+ assert.deepEqual(handoffReport.body.paragraphs.map(p=>p.text),["结论","PRIVATE_REPORT_BODY_A"]);
+ assert.equal(handoffText.body.notice,undefined);
+ // Pin an existing statistics report using the original graph's serialized version.
+ const pid="01234567-89ab-4cde-8789-0123456789ab";
+ const pointer={kind:"analysis",id:"analysis-a"};
+ const run={id:pointer.id,textId:"text-a",revision:1,kind:"statistics",title:"A 数字人文文本 · 词频与关键词",createdAt:stamp,documents:[{id:"text-a",revision:1}]};
+ const version=sha(JSON.stringify([pointer,run.title,run,""]));
+ const archive={id:"checked-a",at:stamp,report:{title:"有版本清单",sections:[{heading:"讨论",paragraphs:["PRIVATE_CHECKED_A"]}]},manifest:{schema:1,sources:[{source:pointer,version}]}};
+ const payload={...projectA,id:pid,ownerId:"A",status:"active",workbench:{reports:[archive]}};
+ await db.prepare("INSERT INTO research_projects(id,owner_id,payload,status,revision,updated_at) VALUES(?,?,?,?,?,?)").bind(pid,"A",JSON.stringify(payload),"active",1,stamp).run();
+ const rootPath="/api/research-projects?id="+pid;
+ const sourcePath=rootPath+"&mode=bench-source&source="+encodeURIComponent(JSON.stringify(pointer));
+ const reportPath="/api/humanities?trainKind=report&trainId=checked-a&trainVersion="+encodeURIComponent(stamp);
+ const original=await call("A",sourcePath);
+ assert.equal(original.status,200,JSON.stringify(original.body));
+ assert.equal(original.body.version,version);
+ assert.equal((await call("B",sourcePath)).status,404);
+ // Graph previews are bounded. Neither a project nor a report may expire when the preview fills.
+ await db.prepare("WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x<303) INSERT INTO dh_text_versions(user_id,text_id,revision,digest,metadata,created_at) SELECT 'A','new-'||x,1,?,json_object('title','其他资料'),'2099-01-01' FROM n").bind(digestA).run();
+ await db.prepare("INSERT INTO dh_analyses(user_id,id,text_id,revision,kind,result,created_at) SELECT user_id,'analysis-'||text_id,text_id,revision,'statistics','{}',created_at FROM dh_text_versions WHERE user_id='A' AND text_id LIKE 'new-%' LIMIT 105").run();
+ assert.equal((await call("A",sourcePath)).body.version,version);
+ const checked=await call("A",reportPath);
+ assert.equal(checked.status,200,JSON.stringify(checked.body));
+ assert.equal(checked.body.notice,undefined);
+ assert.equal(checked.body.paragraphs.at(-1).text,"PRIVATE_CHECKED_A");
+ await db.prepare("UPDATE dh_content SET body='mutated' WHERE user_id='A' AND digest=?").bind(digestA).run();
+ assert.equal((await call("A","/api/humanities?trainKind=text&trainId=text-a&trainVersion=1")).status,409);
+ assert.equal((await call("A",sourcePath)).status,404);
+ assert.equal((await call("A",reportPath)).status,409);
+ assert.equal((await call("B","/api/humanities?trainKind=text&trainId=text-b&trainVersion=1")).status,200);
+ await db.prepare("UPDATE research_projects SET status='deleted' WHERE id=?").bind(pid).run();
+ assert.equal((await call("A",reportPath)).status,404);
  await verifyResearchHomeApi({db,call})
  console.log("PASS: stage 6 integration API, metadata-only personal archive, three versioned source handoffs, cross-account isolation and evidence-qualified recommendations.");
 }finally{await mf.dispose();}

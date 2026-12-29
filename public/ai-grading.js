@@ -16,7 +16,26 @@ const AIGrading={
   if(!PublicApp.session.authenticated)throw Error('请先登录后批改。');if(Hub.busy)throw Error('请等待当前保存完成。');const qid=button.dataset.aiQuestion||'';
   if(qid){if(!Hub.writtenMeta||StudyFlow.writtenDirty)await StudyFlow.submitMixed();if(!Hub.writtenMeta||StudyFlow.writtenDirty)throw Error('请先核对答案并保存本次作答。');const record=Hub.writtenMeta;return {id:record.id,revision:record.revision,questionId:qid,signature:()=>JSON.stringify([Hub.writtenMeta?.id,Hub.packet,Hub.answers]),reload:()=>Hub.loadAttempt(record.id)};}
   if(button.dataset.aiGrade==='oral'){const d=Hub.draft;if(d?.answerNeedsReview)throw Error('请先核对录音并确认本次作答文字。');if(!d?.answer?.trim())throw Error('请填写作答文字，或分析录音后填入并核对转写。');if(!d.meta||d.dirty)await Hub.saveAttempt();if(Hub.draft!==d||d.answerNeedsReview)throw Error('作答已变更，请重新核对。');if(!d?.meta||d.dirty)throw Error('请先保存口试作答，并等待录音上传结束。');return {id:d.meta.id,revision:d.meta.revision,signature:()=>JSON.stringify([Hub.draft?.key,Hub.draft?.answer,Hub.draft?.audioId,Hub.draft?.answerNeedsReview]),reload:()=>Hub.loadAttempt(d.meta.id)};}
-  if(typeof EssayPhotos!=='undefined'&&EssayPhotos.blocked())throw Error('请先处理所选照片和识别结果。');WritingUI.readDraft();if(!WritingUI.draft.textConfirmed)throw Error('请先核对原稿并勾选确认。');if(WritingUI.dirty||!WritingUI.record)await WritingUI.save();const r=WritingUI.record;if(!r||WritingUI.dirty)throw Error('请先保存当前原稿。');return {id:r.id,revision:r.revision,signature:()=>JSON.stringify([WritingUI.record?.id,WritingUI.draft.originalText,WritingUI.draft.prompt,WritingUI.draft.wordLimit,WritingUI.draft.textConfirmed]),reload:()=>WritingUI.load(r.id)};
+  const photosBusy=()=>WritingUI.uploading||WritingUI.ocrRunning||typeof EssayPhotos!=='undefined'&&EssayPhotos.blocked()
+  if(photosBusy())throw Error('请先处理所选照片和识别结果。')
+  WritingUI.readDraft()
+  if(!WritingUI.draft.textConfirmed)throw Error('请先核对原稿并勾选确认。')
+  const draftSignature=()=>{
+    const d=WritingUI.draft
+    return d&&JSON.stringify([d.kind,d.originalText,d.prompt,d.wordLimit,d.textConfirmed,d.images?.map(image=>image.id)])
+  }
+  const before=draftSignature(),route=Hub.routeToken,oldId=WritingUI.record?.id
+  if(WritingUI.dirty||!WritingUI.record)await WritingUI.save()
+  const r=WritingUI.record
+  if(route!==Hub.routeToken||!StudySession.current()||!r||WritingUI.dirty||photosBusy()||
+     oldId&&oldId!==r.id||before!==draftSignature())throw Error('当前原稿已变化，请重新核对后再批改。')
+  // A late grade may not discard self-reflections, a photo upload, a
+  // pending OCR preview or changes made in the import editor.
+  const importBox=()=>document.querySelector('#essay-review-json')?.value||''
+  const canReload=()=>!WritingUI.dirty&&!photosBusy()&&!importBox()&&StudySession.current()
+  return {id:r.id,revision:r.revision,
+    signature:()=>JSON.stringify([WritingUI.record?.id,WritingUI.record?.revision,draftSignature()]),
+    canReload,reload:()=>WritingUI.load(r.id)}
  },
  async request(body){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),110000);try{const r=await StudySession.request('/api/ai-grading',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal});const data=await r.json();if(!r.ok)throw Error(data.error||'批改请求未完成。');return data;}finally{clearTimeout(timer);}},
  async grade(button){
@@ -26,7 +45,7 @@ const AIGrading={
    if(result.status==='pending')throw Error('批改仍在进行，再次点击可查询同一请求，不会重复调用模型。');this.requests.delete(key);
    if(result.status!=='succeeded')throw Error(result.error||'批改未完成，请核对用量记录后重试。');
    if(!result.result.applied)throw Error('批改已完成，但作答在处理中发生变化或保存冲突；结果保留在批改记录中，当前成绩未覆盖。');
-   if(token===Hub.routeToken&&snapshot===context.signature())await context.reload();else toast('AI 批改已存入原作答档案；当前编辑内容保持不变。');
+   if(token===Hub.routeToken&&snapshot===context.signature()&&(!context.canReload||context.canReload()))await context.reload();else toast('AI 批改已存入原作答档案；当前编辑内容保持不变。');
   }catch(e){failed=true;const message=e.name==='AbortError'?'等待超时，再次点击可查询同一请求；请勿重复新建批改。':e.message;toast(message);const n=document.querySelector('.ai-grading-state');if(n)n.textContent=message;}finally{this.busy=false;if(!failed)this.buttons();else document.querySelectorAll('[data-ai-grade]').forEach(b=>b.disabled=!this.enabled||(b.dataset?.aiGrade==='oral'&&!!Hub.draft?.answerNeedsReview));}
  },
 };

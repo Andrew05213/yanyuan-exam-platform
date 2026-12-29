@@ -214,7 +214,7 @@ export function verifyEssayEdit(next: any, previous?: any) {
   if (
     next.textConfirmed === true &&
     next.originalText.includes('[辨认不清]') &&
-    previous?.textConfirmed !== true
+    (previous?.textConfirmed !== true || previous.originalText !== next.originalText)
   )
     throw Error('原稿仍有辨认不清的内容，请先核对。')
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)

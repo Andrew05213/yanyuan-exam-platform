@@ -36,7 +36,11 @@ export async function POST(request:Request){
   const record=await getRecord(body.recordId,user);if(record.revision!==body.expectedRevision)throw new AccessError('作答已更新，请刷新后重新发起批改。',409);
   const source=gradingSource(record,body.questionId||''),sourceHash=await gradingFingerprint(source,record.payload.audioId),provider=await providerForTask(source.kind as 'writing'|'translation'|'oral');
   if(!isOpenAIProtocol(provider.protocol))throw new AdminInputError('默认 Provider 须使用 OpenAI Chat Completions / Responses 协议。');modelListUrl(provider.baseUrl,env.AI_MODEL_HOSTS);
-  const now=new Date().toISOString();try{await db.prepare("INSERT INTO ai_grading_jobs(id,owner_id,record_id,question_id,source_hash,kind,status,provider_id,model,created_at,updated_at) VALUES(?,?,?,?,?,?,'pending',?,?,?,?)").bind(jobId,user.id,record.id,body.questionId||'',sourceHash,source.kind,provider.id,provider.model,now,now).run();}catch{const concurrent=await db.prepare('SELECT * FROM ai_grading_jobs WHERE id=? AND owner_id=?').bind(jobId,user.id).first<any>();if(concurrent)return reply(present(concurrent),202);throw new AccessError('当前已有批改在进行，请等待完成。',429);}
+  const now=new Date().toISOString();try{await db.prepare("INSERT INTO ai_grading_jobs(id,owner_id,record_id,question_id,source_hash,kind,status,provider_id,model,created_at,updated_at) VALUES(?,?,?,?,?,?,'pending',?,?,?,?)").bind(jobId,user.id,record.id,body.questionId||'',sourceHash,source.kind,provider.id,provider.model,now,now).run();}catch{const concurrent=await db.prepare('SELECT * FROM ai_grading_jobs WHERE id=? AND owner_id=?').bind(jobId,user.id).first<any>();if(concurrent){
+    if(concurrent.record_id!==body.recordId||concurrent.question_id!==(body.questionId||''))
+      throw new AccessError('请求编号不能用于另一份作答。',409)
+    return reply(present(concurrent),concurrent.status==='pending'?202:200)
+   }throw new AccessError('当前已有批改在进行，请等待完成。',429);}
   created=true;const task=source.kind as 'writing'|'translation'|'oral';
   const execution=await runMeteredModel(user,provider,{requestId:jobId,task},{
    template:'subjective-grading-v1',input:sourceHash,source:{kind:'record',id:record.id,revision:String(record.revision)},output:{kind:'grading-job',id:jobId},
@@ -45,9 +49,11 @@ export async function POST(request:Request){
   const result={assessment:execution.result,provider:{name:provider.name,model:provider.model},usage:execution.counts,gradedAt:new Date().toISOString(),sourceHash,applied:false};
   let current:any=null,sourceUnchanged=false;
   try{current=await getRecord(record.id,user);sourceUnchanged=await gradingFingerprint(gradingSource(current,body.questionId||''),current.payload.audioId)===sourceHash;}catch{/* Deleted records or cleared answers retain their result in the job only. */}
-  if(sourceUnchanged){
+  // An essay is a specific revision, including its photos and any reviews.
+  // Unchanged prose alone cannot authorize appending to a different revision.
+  if(sourceUnchanged&&(record.kind!=='essay'||current.revision===record.revision)){
    try{
-    if(record.kind==='essay'){const completed={...execution.result,sourceHash:await textHash(source.answer),reviewedAt:result.gradedAt,reviewer:'AI · '+provider.name+' / '+provider.model};await updateRecord(current,appendEssayReview(current.payload,completed),user);}
+    if(record.kind==='essay'){const completed={...execution.result,sourceHash:await textHash(source.answer),reviewedAt:result.gradedAt,reviewer:'AI · '+provider.name+' / '+provider.model};delete completed.delivery;await updateRecord(current,appendEssayReview(current.payload,completed),user);}
     else if(record.kind==='written-attempt')await updateRecord(current,applyWrittenGrade(current.payload,body.questionId,{...result,applied:true,answer:source.answer,questionIdentity:source.questionIdentity}),user,true);
     else await updateRecord(current,{...current.payload,aiAssessment:{...result,applied:true,answer:source.answer}},user,true);
     result.applied=true;

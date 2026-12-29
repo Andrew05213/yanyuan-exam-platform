@@ -1,3 +1,4 @@
+import {verifyAdminSession} from './browser-admin-session.mjs'
 import {verifyResearchHome} from './browser-research-home.mjs'
 import {verifyAtlasEvidence} from './browser-atlas-evidence.mjs'
 import {verifyNoteEvidence} from './browser-note-evidence.mjs'
@@ -2096,6 +2097,7 @@ try{
  // Real controls grant user activation. Without it Chromium can skip
  // script-created history entries when returning to a document after reload.
  const researchContext={base,send,js:expression=>js(expression,true),until,screenshot,db}
+ if(!process.argv.includes('--compat-only')){
  if(!process.argv.includes('--maps-only')){
  await verifyProjectDirectory(researchContext)
  await verifyIntake(researchContext)
@@ -2105,6 +2107,8 @@ try{
  }
  await verifyAtlasEvidence(researchContext)
  await verifyResearchHome({...researchContext,setGuest:value=>{guestMode=value}})
+ }else await verifyProjectDirectory(researchContext)
+ await verifyAdminSession(researchContext)
  assert.deepEqual([researchCalls,questionCalls],[priorResearch,priorQuestions])
 }finally{
  try{socket?.close();await closeBrowser();}finally{

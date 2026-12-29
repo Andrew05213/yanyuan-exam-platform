@@ -444,45 +444,97 @@ const ProjectWorkbench = {
             msg.focus()
           })),
     )
-    root.querySelectorAll('[data-report]').forEach(
-      (el) =>
-        (el.onclick = () =>
-          void operate(el, async () => {
-            const r = await ResearchProjects.request(url('bench-report', { report: el.dataset.report }))
-            root.querySelector('[data-report-body]').innerHTML =
-              '<h3>' +
-              e(r.report.title) +
-              '</h3>' +
-              r.report.sections
-                .map(
-                  (s) =>
-                    '<section><h4>' +
-                    e(s.heading) +
-                    '</h4>' +
-                    s.paragraphs.map((p) => '<p>' + e(p).replaceAll('\n', '<br>') + '</p>').join('') +
-                    '</section>',
-                )
-                .join('') +
-              '<ul>' +
-              (r.links || [])
-                .map((link) => '<li><a href="' + e(link.href) + '">' + e(link.title) + '</a></li>')
-                .join('') +
-              '</ul>'
-          })),
-    )
-    const requested = new URL(location.href).searchParams.get('openReport')
-    if (requested) {
-      const open = Array.from(root.querySelectorAll('[data-report]')).find(
-        (el) => el.dataset.report === requested,
-      )
-      if (open) {
-        open.closest('details').open = true
-        open.click()
-      }
+    // Query-only history changes do not fire hashchange. Restore just this
+    // panel without discarding unsaved forms elsewhere in the project.
+    const body = root.querySelector('[data-report-body]')
+    const reports = [...root.querySelectorAll('[data-report]')]
+    const projectHash = '#projects/' + project.id
+    let serial = 0
+    body.tabIndex = -1
+    function leaveReport() {
       const current = new URL(location.href)
+      if (!current.searchParams.has('openReport')) return
       current.searchParams.delete('openReport')
-      history.replaceState(null, '', current.pathname + current.search + current.hash)
+      history.replaceState(history.state, '', current)
     }
+    async function restoreReport() {
+      const ticket = ++serial
+      if (!root.isConnected || location.hash !== projectHash || !StudySession.current()) return
+      const requested = new URL(location.href).searchParams.get('openReport')
+      const selected = reports.find((el) => el.dataset.report === requested)
+      const previous = reports.find((el) => el.getAttribute('aria-expanded') === 'true')
+      for (const el of reports) el.setAttribute('aria-expanded', String(el === selected))
+      body.replaceChildren()
+      if (requested === null) {
+        previous?.focus()
+        return
+      }
+      if (!selected) {
+        leaveReport()
+        status.textContent = '这份报告不存在或无权查看。可以继续查阅当前项目。'
+        status.focus()
+        return
+      }
+      selected.closest('details').open = true
+      body.textContent = '正在读取归档报告…'
+      const current = () =>
+        ticket === serial &&
+        root.isConnected &&
+        StudySession.current() &&
+        location.hash === projectHash &&
+        new URL(location.href).searchParams.get('openReport') === requested
+      try {
+        const r = await ResearchProjects.request(url('bench-report', { report: requested }))
+        if (!current()) return
+        if (r.id !== requested) throw Error('报告与所选版本不一致，请重新打开。')
+        body.innerHTML =
+          '<h3>' +
+          e(r.report.title) +
+          '</h3>' +
+          r.report.sections
+            .map(
+              (s) =>
+                '<section><h4>' +
+                e(s.heading) +
+                '</h4>' +
+                s.paragraphs.map((p) => '<p>' + e(p).replaceAll('\n', '<br>') + '</p>').join('') +
+                '</section>',
+            )
+            .join('') +
+          '<ul>' +
+          (r.links || [])
+            .map((link) => '<li><a href="' + e(link.href) + '">' + e(link.title) + '</a></li>')
+            .join('') +
+          '</ul>'
+        body.focus()
+      } catch (error) {
+        if (!current()) return
+        body.textContent = error.message
+        body.focus()
+      }
+    }
+    for (const el of reports) {
+      el.onclick = () => {
+        if (!root.isConnected || location.hash !== projectHash || !StudySession.current()) return
+        const link = new URL(location.href)
+        link.searchParams.set('openReport', el.dataset.report)
+        if (link.href !== location.href) history.pushState(null, '', link)
+        void restoreReport()
+      }
+    }
+    window.addEventListener('popstate', restoreReport)
+    const cleanup = new MutationObserver(() => {
+      if (root.isConnected) return
+      cleanup.disconnect()
+      window.removeEventListener('popstate', restoreReport)
+      // Hash-only navigation inherits the old query. Do not keep a stale
+      // report on the project directory, a different module or a new project.
+      if (!location.hash.startsWith('#projects/') && !new URL(location.href).searchParams.has('openProject'))
+        leaveReport()
+    })
+    cleanup.observe(root.parentElement, { childList: true })
+    cleanup.observe(document.querySelector('#screen'), { childList: true })
+    void restoreReport()
     const ai = root.querySelector('[data-bench-ai]')
     if (ai)
       ai.onclick = () =>

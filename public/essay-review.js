@@ -131,6 +131,10 @@ const EssayReview = (() => {
         throw Error('回执版本不符，请刷新云端记录核对。')
       remember(r, null)
       if (!current(ui, r, token)) return
+      if (ui.uploading || ui.ocrRunning || (typeof EssayPhotos !== 'undefined' && EssayPhotos.blocked())) {
+        node.textContent = '原批改已保存。照片与识别结果还在本页，请核对后另存为修改稿。'
+        return
+      }
       if (ui.dirty || box.value !== raw) {
         node.textContent = '原批改已保存。当前修改仍保留，请导出后再刷新。'
         return
