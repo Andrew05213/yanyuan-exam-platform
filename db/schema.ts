@@ -1,4 +1,4 @@
-import { foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { foreignKey, index, integer, primaryKey, sqliteTable, sqliteView, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import {sql} from 'drizzle-orm';
 
 export const admissionsPlans = sqliteTable('admissions_plans', {
@@ -15,6 +15,91 @@ export const researchProjects = sqliteTable('research_projects', {
   revision:integer('revision').notNull(),
   updatedAt:text('updated_at').notNull(),
 }, t=>[index('research_projects_owner_idx').on(t.ownerId,t.updatedAt)]);
+
+// Rebuildable projections. The payload above is the sole project and report original.
+export const researchIndexState = sqliteTable('research_index_state', {
+  projectId: text('project_id').primaryKey().notNull().references(() => researchProjects.id, { onDelete: 'cascade' }),
+  ownerId: text('owner_id').notNull(),
+  revision: integer('revision').notNull(),
+})
+
+const indexedProject = () => ({
+  projectId: text('project_id').notNull().references(() => researchIndexState.projectId, { onDelete: 'cascade' }),
+  ownerId: text('owner_id').notNull(),
+  ordinal: integer('ordinal').notNull(),
+})
+const indexedSource = () => ({
+  kind: text('kind').notNull(),
+  sourceId: text('source_id').notNull(),
+  revision: integer('revision'),
+  passage: text('passage'),
+  version: text('version'),
+})
+
+export const researchProjectReports = sqliteTable('research_project_reports', {
+  ...indexedProject(),
+  reportId: text('report_id').notNull(),
+  savedAt: text('saved_at').notNull(),
+  title: text('title').notNull(),
+  sourceCount: integer('source_count'),
+}, t => [
+  primaryKey({ columns: [t.projectId, t.ordinal] }),
+  index('research_project_reports_lookup').on(t.ownerId, t.reportId),
+  index('research_project_reports_recent').on(t.ownerId, sql`${t.savedAt} DESC`, t.reportId),
+])
+
+export const researchProjectDependencies = sqliteTable('research_project_dependencies', {
+  projectId: text('project_id').notNull(),
+  ownerId: text('owner_id').notNull(),
+  reportOrdinal: integer('report_ordinal').notNull(),
+  ordinal: integer('ordinal').notNull(),
+  ...indexedSource(),
+}, t => [
+  primaryKey({ columns: [t.projectId, t.reportOrdinal, t.ordinal] }),
+  foreignKey({
+    columns: [t.projectId, t.reportOrdinal],
+    foreignColumns: [researchProjectReports.projectId, researchProjectReports.ordinal],
+  }).onDelete('cascade'),
+  index('research_project_dependencies_lookup').on(t.ownerId, t.kind, t.sourceId),
+])
+
+export const researchProjectSources = sqliteTable('research_project_sources', {
+  ...indexedProject(),
+  usage: text('usage').notNull(),
+  ...indexedSource(),
+}, t => [
+  primaryKey({ columns: [t.projectId, t.usage, t.ordinal] }),
+  index('research_project_sources_lookup').on(t.ownerId, t.kind, t.sourceId),
+])
+
+export const researchProjectEvidence = sqliteTable('research_project_evidence', {
+  ...indexedProject(),
+  hypothesisOrdinal: integer('hypothesis_ordinal').notNull(),
+  hypothesisId: text('hypothesis_id'),
+  confirmed: integer('confirmed', { mode: 'boolean' }).notNull(),
+  evidenceId: text('evidence_id'),
+  side: text('side'),
+  ...indexedSource(),
+  spanStart: integer('span_start'),
+  spanEnd: integer('span_end'),
+  readingId: text('reading_id'),
+  readingVersion: text('reading_version'),
+  readingOrdinal: integer('reading_ordinal'),
+}, t => [
+  primaryKey({ columns: [t.projectId, t.hypothesisOrdinal, t.ordinal] }),
+  index('research_project_evidence_lookup').on(t.ownerId, t.kind, t.sourceId),
+  index('research_project_evidence_reading').on(t.ownerId, t.readingId).where(sql`${t.readingId} IS NOT NULL`),
+])
+
+export const researchProjectCatalog = sqliteView('research_project_catalog', {
+  projectId: text('project_id').notNull(),
+  ownerId: text('owner_id').notNull(),
+  ordinal: integer('ordinal').notNull(),
+  reportId: text('report_id').notNull(),
+  savedAt: text('saved_at').notNull(),
+  title: text('title').notNull(),
+}).existing()
+
 // Owner-scoped records. NULL is reserved for pre-publication legacy records.
 export const archiveRecords = sqliteTable("archive_records", {
   id: text("id").primaryKey(),

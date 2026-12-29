@@ -16,7 +16,7 @@ try{
  const catalog=await call('A',{kind:'resource'});assert.ok(catalog.body.nodes.length>0);const resource=catalog.body.nodes[0],rid=JSON.parse(resource.id.slice(resource.id.indexOf(':')+1))[0];
  await db.prepare("INSERT INTO materials(user_id,id,data,deleted,updated_at) VALUES(?,?,?,?,?)").bind('A',rid,'{}',1,stamp).run();
  assert.equal((await call('A',{focus:resource.id})).status,404);assert.equal((await call('B',{focus:resource.id})).status,200);
- const project={id:'own-project',title:'Own project fixture',workbench:{entities:['work:genji']},links:[{ownerId:'A',noteId:'same'},{ownerId:'B',noteId:'same'}]};
+ const project={id:'own-project',title:'Own project fixture',workbench:{entities:['work:genji']},links:[null,{ownerId:'B',noteId:'second'},{ownerId:'A',noteId:42},{ownerId:'A',noteId:'same'},{ownerId:'B',noteId:'same'}]};
  await db.prepare("INSERT INTO research_projects(id,owner_id,payload,status,revision,updated_at) VALUES(?,?,?,?,?,?)").bind('own-project','A',JSON.stringify(project),'active',1,stamp).run();
  const nativeKey='domain_entity:'+JSON.stringify(['work:genji']);
  const canonical=await call('A',{focus:nativeKey});
@@ -37,7 +37,7 @@ try{
  ],extra:[]};
  await db.prepare("INSERT INTO study_day_plans(user_id,day,version,payload,updated_at) VALUES(?,?,?,?,?)").bind('A',planDay,'plan-v1',JSON.stringify(plan),stamp).run(); await db.prepare("INSERT INTO private_exam_imports(id,owner_id,sha256,filename,mime,size,object_key,source,source_url,rights,payload,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind('exam-graph-fixture','A','a'.repeat(64),'private-paper.pdf','application/pdf',123,'private-exam/fixture','School paper 2026','https://example.test/paper','private-use',JSON.stringify({approved:true,groups:[{questions:[{},{}]}]}),2,stamp,stamp).run();
  await db.prepare("INSERT INTO question_bank(id,owner_id,subject,section,difficulty,source,review_status,payload,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)").bind('ai-graph-fixture','A','英语','reading','进阶','ai','approved',JSON.stringify({title:'Private reading question set',questions:[{},{}]}),1,stamp,stamp).run();
- const researchRun={title:'Private deep research task',question:'PRIVATE RESEARCH QUESTION',projectId:'own-project',selection:[{kind:'private',id:'same',version:'a'.repeat(64)}],analysis:null};
+ const researchRun={title:'Private deep research task',question:'PRIVATE RESEARCH QUESTION',projectId:'own-project',selection:[null,{kind:'private',id:42},{kind:'other',id:'second'},{kind:'private',id:'same',version:'a'.repeat(64)}],analysis:null};
  await db.prepare("INSERT INTO private_research_runs(user_id,id,version,payload,updated_at) VALUES(?,?,?,?,?)").bind('A','research-graph-fixture','run-v1',JSON.stringify(researchRun),stamp).run();
  const literaturePacket={subject:'文学口试',blocks:[{text:'',questions:[{id:'lit-q1',sourceId:'lit-q1',stem:'文学问题一',answer:'A',tag:'物哀',kind:'mc'},{id:'lit-q2',sourceId:'lit-q2',stem:'文学问题二',answer:'C',tag:'物哀',kind:'mc'}]}]};
  await db.prepare("INSERT INTO archive_records(id,owner_id,kind,school_id,title,payload,created_at,updated_at,revision) VALUES(?,?,?,?,?,?,?,?,?)").bind('graph-literature-attempt','A','written-attempt','pku','Literature weakness fixture',JSON.stringify({packet:literaturePacket,answers:{'lit-q1':'B','lit-q2':'B'}}),stamp,stamp,1).run();
@@ -75,6 +75,8 @@ try{
 
  const projects=await call('A',{kind:'project'});assert.equal(projects.body.total,1);assert.equal((await call('B',{kind:'project'})).body.total,0);const pf=(await call('A',{focus:projects.body.nodes[0].id})).body.focus;assert.equal(pf.edges.filter(e=>e.relation==='project_note').length,1);
 
+ assert.ok(!pf.edges.some(e=>e.relation==='project_note'&&e.to==='note:["second"]'));
+ assert.ok(!researchFocus.body.focus.edges.some(e=>e.relation==='research_note'&&e.to==='note:["second"]'));
  const wrong=await call('A',{kind:'weakness'});assert.equal(wrong.body.total,2);assert.ok(wrong.body.nodes.some(n=>/actual-error-fixture/.test(n.title)));assert.ok(wrong.body.nodes.some(n=>n.title==='文学口试 · 物哀'));assert.equal((await call('B',{kind:'weakness'})).body.total,0);
  const s=a.body.suggestions.find(x=>x.reason.includes('fixture_unique_tag'));assert.ok(s);const v=a.body.version;
  assert.equal((await call('A',{}, {version:v,action:'concept-create',title:'x'},{Origin:'https://other.invalid'})).status,403);

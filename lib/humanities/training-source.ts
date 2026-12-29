@@ -1,4 +1,5 @@
 import { textDigest } from './parallel-bundle'
+import { archivedReport } from '../research-projects/report-store'
 import { checkArchive, legacySourceNotice } from '../research-projects/workbench'
 import { storage } from '../../db/store'
 import { AccessError } from '../user-access'
@@ -31,14 +32,9 @@ export async function trainingSource(
       throw new AccessError('原文内容与版本摘要不符，请先复核资料。', 409)
     row = pinned
   } else {
-    const record = await db
-      .prepare(
-        "SELECT r.value AS report FROM research_projects p,json_each(p.payload,'$.workbench.reports') r WHERE p.owner_id=? AND p.status!='deleted' AND json_extract(r.value,'$.id')=? LIMIT 1",
-      )
-      .bind(owner, id)
-      .first<{ report: string }>()
+    const record = await archivedReport(db, owner, id)
     if (record) {
-      const archive = JSON.parse(record.report)
+      const { archive } = record
       const reviewed = await checkArchive(db, owner, archive)
       const sections = reviewed.sections.filter(
         (s: { heading: string }) => s.heading !== '参考资料' && s.heading !== 'AI 研读记录',

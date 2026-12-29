@@ -1,3 +1,4 @@
+import {recentReports} from '../../../lib/research-projects/report-store'
 import {learningWindow} from '../../../lib/learning-window'
 import {reviewAssociation} from "../../../lib/knowledge-graph/association-review";
 import {publicDomainGraph} from "../../../lib/knowledge-graph/domain";
@@ -17,6 +18,30 @@ const reply=(data:unknown)=>Response.json(data,{headers:privateHeaders});
 const row=(db:Db,uid:string)=>db.prepare("SELECT version,payload FROM private_knowledge_graphs WHERE user_id=?").bind(uid).first<{version:string;payload:string}>();
 const safe=(v:unknown):v is string=>typeof v==="string"&&/^[A-Za-z0-9_-]{1,100}$/.test(v);
 const hash=async (s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)))).map(x=>x.toString(16).padStart(2,"0")).join("");
+// Project and run records can predate the current schema. Decode only
+// the graph pointers and never return the original objects to the graph.
+function list(raw:unknown):unknown[]{
+ if(typeof raw!=="string")return []
+ try{
+  const items:unknown=JSON.parse(raw)
+  return Array.isArray(items)?items:[]
+ }catch{return []}
+}
+function ownedNotes(raw:unknown,owner:string){
+ return list(raw).flatMap(link=>
+  link&&typeof link==="object"&&"ownerId" in link&&link.ownerId===owner&&"noteId" in link&&safe(link.noteId)
+   ?[link.noteId]:[]
+ ).slice(0,100)
+}
+function runPointers(raw:unknown){
+ return list(raw).flatMap(row=>{
+  if(!row||typeof row!=="object"||!("kind" in row)||!("id" in row))return []
+  const {kind,id}=row
+  if(kind==="private"&&safe(id))return [{kind,id}]
+  if(kind==="reference"&&typeof id==="string"&&id.length>0&&id.length<=1600)return [{kind,id}]
+  return []
+ }).slice(0,4)
+}
 async function sources(db:Db,uid:string){
  // Every private source is read through the authenticated owner id. Only metadata enters the graph;
  // answers, essay bodies, note content, audio IDs and source documents remain in their own modules.
@@ -24,7 +49,11 @@ async function sources(db:Db,uid:string){
   db.prepare("SELECT id,data,deleted FROM materials WHERE user_id=? AND id IN (SELECT value FROM json_each(?))").bind(uid,JSON.stringify(works.map(w=>w.id))).all<MaterialRow>(),
   db.prepare("SELECT id,data,deleted FROM materials WHERE user_id=? AND deleted=0 AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY id LIMIT 201").bind(uid,JSON.stringify(works.map(w=>w.id))).all<MaterialRow>(),
   db.prepare("SELECT id,title,work_id AS workId,tags,discipline,revision FROM entries WHERE user_id=? AND folder='active' ORDER BY updated_at DESC,id LIMIT 501").bind(uid).all<Input["notes"][number]>(),
-  db.prepare("SELECT id,json_remove(payload,'$.workbench') AS payload,revision,json_extract(payload,'$.workbench.entities') AS entities FROM research_projects WHERE owner_id=? AND status IN ('active','archived') ORDER BY updated_at DESC,id LIMIT 201").bind(uid).all<{id:string;payload:string;revision:number;entities:string|null}>(),
+  db.prepare(`SELECT id, revision, json_extract(payload,'$.title') AS title,
+   CASE WHEN json_type(payload,'$.links')='array' THEN json_extract(payload,'$.links') END AS links,
+   CASE WHEN json_type(payload,'$.workbench.entities')='array' THEN json_extract(payload,'$.workbench.entities') END AS entities
+   FROM research_projects WHERE owner_id=? AND status IN ('active','archived') AND json_valid(payload)
+   ORDER BY updated_at DESC,id LIMIT 201`).bind(uid).all<{id:string;revision:number;title:unknown;links:string|null;entities:string|null}>(),
   learningWindow({id:uid,legacyOwner:false},true),
   db.prepare("SELECT id,kind,title,school_id AS schoolId,revision,updated_at AS updatedAt,json_extract(CASE WHEN json_valid(payload) THEN payload END,'$.literatureWorkId') AS literatureWorkId,json_extract(CASE WHEN json_valid(payload) THEN payload END,'$.packetId') AS packetId,json_extract(CASE WHEN json_valid(payload) THEN payload END,'$.packet.id') AS nestedPacketId,json_extract(CASE WHEN json_valid(payload) THEN payload END,'$.parentId') AS parentId FROM archive_records WHERE owner_id=? AND kind IN ('packet','oral-attempt','written-attempt','review-attempt','essay','error-set') ORDER BY updated_at DESC,id LIMIT 201").bind(uid).all<{id:string;kind:string;title:string;schoolId:string;revision:number;updatedAt:string;literatureWorkId:string|null;packetId:string|null;nestedPacketId:string|null;parentId:string|null}>(),
   db.prepare("SELECT r.id AS recordId,json_extract(CASE WHEN q.type='object' THEN q.value END,'$.sourceId') AS sourceId FROM archive_records r,json_each(CASE WHEN json_valid(r.payload) THEN r.payload END, CASE WHEN r.kind='written-attempt' THEN '$.packet.blocks' ELSE '$.blocks' END) b,json_each(CASE WHEN b.type='object' THEN b.value END,'$.questions') q WHERE r.owner_id=? AND r.kind IN ('packet','written-attempt') AND json_extract(CASE WHEN q.type='object' THEN q.value END,'$.sourceId') LIKE 'private-import:%' ORDER BY r.updated_at DESC,r.id LIMIT 2001").bind(uid).all<{recordId:string;sourceId:string}>(),
@@ -33,17 +62,20 @@ async function sources(db:Db,uid:string){
   db.prepare("SELECT count(*) AS count FROM study_day_plans WHERE user_id=?").bind(uid).first<{count:number}>(),
   db.prepare("SELECT id,filename,source,revision,updated_at AS updatedAt,json_extract(payload,'$.approved') AS approved,COALESCE((SELECT SUM(json_array_length(json_extract(g.value,'$.questions'))) FROM json_each(private_exam_imports.payload,'$.groups') g),0) AS questionCount FROM private_exam_imports WHERE owner_id=? ORDER BY updated_at DESC,id LIMIT 31").bind(uid).all<{id:string;filename:string;source:string;revision:number;updatedAt:string;approved:number;questionCount:number}>(),
   db.prepare("SELECT id,subject,section,difficulty,review_status AS reviewStatus,revision,updated_at AS updatedAt,json_extract(payload,'$.title') AS title,COALESCE(json_array_length(json_extract(payload,'$.questions')),0) AS questionCount FROM question_bank WHERE owner_id=? ORDER BY updated_at DESC,id LIMIT 101").bind(uid).all<{id:string;subject:string;section:string;difficulty:string;reviewStatus:string;revision:number;updatedAt:string;title:string|null;questionCount:number}>(),
-  db.prepare("SELECT id,version,updated_at AS updatedAt,json_extract(payload,'$.title') AS title,json_extract(payload,'$.projectId') AS projectId,json_extract(payload,'$.selection') AS selection,json_type(payload,'$.analysis') AS analysisType FROM private_research_runs WHERE user_id=? ORDER BY updated_at DESC,id LIMIT 21").bind(uid).all<{id:string;version:string;updatedAt:string;title:string;projectId:string;selection:string|null;analysisType:string|null}>(),
+  db.prepare("SELECT id,version,updated_at AS updatedAt,json_extract(payload,'$.title') AS title,json_extract(payload,'$.projectId') AS projectId,CASE WHEN json_type(payload,'$.selection')='array' THEN json_extract(payload,'$.selection') END AS selection,json_type(payload,'$.analysis') AS analysisType FROM private_research_runs WHERE user_id=? ORDER BY updated_at DESC,id LIMIT 21").bind(uid).all<{id:string;version:string;updatedAt:string;title:string;projectId:string;selection:string|null;analysisType:string|null}>(),
   readLibrary(db,uid),
  ]);
- const projectReports=(await db.prepare("SELECT p.id AS projectId,json_extract(r.value,'$.id') AS id,json_extract(r.value,'$.at') AS at,json_extract(r.value,'$.report.title') AS title FROM research_projects p,json_each(p.payload,'$.workbench.reports') r WHERE p.owner_id=? AND p.status IN ('active','archived') ORDER BY at DESC,id LIMIT 201").bind(uid).all<{projectId:string;id:string;at:string;title:string}>()).results.filter(r=>safe(r.projectId)&&safe(r.id)&&typeof r.at==="string"&&typeof r.title==="string");
+ const projectReports=(await recentReports(db,uid,201)).results.map(({projectId,id,title,version})=>({projectId,id,title,at:version})).filter(r=>safe(r.projectId)&&safe(r.id)&&typeof r.at==="string"&&typeof r.title==="string");
  const resources=await Promise.all(mergeMaterials([...builtins.results,...custom.results.slice(0,200)]).map(async r=>({id:r.id,title:r.title,author:r.author,era:r.era,theme:r.theme,domainId:identityForMaterial(r.id)?.id,version:await hash(JSON.stringify([r.title,r.author,r.era,r.theme,r.source]))})));
  const safeNotes=notes.results.slice(0,500).filter(n=>safe(n.id));
  const inputProjects:Input["projects"]=[];
  for(const r of projects.results.slice(0,200)){
-  const p=JSON.parse(r.payload);if(!safe(r.id)||typeof p.title!=="string")continue;
-  const linked=r.entities?JSON.parse(r.entities):[];
-  inputProjects.push({id:r.id,title:p.title,revision:r.revision,domainIds:Array.isArray(linked)?linked.filter((id:unknown)=>typeof id==="string").slice(0,30):[],noteIds:(Array.isArray(p.links)?p.links:[]).filter((l:any)=>l?.ownerId===uid&&safe(l.noteId)).map((l:any)=>l.noteId).slice(0,100)});
+  if(!safe(r.id)||typeof r.title!=="string")continue
+  inputProjects.push({
+   id:r.id,title:r.title,revision:r.revision,
+   domainIds:list(r.entities).filter((id):id is string=>typeof id==="string").slice(0,30),
+   noteIds:ownedNotes(r.links,uid),
+  })
  }
  const report=buildLearningReport(records.records)
  const recordNames:Record<string,string>={"packet":"训练卷","oral-attempt":"口试作答","written-attempt":"笔试作答","review-attempt":"错题复习","essay":"作文与翻译","error-set":"错题档案"};
@@ -76,7 +108,7 @@ async function sources(db:Db,uid:string){
   reviewStatus:x.reviewStatus==="approved"?"已审核":"待审核",questionCount:Number.isSafeInteger(x.questionCount)?x.questionCount:0,
  }));
  const research:NonNullable<Input["researchRuns"]>=researchRuns.results.filter(x=>safe(x.id)&&typeof x.title==="string").map(x=>{
-  let selection:any[]=[];try{const value=x.selection?JSON.parse(x.selection):[];if(Array.isArray(value))selection=value.filter(s=>s&&(s.kind==="private"?safe(s.id):s.kind==="reference"&&typeof s.id==="string"&&s.id.length>0&&s.id.length<=1600)).slice(0,4);}catch{}
+  const selection=runPointers(x.selection)
   return {id:x.id,title:x.title,version:x.version,updatedAt:x.updatedAt,projectId:safe(x.projectId)?x.projectId:"",analysis:x.analysisType==="object",selection};
  });
  const dh=await humanitiesGraph(db,uid);

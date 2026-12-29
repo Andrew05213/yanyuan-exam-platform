@@ -110,6 +110,9 @@ async function verify(revision) {
   assert.equal(v1.metadata.fileId, attachment)
   assert.equal((await send(projects + '?id=' + project)).project.question, '如何校读？')
   await send(projects + '?id=' + project, undefined, 'GET', 404, other)
+  const reportPath = projects + '?id=' + project + '&mode=bench-report&report=report-drill'
+  assert.equal((await send(reportPath)).report.sections[0].paragraphs[0], '保留原始段落')
+  await send(reportPath, undefined, 'GET', 404, other)
   if (revision === 2) {
     assert.equal((await send(notes + '?history=' + note.id)).versions[0].content, note.content)
     assert.equal((await send(dh + '?id=source&revision=2')).doc.body, body + '新')
@@ -121,6 +124,7 @@ async function verify(revision) {
 }
 try {
   assert.ok(migrations[36].startsWith('0036_'))
+  assert.equal(migrations[37], '0037_research_index.sql')
   await boot(previous)
   await migrate(0, 36)
   await send(drafts, { revision: 0, draft })
@@ -131,11 +135,22 @@ try {
   project = (
     await send(projects, { action: 'create', title: '测试项目', question: '如何校读？' }, 'POST', 201)
   ).id
+  const legacyReport = {
+    id: 'report-drill',
+    at: '2026-06-01T00:00:00.000Z',
+    report: { title: '先前归档', sections: [{ heading: '小结', paragraphs: ['保留原始段落'] }] },
+    links: [],
+  }
+  await db.prepare("UPDATE research_projects SET payload=json_set(payload,'$.workbench',json(?)) WHERE id=?")
+    .bind(JSON.stringify({ review: [], hypotheses: [], draft: {}, reports: [legacyReport] }), project).run()
   await verify(1)
   originalShape = await snapshot()
   await boot(current)
   await verify(1)
   await migrate(36)
+  const indexed = await db.prepare('SELECT report_id FROM research_project_reports WHERE owner_id=? AND project_id=?')
+    .bind(owner, project).first()
+  assert.equal(indexed.report_id, legacyReport.id)
   assert.equal(await snapshot(), originalShape)
   await send(notes, { ...note, revision: 1, content: '新版内容' }, 'PUT')
   await send(drafts, { revision: 1, draft: { ...draft, answers: { ...draft.answers, 2: 'β' } } })

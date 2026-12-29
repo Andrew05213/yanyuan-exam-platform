@@ -133,11 +133,11 @@ async function resolveSource(
     const found = await archivedReport(db, owner, ptr.id)
     if (!found) throw missing()
     return wrap(
-      found.report.title,
-      '本人归档报告 · ' + found.at.slice(0, 10),
+      found.archive.report.title,
+      '本人归档报告 · ' + found.archive.at.slice(0, 10),
       '/?' + new URLSearchParams({ openProject: found.projectId, openReport: ptr.id }) + '#projects',
       '',
-      found.at,
+      found.archive.at,
       false,
     )
   }

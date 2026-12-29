@@ -1,3 +1,4 @@
+import {countReports,recentReports} from '../../../lib/research-projects/report-store'
 import {researchHome} from '../../../lib/research-home'
 import {learningWindow} from '../../../lib/learning-window'
 import {storage} from "../../../db/store";
@@ -27,8 +28,8 @@ export async function GET(request:Request){
    db.prepare("SELECT v.text_id AS id,v.revision,json_extract(v.metadata,'$.title') AS title,json_extract(v.metadata,'$.language') AS language,json_extract(v.metadata,'$.author') AS author,v.created_at AS updatedAt FROM dh_text_versions v JOIN dh_content c ON c.user_id=v.user_id AND c.digest=v.digest WHERE v.user_id=? AND v.revision=(SELECT MAX(x.revision) FROM dh_text_versions x WHERE x.user_id=v.user_id AND x.text_id=v.text_id) ORDER BY v.created_at DESC,v.text_id LIMIT 9").bind(owner).all<{id:string;revision:number;title:string|null;language:string|null;author:string|null;updatedAt:string}>(),
    db.prepare("SELECT count(*) AS count FROM research_projects WHERE owner_id=? AND status IN ('active','archived')").bind(owner).first<{count:number}>(),
    db.prepare("SELECT id,status,revision,updated_at AS updatedAt,json_extract(payload,'$.title') AS title FROM research_projects WHERE owner_id=? AND status IN ('active','archived') ORDER BY updated_at DESC,id LIMIT 8").bind(owner).all<{id:string;status:string;revision:number;updatedAt:string;title:string|null}>(),
-   db.prepare("SELECT count(*) AS count FROM research_projects p,json_each(p.payload,'$.workbench.reports') r WHERE p.owner_id=? AND p.status IN ('active','archived')").bind(owner).first<{count:number}>(),
-   db.prepare("SELECT p.id AS projectId,json_extract(r.value,'$.id') AS id,json_extract(r.value,'$.at') AS version,json_extract(r.value,'$.report.title') AS title FROM research_projects p,json_each(p.payload,'$.workbench.reports') r WHERE p.owner_id=? AND p.status IN ('active','archived') ORDER BY version DESC,id LIMIT 9").bind(owner).all<{projectId:string;id:string;version:string;title:string|null}>(),
+   countReports(db,owner),
+   recentReports(db,owner,9),
    db.prepare("SELECT count(*) AS count FROM archive_records WHERE owner_id=? AND kind IN ('packet','oral-attempt','written-attempt','review-attempt','essay','error-set')").bind(owner).first<{count:number}>(),
    db.prepare("SELECT id,kind,title,revision,updated_at AS updatedAt,school_id AS schoolId FROM archive_records WHERE owner_id=? AND kind IN ('packet','oral-attempt','written-attempt','review-attempt','essay','error-set') ORDER BY updated_at DESC,id LIMIT 8").bind(owner).all<{id:string;kind:string;title:string;revision:number;updatedAt:string;schoolId:string}>(),
    db.prepare("SELECT count(*) AS count FROM study_day_plans WHERE user_id=?").bind(owner).first<{count:number}>(),

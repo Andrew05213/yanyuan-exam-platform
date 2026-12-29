@@ -7,7 +7,6 @@
   "app/api/feedback/route.ts @typescript-eslint/no-explicit-any": 4,
   "app/api/feedback/route.ts @typescript-eslint/no-unused-vars": 1,
   "app/api/humanities/route.ts @typescript-eslint/no-unused-vars": 1,
-  "app/api/knowledge-graph/route.ts @typescript-eslint/no-explicit-any": 3,
   "app/api/literature/reading-desk/route.ts @typescript-eslint/no-explicit-any": 1,
   "app/api/question-bank/route.ts @typescript-eslint/no-explicit-any": 2,
   "app/api/study-plans/route.ts @typescript-eslint/no-explicit-any": 3,
