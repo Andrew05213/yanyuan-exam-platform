@@ -52,9 +52,14 @@ async function closeBrowser(){
  signalBrowser('SIGKILL');if(!await waitForExit(3000))throw Error('Chromium did not exit after shutdown');
 }
 
+const loadedAssets=[],failOnce=new Set();
 const app=createServer(async(req,res)=>{
  try{
   const url=new URL(req.url,'http://'+req.headers.host);
+  if(['/bank.json','/schools.json','/workflows.json','/difficulty.json','/exam-standards.json'].includes(url.pathname)){
+   loadedAssets.push(url.pathname);
+   if(failOnce.delete(url.pathname)){res.writeHead(503);res.end();return;}
+  }
   if(url.pathname.startsWith('/api/')){
    const chunks=[];for await(const chunk of req)chunks.push(chunk);
    const identity=guestMode?{}:{'oai-authenticated-user-id':'browser-fixture','oai-authenticated-user-email':'browser-fixture@qa.invalid'};
@@ -108,6 +113,35 @@ try{
  async function js(expression){const r=await send('Runtime.evaluate',{expression,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);return r.result.value;}
  async function until(expr,attempts=120){for(let i=0;i<attempts;i++){try{if(await js(expr))return;}catch(e){if(!/Inspected target navigated or closed|Execution context was destroyed|Cannot find context with specified id/.test(String(e.message)))throw e;}await new Promise(r=>setTimeout(r,100));}throw Error('Timed out: '+expr+' '+await js('document.body.innerText.slice(-900)'));}
  // This uses a real anonymous session served by the worker, not a fake login flag.
+ async function verifyResourceIsolation(){
+  guestMode=true;
+  try{
+   loadedAssets.length=0;
+   await js('window.__priorRoute=true');
+   await send('Page.navigate',{url:base+'/index.html?isolated=1#today'});
+   await until("!window.__priorRoute && !!document.querySelector('.shell-home-actions') && !document.querySelector('.topbar').inert");
+   assert.deepEqual(loadedAssets,[],'today has no hidden bank preload');
+   failOnce.add('/difficulty.json');
+   await js("location.hash='#studio'");
+   await until("!!document.querySelector('.study-resource-error button')");
+   assert.match(await js("document.querySelector('.study-resource-error').textContent"),/分档题库/);
+   assert.equal(await js("document.activeElement===document.querySelector('.study-resource-error button')"),true);
+   const initial=loadedAssets.slice();
+   assert.equal(new Set(initial).size,initial.length);
+   assert.ok(initial.includes('/difficulty.json'));
+   await js("document.querySelector('.study-resource-error a').click()");
+   await until("!!document.querySelector('.shell-home-actions')");
+   await js("location.hash='#oral'");
+   await until("!!document.querySelector('#hub-oral-school')");
+   await js("location.hash='#studio'");
+   await until("!!document.querySelector('.study-resource-error button')");
+   await js("document.querySelector('.study-resource-error button').click()");
+   await until("!!document.querySelector('#tier-form')");
+   assert.deepEqual(loadedAssets,[...initial,'/difficulty.json']);
+   console.log('PASS: zero exam JSON files on today, other pages survive a broken bank, successful keyboard-focused single-file retry.');
+  }finally{guestMode=false;failOnce.clear();}
+ }
+ await verifyResourceIsolation();
  async function verifyGuestPractice(){
   guestMode=true;
   try{
@@ -564,9 +598,14 @@ try{
   await js("document.querySelector('[data-ei-group-form] [name=locator]').value='page 1';document.querySelector('[data-ei-group-form] [name=locator]').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-ei-confirm]').checked=true;document.querySelector('[data-ei-approve]').click()");
   await until("document.querySelector('[data-ei-msg]')?.innerText.includes('已确认入私人题库')");
   assert.equal(await js("TierStudio.data.items.some(x=>x.importId&&x.source.includes('Synthetic source 2026')&&x.questions[0].answer==='B')"),true);
+  // The importer does not need the school list. Enter the actual studio before assembling.
+  await js("document.querySelector('.ei-workspace a[href=\"#studio\"]').click()");
+  await until("!!document.querySelector('#tier-form') && !!Hub.data?.schools && TierStudio.data.items.some(x=>x.importId)");
   const trace=await js("(()=>{const u=TierStudio.data.items.find(x=>x.importId);const c={schema:'tiers-v1',schoolId:'pku',subject:'英语',minutes:20,name:'Import provenance fixture',topics:[],fullReadingSets:false,excludeAttempted:false,excludeGenerated:false,excludeMaterials:false,rows:[{section:'mc',tier:u.tier,count:1}]};const p=DifficultyEngine.makePacket({...TierStudio.data,items:[u]},c,Hub.data,{},()=>0.5);const b=p.blocks[0],h=StudyFlow.blockHTML(b,1,false),md=StudyFlow.packetMarkdown(p);return {q:b.questions[0].originalNumber,html:h.includes('Synthetic source 2026')&&h.includes('原题1')&&h.includes('data-import-source'),markdown:md.includes('Synthetic source 2026')&&md.includes('原题1')}})()");
   assert.deepEqual(trace,{q:1,html:true,markdown:true});
   assert.equal(await js("ExamImportParser.parse('1. Question?\\nA. One B. Two C. Three D. Four\\n答案：B\\n参考答案：1.C').questions[0].answer"),'');
+  await js("document.querySelector('#screen .page-heading a[href=\"#exam-imports\"]').click()");
+  await until("location.hash==='#exam-imports' && !!document.querySelector('[data-ei-file]')");
   await js("window.__eiReload=true");await send('Page.reload');await until("!window.__eiReload");await until("!!document.querySelector('[data-ei-file]')");
   await js("document.querySelector('[data-ei-file]').click()");
   await until("document.querySelector('[data-ei-meta] [name=source]')?.value==='Synthetic source 2026' && document.querySelector('[data-ei-group-form] [name=locator]')?.value==='page 1' && document.querySelector('[data-ei-questions] [data-q=answer]')?.value==='B'");

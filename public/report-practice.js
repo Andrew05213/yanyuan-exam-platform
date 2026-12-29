@@ -16,7 +16,14 @@ const ReportPractice={
   if(target)this.open(target);
   document.querySelectorAll('[data-report-action]').forEach(b=>b.onclick=()=>{const t=r.tags[Number(b.dataset.reportIndex)];if(!t)return;if(b.dataset.reportAction==='plan'){this.suggestion={title:(t.subject+' · 复习 '+t.tag).slice(0,200),minutes:15};navigate('today');return;}this.open(t);});
  },
- open(t){
+ async open(t){
+  const panel=document.getElementById('report-practice-panel')
+  if(!panel)return
+  const request=++this.serial
+  panel.textContent='正在读取专项题库…'
+  try{await StudyResources.ready(['schools','workflows','difficulty','catalog'])}
+  catch(error){if(panel.isConnected&&request===this.serial)panel.textContent=error.message;return}
+  if(!panel.isConnected||request!==this.serial||!StudySession.current())return
   const box=document.getElementById('report-practice-panel');if(!box)return;const e=v=>this.e(v);
   const schools=Hub.data.schools.filter(s=>!s.outlineOnly&&s.subjects.includes(t.subject));
   if(!schools.length){box.textContent='该科目暂无可用分级题库，请通过原记录复习。';return;}

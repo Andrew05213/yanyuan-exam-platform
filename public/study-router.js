@@ -12,8 +12,10 @@ function openStudyDestination(hash, push) {
   ResearchResults.leave()
   ExamImports.leave()
   Hub.leave()
+  if (currentPaper) pauseAll()
+  currentPaper = null
   if (push && location.hash !== next) history.pushState(null, '', next)
-  presentStudyDestination(destination)
+  return StudyResources.show(destination, presentStudyDestination)
 }
 
 function presentStudyDestination(destination) {
@@ -27,8 +29,6 @@ function presentStudyDestination(destination) {
       Hub.errorPage('请检查链接，或从对应栏目重新打开。', '没有找到这份学习资料')
     }
   } else {
-    if (currentPaper) pauseAll()
-    currentPaper = null
     currentView = view
     showAnswers = false
     wrongOnly = false

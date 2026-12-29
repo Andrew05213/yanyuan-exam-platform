@@ -125,12 +125,18 @@
   form.elements.q.focus();
  }
 
- function renderQuick(){
+ async function renderQuick(){
   quick.replaceChildren();
   const q=form.elements.q.value.trim();
   status.textContent=q?'按回车搜索全部资料。':'输入关键词搜索站内资料。';
   if(!q||Array.from(form.querySelectorAll('select')).some(field=>field.value&&field.value!=='all'))return;
   if(typeof findPracticeSearchHits!=='function')return;
+  const ticket=serial;
+  if(typeof StudyResources!=='undefined'){
+   if(!StudySession.current())return;
+   try{await StudyResources.ready(['bank','schools']);}catch{return;}
+   if(ticket!==serial||!dialog.open||!StudySession.current())return;
+  }
   const hits=findPracticeSearchHits(q);
   if(!hits.length)return;
   const section=node('section');

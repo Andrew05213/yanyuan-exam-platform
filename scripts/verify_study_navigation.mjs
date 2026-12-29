@@ -131,6 +131,7 @@ const generic = new Proxy(
   },
 )
 Object.assign(context, {
+  StudyResources:{show(route,render){render(route)}},
   WorkTabs: { before() {}, after() {} },
   Today: {
     ...generic,
