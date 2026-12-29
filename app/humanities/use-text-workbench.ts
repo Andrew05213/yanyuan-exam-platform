@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useMemo, useReducer, useState } from 'react'
 import { researchRequest, researchActive } from '@/lib/research-session'
 import { passages, detectLanguage } from '../../lib/humanities/statistics'
+import { enterParallelDesk } from './links'
 import { extractText } from './extract-text'
 import {
   blankText,
@@ -87,7 +88,7 @@ export function useTextWorkbench() {
   }
   async function showRun(key: string) {
     if (key.startsWith('cmp-')) {
-      location.assign('/humanities?' + new URLSearchParams({ run: key }))
+      enterParallelDesk(key)
       return
     }
     const record = await request<SavedRun>('?run=' + encodeURIComponent(key))

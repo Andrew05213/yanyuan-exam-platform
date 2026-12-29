@@ -4,6 +4,47 @@ export type Input={domain?:import('./domain').DomainGraph;resources:{id:string;d
 export const types:string[],relations:string[],derivedRelations:string[];
 export function blank():State;
 export function key(kind:string,...parts:string[]):string;
-export function graph(input:Input,state:State):any;
-export function pageGraph(g:ReturnType<typeof graph>,query?:{q?:string;kind?:string;offset?:number;focus?:string;relation?:string;edgeOffset?:number;suggestionOffset?:number}):any;
+type GraphLink = State['links'][number]
+export type Edge = {
+  id: string
+  from: string
+  to: string
+  relation: string
+  source: string
+  note: string
+} & (
+  | (GraphLink & { manual: true; stale: boolean; provenance: 'user' })
+  | {
+      manual: false
+      stale: false
+      provenance?: string
+      kind?: string
+      citation?: import('./domain').DomainGraph['relations'][number]['citation']
+      year?: number
+    }
+)
+export type Suggestion = { id: string; from: string; to: string; topicId: string; reason: string }
+export type Graph = {
+  nodes: Node[]
+  edges: Edge[]
+  suggestions: Suggestion[]
+  dismissed: Suggestion[]
+  inactive: Pick<GraphLink, 'id' | 'relation'>[]
+  limitedSuggestions: boolean
+}
+type NamedSuggestion = Suggestion & { fromTitle?: string; toTitle?: string }
+export type GraphPage = Pick<Graph, 'nodes' | 'inactive' | 'limitedSuggestions'> & {
+  total: number
+  nodeCount: number
+  edgeCount: number
+  nextOffset: number | null
+  focus: { node: Node; edges: Edge[]; neighbors: Node[]; total: number; nextOffset: number | null } | null
+  suggestions: NamedSuggestion[]
+  dismissed: NamedSuggestion[]
+  suggestionTotal: number
+  dismissedTotal: number
+  nextSuggestionOffset: number | null
+}
+export function graph(input:Input,state:State):Graph;
+export function pageGraph(g:ReturnType<typeof graph>,query?:{q?:string;kind?:string;offset?:number;focus?:string;relation?:string;edgeOffset?:number;suggestionOffset?:number}):GraphPage;
 export function mutate(state:State,g:ReturnType<typeof graph>,body:unknown,newId:string,now:string):State;

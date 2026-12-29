@@ -17,23 +17,12 @@ function Preview({value}:{value:string}){
 export function AcademicEditor({value,onChange,label,noteId,revision,onRestore}:{value:string;onChange:(v:string)=>void;label:string;noteId:string;revision:number;onRestore:(v:Version)=>void}){
  const input=useRef<HTMLTextAreaElement>(null);
  const [mode,setMode]=useState<"edit"|"split"|"preview">("edit");
- const [history,setHistory]=useState<Version[]|null>(null);
- const [message,setMessage]=useState("");
- const [busy,setBusy]=useState(false);
- const generation=useRef(0);
- useEffect(()=>{generation.current++;setHistory(null);setMessage("");setBusy(false);return()=>{generation.current++;};},[noteId,revision]);
  function insert(before:string,after="",fallback=""){
   const el=input.current;if(!el)return;
   const start=el.selectionStart,end=el.selectionEnd,selected=value.slice(start,end)||fallback;
   const next=value.slice(0,start)+before+selected+after+value.slice(end);
   if(next.length>100000)return;
   onChange(next);requestAnimationFrame(()=>{if(input.current===el){el.focus();el.setSelectionRange(start+before.length,start+before.length+selected.length);}});
- }
- async function loadHistory(){
-  const run=++generation.current;setBusy(true);setMessage("");
-  try{const r=await researchRequest("/api/literature/entries?history="+encodeURIComponent(noteId),{cache:"no-store"});if(!r.ok)throw Error();const data=await r.json() as {versions:Version[]};if(run===generation.current)setHistory(data.versions);}
-  catch{if(run===generation.current)setMessage("无法读取版本历史，请重试。");}
-  finally{if(run===generation.current)setBusy(false);}
  }
  return <section className="academic-editor">
   <div className="academic-toolbar" role="group" aria-label="编辑模式">{(["edit","split","preview"] as const).map((m,i)=><button key={m} type="button" aria-pressed={mode===m} onClick={()=>setMode(m)}>{["编辑","分栏","预览"][i]}</button>)}</div>
@@ -49,6 +38,35 @@ export function AcademicEditor({value,onChange,label,noteId,revision,onRestore}:
   </div>}
   <div className={"academic-panes "+(mode==="split"?"academic-split":"")}>{mode!=="preview"&&<label>{label}<textarea ref={input} id="note-body" className="note-body" rows={15} value={value} onChange={e=>onChange(e.target.value)} maxLength={100000}/></label>}{mode!=="edit"&&<Preview value={value}/>}</div>
   <p className="muted academic-hint">支持基础 Markdown、脚注、希腊字母、上下标与简单分式；复杂 LaTeX 保留原始写法，不执行 HTML 或外部资源。</p>
-  {revision>0&&<details className="academic-history"><summary>版本历史（最近20个旧正文版本）</summary><button type="button" disabled={busy} onClick={()=>void loadHistory()}>{busy?"读取中…":"读取历史"}</button>{message&&<p role="alert">{message}</p>}{history?.length===0&&<p>暂无历史版本。</p>}{history?.map(v=><details key={v.revision}><summary>版本 {v.revision} · {v.updated_at}</summary><h4>{v.title}</h4><Preview value={v.content}/><button type="button" onClick={()=>onRestore(v)}>载入为编辑草稿</button></details>)}</details>}
+  {revision>0&&<VersionHistory key={noteId+":"+revision} noteId={noteId} onRestore={onRestore}/>}
  </section>;
+}
+
+// A version change invalidates in-flight history, but preserves writing mode and focus.
+function VersionHistory({noteId,onRestore}:{noteId:string;onRestore:(v:Version)=>void}){
+ const [history,setHistory]=useState<Version[]|null>(null);
+ const [message,setMessage]=useState("");
+ const [busy,setBusy]=useState(false);
+ const request=useRef<AbortController|null>(null);
+ useEffect(()=>()=>{
+  request.current?.abort();
+ },[]);
+ async function loadHistory(){
+  request.current?.abort();
+  const controller=new AbortController();
+  request.current=controller;
+  setBusy(true);
+  setMessage("");
+  try{
+   const r=await researchRequest("/api/literature/entries?history="+encodeURIComponent(noteId),{cache:"no-store",signal:controller.signal});
+   if(!r.ok)throw Error();
+   const data=await r.json<{versions:Version[]}>();
+   if(!controller.signal.aborted)setHistory(data.versions);
+  }catch{
+   if(!controller.signal.aborted)setMessage("无法读取版本历史，请重试。");
+  }finally{
+   if(!controller.signal.aborted)setBusy(false);
+  }
+ }
+ return <details className="academic-history"><summary>版本历史（最近20个旧正文版本）</summary><button type="button" disabled={busy} onClick={()=>void loadHistory()}>{busy?"读取中…":"读取历史"}</button>{message&&<p role="alert">{message}</p>}{history?.length===0&&<p>暂无历史版本。</p>}{history?.map(v=><details key={v.revision}><summary>版本 {v.revision} · {v.updated_at}</summary><h4>{v.title}</h4><Preview value={v.content}/><button type="button" onClick={()=>onRestore(v)}>载入为编辑草稿</button></details>)}</details>;
 }

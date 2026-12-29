@@ -146,7 +146,6 @@ export function NoteDialog({
               )}
             </div>
             <aside className="work-detail-rail" aria-label="继续研习">
-              <img src="/assets/sansui-study.webp" alt="" loading="lazy" />
               <a
                 href={'/literature?work=' + encodeURIComponent(active.id) + '#reader'}
                 onClick={(e) => {
@@ -239,7 +238,7 @@ export function NoteDialog({
         {practiceWork && (
           <Practice
             owner={draftOwner}
-            key={draftOwner + practiceWork.id}
+            key={JSON.stringify([draftOwner, practiceWork.id, practiceWork.question])}
             work={practiceWork}
             save={save}
             enabled={writable}

@@ -26,9 +26,15 @@ export function VolumeLinks({ id, volume, rights }: { id: string; volume: Volume
     say('核对中…')
     lock(true)
     try {
-      const data = await request('', { id, action: 'exportVolumes', confirm: true })
+      const data = await request<{ body: string; items: unknown[]; digest: string }>('', {
+        id,
+        action: 'exportVolumes',
+        confirm: true,
+      })
       if (
         !researchActive() ||
+        typeof data.body !== 'string' ||
+        !Array.isArray(data.items) ||
         (await textDigest(data.body)) !== volume.digest ||
         data.digest !== volume.digest ||
         data.items.length !== volume.count

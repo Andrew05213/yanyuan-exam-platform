@@ -324,7 +324,8 @@ const StudyPlanner = {
               toast('每次预览最多选择 160 项，请先取消其他选项。')
               return
             }
-            b.checked ? this.selected.add(b.dataset.spSource) : this.selected.delete(b.dataset.spSource)
+            if (b.checked) this.selected.add(b.dataset.spSource)
+            else this.selected.delete(b.dataset.spSource)
             invalidate()
           }),
       )

@@ -85,7 +85,6 @@ export default function Study({ notebook = false }: { notebook?: boolean }) {
       <main className="shell">
         {notebook ? (
           <header className="notebook-intro">
-            <img src="/assets/sansui-study.webp" width={1440} height={960} alt="" />
             <h1>研究与读书笔记</h1>
             <p>记录读过的作品、摘录与面试复练。</p>
             <span className="private">
@@ -253,7 +252,7 @@ export default function Study({ notebook = false }: { notebook?: boolean }) {
             </TabsContent>
             <TabsContent value="reader">
               <ReadingWorkbench
-                key={readerWork}
+                key={JSON.stringify([readerWork, writable, library.draftOwner])}
                 initialWork={readerWork}
                 materials={materials}
                 enabled={writable}

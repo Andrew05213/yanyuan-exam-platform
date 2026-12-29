@@ -28,7 +28,6 @@ export function WorkspaceChrome({
   const [retry, tryAgain] = useState(0)
   useEffect(() => {
     let active = true
-    setConnection('checking')
     void researchSession()
       .then(() => {
         if (!active) return
@@ -51,7 +50,10 @@ export function WorkspaceChrome({
       </a>
       <header className="wachi-header">
         <WorkspaceLink className="wachi-brand" to="today">
-          <img src="/assets/mark.svg" width={32} height={32} alt="" />
+          <span
+            aria-hidden="true"
+            style={{ flex: 'none', width: 32, height: 32, background: 'url(/assets/mark.svg) center / contain no-repeat' }}
+          />
           <strong>和知 AI</strong>
         </WorkspaceLink>
         <div className="wachi-header-actions">
@@ -123,7 +125,13 @@ export function WorkspaceChrome({
           {connection === 'failed' && (
             <p role="alert">
               无法核实账户，个人资料暂停加载。{' '}
-              <button type="button" onClick={() => tryAgain((n) => n + 1)}>
+              <button
+                type="button"
+                onClick={() => {
+                  setConnection('checking')
+                  tryAgain((n) => n + 1)
+                }}
+              >
                 重新验证
               </button>
             </p>

@@ -353,7 +353,7 @@ async function boot(){
     init()
     document.querySelectorAll('.topbar').forEach(el=>el.inert=false)
     setupNavigation()
-  }catch(e){
+  }catch{
     if(!$('#screen'))return
     document.querySelectorAll('.topbar').forEach(el=>el.inert=false)
     setupNavigation()

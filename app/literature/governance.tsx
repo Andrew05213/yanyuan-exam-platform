@@ -32,7 +32,12 @@ function Management({access,refresh}:{access:Access;refresh:()=>Promise<void>}){
 export function GovernanceGate({children}:{children:ReactNode}){
  const [access,setAccess]=useState<Access|null>(null),[error,setError]=useState(""),[code,setCode]=useState(""),[why,setWhy]=useState(""),[busy,setBusy]=useState(false);
  async function refresh(){try{setAccess(await api<Access>());setError("");}catch(e){setAccess(null);setError(message(e));}}
- useEffect(()=>{void refresh();},[]);
+ useEffect(()=>{
+  let active=true;
+  void api<Access>().then(value=>{if(active)setAccess(value);})
+   .catch(e=>{if(active)setError(message(e));});
+  return()=>{active=false;};
+ },[]);
  async function send(action:string){setBusy(true);setError("");try{await api("",action==="redeem"?{action,code:code.trim()}:{action,reason:why});setCode("");setWhy("");await refresh();}catch(e){setError(message(e));}finally{setBusy(false);}}
  return <section className="research-community"><div className="community-panel governance-status"><h2>研究社区 · 成员权限</h2>{access?<><p>{label(access.role)} · {label(access.state)}{access.read&&!access.write?" · 发布权限暂停":""}</p>{access.member?.reason&&<p>最近处理依据：{access.member.reason}</p>}{access.member?.muteUntil&&<p>禁言截止：{access.member.muteUntil}</p>}</>:<p>正在核验资格；未核验前不显示共享内容。</p>}<button type="button" className="text-button" onClick={()=>void refresh()}>刷新权限</button>
  {access?.role==="student"&&<form onSubmit={e=>{e.preventDefault();void send("redeem");}}><p>学习账号不自动加入研究社区。请输入管理员提供的单次社区邀请码。</p><label>社区邀请码<input required maxLength={64} minLength={64} autoComplete="off" value={code} onChange={e=>setCode(e.target.value)}/></label><button className="primary" disabled={busy}>验证并加入</button></form>}

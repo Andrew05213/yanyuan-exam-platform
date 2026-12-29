@@ -68,18 +68,19 @@ function viewHref(v: typeof defaultView) {
   return '/literature?' + q + '#relations'
 }
 export function Relations() {
-  const [view, setView] = useState(defaultView),
+  const [view, setView] = useState(currentView),
     [search, searchFor] = useState(''),
     [country, region] = useState('')
   const [result, show] = useState<{ query: string; data?: Snapshot; error?: string }>()
-  const [hits, setHits] = useState<Entity[]>([]),
-    [searchError, warn] = useState('')
+  const searchQuery = new URLSearchParams({ search, country }).toString()
+  const [matches, recordHits] = useState<{ query: string; hits: Entity[]; error?: string }>()
+  const hits = matches?.query === searchQuery ? matches.hits : []
+  const searchError = matches?.query === searchQuery ? matches.error : ''
   const { id, target, type, since, page, direction, record } = view
   useEffect(() => {
     const sync = () => {
       if (location.hash === '#relations') setView(currentView())
     }
-    sync()
     window.addEventListener('popstate', sync)
     return () => window.removeEventListener('popstate', sync)
   }, [])
@@ -95,9 +96,7 @@ export function Relations() {
   const query = q.toString()
   useEffect(() => {
     const ctrl = new AbortController()
-    warn('')
-    setHits([])
-    researchRequest('/api/literature/domain?' + new URLSearchParams({ search, country }), {
+    researchRequest('/api/literature/domain?' + searchQuery, {
       signal: ctrl.signal,
     })
       .then(async (r) => {
@@ -105,13 +104,14 @@ export function Relations() {
         return r.json<{ nodes: Entity[] }>()
       })
       .then((d) => {
-        if (!ctrl.signal.aborted) setHits(d.nodes)
+        if (!ctrl.signal.aborted) recordHits({ query: searchQuery, hits: d.nodes })
       })
       .catch(() => {
-        if (!ctrl.signal.aborted) warn('查找未完成，请调整条件或重试。')
+        if (!ctrl.signal.aborted)
+          recordHits({ query: searchQuery, hits: [], error: '查找未完成，请调整条件或重试。' })
       })
     return () => ctrl.abort()
-  }, [search, country])
+  }, [searchQuery])
   useEffect(() => {
     const ctrl = new AbortController()
     researchRequest('/api/literature/domain?' + query, { signal: ctrl.signal })

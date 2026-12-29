@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
-import { grade, gradeFixed, objective, reviewScore, scoringVersion, choiceSet } from '../lib/study-scoring.ts'
+import { normalize, evaluateSubjective, grade, gradeFixed, objective, reviewScore, scoringVersion, choiceSet } from '../lib/study-scoring.ts'
 import { verifyWrittenScore } from '../lib/written-score.ts'
 import { buildLearningReport } from '../lib/learning-report.ts'
 
@@ -171,3 +171,26 @@ assert.throws(() => reviewScore([{ ...missed[0], correct: 'B' }], {}))
 console.log(
   'PASS: partial retests, multiple, indefinite, fill and order with matching browser/server scoring.',
 )
+
+const oldChoice = { id: 9, answer: 'B', points: 1 }
+const legacyReview = [{ qid: 9, question: oldChoice, correct: 'B' }]
+assert.equal(normalize(null), '')
+assert.equal(objective(oldChoice, 'Y'), null)
+assert.equal(objective({ ...oldChoice, kind: 'unsupported' }, 'B'), null)
+assert.throws(() => grade({ count: 1, blocks: [{ questions: [{ ...oldChoice, answer: '' }] }] }, {}),
+  /答案不完整/)
+for (const invalid of [0, -1, NaN, Infinity])
+  assert.equal(evaluateSubjective({ ...questions[6], points: invalid }, '', 'answer', 0).source, 'invalid')
+for (const manual of [26, -1, 'NaN', Infinity])
+  assert.equal(evaluateSubjective(questions[6], '', 'answer', manual).source, 'invalid')
+const noPassage = { answer: 'answer', questionIdentity: JSON.stringify({ question: questions[6], material: '' }),
+  assessment: { score: 80 } }
+assert.equal(grade({ count: 1, blocks: [{ questions: [questions[6]] }] },
+  { 7: 'answer' }, {}, { 7: noPassage }).subjectiveScore, 20)
+assert.equal(reviewScore(legacyReview, { 9: 'B' }).correct, 1)
+for (const entries of [[], null, Array(201).fill(legacyReview[0])])
+  assert.throws(() => reviewScore(entries, {}), /不完整/)
+for (const malformed of [null, [], 'B'])
+  assert.throws(() => reviewScore(legacyReview, malformed), /不完整/)
+for (const value of [9, 'B'.repeat(40001)])
+  assert.throws(() => reviewScore(legacyReview, { 9: value }), /答案格式不正确/)

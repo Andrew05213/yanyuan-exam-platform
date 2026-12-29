@@ -11,7 +11,6 @@
     'zh-en',
     'en-zh',
   ]
-  const cjk = ['modern', 'classical', 'poem']
   const norm = (s) =>
     String(s || '')
       .normalize('NFKC')
@@ -218,8 +217,7 @@
       return b
     })
     if (sequence < 1 || sequence > 100) throw Error('本版每卷须为1至100小题；完整材料不可拆散。')
-    const all = blocks.flatMap((b) => b.questions),
-      counts = {}
+    const counts = {}
     for (const b of blocks) counts[b.section] = (counts[b.section] || 0) + b.questions.length
     const pku =
       c.schoolId === 'pku' &&

@@ -1,4 +1,5 @@
 import {modelListUrl} from './provider-models';
+import {isRecord,isList} from './value-guards';
 import {reportedUsage} from './grading-contracts';
 async function readModelResponse(response:Response,max:number){
  const reader=response.body?.getReader();
@@ -38,20 +39,29 @@ export async function executeModel<T>(provider:Provider,target:{url:string;respo
   const response=await request.call(globalThis,url,{method:'POST',redirect:'manual',signal,headers:{Authorization:'Bearer '+provider.apiKey,'Content-Type':'application/json'},body:JSON.stringify(body)});
   received=true;
   failure=response.status===401||response.status===403?'credentials':response.status===429?'rate-limit':response.ok?'invalid-output':'upstream';
-  const payload=JSON.parse(await readModelResponse(response,options.maxBytes??1_000_000));
-  counts=reportedUsage(payload?.usage,options.audio?undefined:provider.protocol);
+  const payload:unknown=JSON.parse(await readModelResponse(response,options.maxBytes??1_000_000));
+  if(!isRecord(payload))throw Error();
+  counts=reportedUsage(payload.usage,options.audio?undefined:provider.protocol);
   if(!response.ok)throw Error();
   let content:unknown;
   failure='incomplete';
   if(responses){
-   if(payload.status!=='completed'||payload.error||payload.incomplete_details||!Array.isArray(payload.output))throw Error();
-   const parts=payload.output.filter((item:any)=>item?.type==='message'&&item.role==='assistant').flatMap((item:any)=>{
-    if(item.status&&item.status!=='completed'||!Array.isArray(item.content))throw Error();
-    return item.content;
-   });
-   if(!parts.length||parts.some((part:any)=>part?.type!=='output_text'||typeof part.text!=='string'))throw Error();
-   content=parts.map((part:any)=>part.text).join('');
-  }else if(payload.choices?.[0]?.finish_reason==='stop')content=payload.choices[0].message?.content;
+   if(payload.status!=='completed'||payload.error||payload.incomplete_details||!isList(payload.output))throw Error();
+   const parts:string[]=[];
+   for(const item of payload.output){
+    if(!isRecord(item)||item.type!=='message'||item.role!=='assistant')continue;
+    if(item.status&&item.status!=='completed'||!isList(item.content))throw Error();
+    for(const part of item.content){
+     if(!isRecord(part)||part.type!=='output_text'||typeof part.text!=='string')throw Error();
+     parts.push(part.text);
+    }
+   }
+   if(!parts.length)throw Error();
+   content=parts.join('');
+  }else if(isList(payload.choices)){
+   const first=payload.choices[0];
+   if(isRecord(first)&&first.finish_reason==='stop'&&isRecord(first.message))content=first.message.content;
+  }
   failure='invalid-output';
   if(typeof content!=='string'||!content.trim()||content.includes(provider.apiKey))throw Error();
   const result=parse(content);

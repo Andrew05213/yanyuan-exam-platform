@@ -10,7 +10,7 @@ const SchoolTracks = {
     return '<p class="notice">考试标准待补充；当前开放通用练习，题型、题量与限时不代表正式校测。</p>'
   },
   linked: new Map(),
-  useLink(id, language) {
+  setLinkedLanguage(id, language) {
     if (language) this.linked.set(id, language)
     else this.linked.delete(id)
   },

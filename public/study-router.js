@@ -60,7 +60,7 @@ function openStudyDetail({ key, parts, target }) {
     case 'oral':
       if (!Hub.schoolById(id)?.languageIds.includes(parts[2])) return false
       Hub.school = id
-      SchoolTracks.useLink(id, parts[2])
+      SchoolTracks.setLinkedLanguage(id, parts[2])
       Hub.page('oral', '口试训练')
       Hub.renderOralBank()
       return true

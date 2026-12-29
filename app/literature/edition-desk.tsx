@@ -34,7 +34,7 @@ export function EditionDesk({ writable }: { writable: boolean }) {
   const [copyStatus, notify] = useState('')
   const [receipt, saveReceipt] = useState<Receipt>()
   const [working, busy] = useState(false)
-  const request = useRef(0)
+  const request = useRef({ serial: 0 })
   const pair = selection && readingPair(selection.pair)
   const active = pair?.versions.find((v) => v.id === selection?.version)
   const primary = pair?.versions[0]
@@ -43,20 +43,21 @@ export function EditionDesk({ writable }: { writable: boolean }) {
       ? pair?.versions.find((v) => v.id === selection?.alongside) || pair?.versions[1]
       : active
   function reset(value: Selection | undefined) {
-    request.current++
+    request.current.serial++
     select(value)
     notify('')
     saveReceipt(undefined)
     busy(false)
   }
   useEffect(() => {
+    const generation = request.current
     const sync = () => {
       if (location.hash === '#editions') reset(linked())
     }
     sync()
     window.addEventListener('popstate', sync)
     return () => {
-      request.current++
+      generation.serial++
       window.removeEventListener('popstate', sync)
     }
   }, [])
@@ -80,18 +81,18 @@ export function EditionDesk({ writable }: { writable: boolean }) {
       : undefined
   async function copy() {
     if (!active || !pair || !link) return
-    const mark = request.current
+    const mark = request.current.serial
     const text = citation(pair, active, selection?.fragment) + '\n' + new URL(link, location.href).href
     try {
       await navigator.clipboard.writeText(text)
-      if (mark === request.current) notify('已复制版本出处与选段链接。')
+      if (mark === request.current.serial) notify('已复制版本出处与选段链接。')
     } catch {
-      if (mark === request.current) notify('浏览器未允许复制，可直接选中下方出处。')
+      if (mark === request.current.serial) notify('浏览器未允许复制，可直接选中下方出处。')
     }
   }
   async function acquire() {
     if (!pair || working || !writable || !researchActive()) return
-    const mark = ++request.current
+    const mark = ++request.current.serial
     busy(true)
     notify('正在确认个人资料库中的版本…')
     try {
@@ -101,7 +102,7 @@ export function EditionDesk({ writable }: { writable: boolean }) {
         body: JSON.stringify({ action: 'adoptEditions', pair: pair.id, catalogVersion, confirm: true }),
       })
       const result = (await response.json()) as Receipt & { error?: string }
-      if (mark !== request.current || !researchActive()) return
+      if (mark !== request.current.serial || !researchActive()) return
       if (!response.ok) throw Error(result.error || '保存未确认，请按原版本重试。')
       if (
         result.pair !== pair.id ||
@@ -112,9 +113,9 @@ export function EditionDesk({ writable }: { writable: boolean }) {
       saveReceipt(result)
       notify('两份节选已存入本人资料库，可单独打开核对。')
     } catch (error) {
-      if (mark === request.current) notify((error as Error).message + ' 重试会复用原版本。')
+      if (mark === request.current.serial) notify((error as Error).message + ' 重试会复用原版本。')
     } finally {
-      if (mark === request.current) busy(false)
+      if (mark === request.current.serial) busy(false)
     }
   }
   const header = (

@@ -5,7 +5,8 @@ import {checkExamQuality,auditSystem,auditInput,checkAudit} from "./exam-quality
 import { textHash } from "./study-contracts";
 import {groundSelection,loadGroundSources,modelGroundSources,groundFingerprint} from "./grounded-question-sources";
 import {groundedPrompt,parseGroundedGeneration} from "./grounded-question-generation";
-import { AI_DIFFICULTIES, AI_SUBJECTS, BankContractError } from "./question-bank-contracts";
+import { isRecord } from "./value-guards.ts";
+import { AI_DIFFICULTIES, AI_SUBJECTS, BankContractError, readQuestionJob } from "./question-bank-contracts";
 import {
   AI_COUNTS,
   AI_TYPES,
@@ -53,7 +54,18 @@ function jobId(userId: string, requestId: string) {
   return textHash(`${userId}|${requestId}`).then((hash) => `gen-${hash}`);
 }
 
-function replay(row: any, requestHash: string) {
+type JobRow = {
+  request_hash: string;
+  status: string;
+  result: string | null;
+  model: string;
+  elapsed_ms: number | null;
+  created_at: string;
+  updated_at: string;
+  error: string | null;
+};
+
+function replay(row: JobRow, requestHash: string) {
   if (row.request_hash !== requestHash) {
     return reply({ error: "该请求编号已用于不同内容，请刷新页面后重新提交。", retryable: true }, 409);
   }
@@ -66,10 +78,7 @@ function replay(row: any, requestHash: string) {
   }
   if (row.status === "succeeded" && row.result) {
     try {
-      const stored=JSON.parse(row.result);
-      const items=Array.isArray(stored)?stored:stored?.items;
-      const qualityAudit=Array.isArray(stored)?[]:Array.isArray(stored?.qualityAudit)?stored.qualityAudit:[];
-      if(!Array.isArray(items))throw new Error("invalid stored result");
+      const {items,qualityAudit} = readQuestionJob(row.result);
       return {
         cached: true,
         items,
@@ -78,7 +87,7 @@ function replay(row: any, requestHash: string) {
         elapsedMs: row.elapsed_ms,
         generatedAt: row.created_at,
         reviewStatus: "pending",
-        promptVersion: items.some((item:any)=>item.sourceJobId)?"grounded-v1":"ai-topic-v1",
+        promptVersion: items.some(item=>item.sourceJobId)?"grounded-v1":"ai-topic-v1",
       };
     } catch {
       return reply({ error: "历史生成结果无法读取，请重新提交。", retryable: true }, 503);
@@ -109,7 +118,7 @@ export async function questionStatus(request: Request) {
       if(new URL(request.url).searchParams.get("result")!=="1")return reply(progress);
       // Read-only recovery: no new model call or quota mutation.
       if(progress.stage!=="complete")return reply({progress,items:null});
-      const row=await adminDb().prepare("SELECT request_hash,status,result,model,elapsed_ms,created_at FROM ai_question_jobs WHERE id=? AND owner_id=?").bind(id,user.id).first<{request_hash:string;status:string;result:string|null;model:string;elapsed_ms:number;created_at:string}>();
+      const row=await adminDb().prepare("SELECT request_hash,status,result,model,elapsed_ms,created_at,updated_at,error FROM ai_question_jobs WHERE id=? AND owner_id=?").bind(id,user.id).first<JobRow>();
       if(!row)return reply({progress,items:null});
       const cached=replay(row,row.request_hash);
       if(cached instanceof Response)return cached;
@@ -151,7 +160,7 @@ export async function submitQuestions(request: Request) {
     const user = principal(request);
     sameOrigin(request);
     if (!request.headers.get("Content-Type")?.includes("application/json")) return reply({ error: "请使用 JSON 格式。" }, 415);
-    let body: any;
+    let body: unknown;
     try {
       body = JSON.parse(await readLimitedText(request, 8000));
     } catch (error) {
@@ -164,12 +173,12 @@ export async function submitQuestions(request: Request) {
   }
 }
 
-export async function executeQuestions(user:Principal,body:any,request?:Request) {
+export async function executeQuestions(user:Principal,body:unknown,request?:Request) {
   const started=Date.now();
   let inserted=false;
   let id="";
   try {
-    if (!body || typeof body !== "object" || Array.isArray(body)) return reply({ error: "请求格式不正确。" }, 400);
+    if (!isRecord(body)) return reply({ error: "请求格式不正确。" }, 400);
     if (typeof body.requestId !== "string" || !REQUEST_ID_PATTERN.test(body.requestId)) {
       return reply({ error: "缺少或无效的请求编号，请刷新页面后重试。", retryable: true }, 400);
     }
@@ -192,11 +201,12 @@ export async function executeQuestions(user:Principal,body:any,request?:Request)
     const requestHash = await textHash(JSON.stringify(selection?{plan,fingerprint}:plan));
     id = await jobId(user.id, body.requestId);
     const db = adminDb();
-    const prior = await db.prepare("SELECT * FROM ai_question_jobs WHERE id=? AND owner_id=?").bind(id, user.id).first<any>();
+    const prior = await db.prepare("SELECT * FROM ai_question_jobs WHERE id=? AND owner_id=?").bind(id, user.id).first<JobRow>();
     if (prior) {
       const cached = replay(prior, requestHash);
       if (cached instanceof Response) {
-        const data=await cached.json() as Record<string,unknown>;
+        const data:unknown=await cached.clone().json();
+        if(!isRecord(data)) return cached;
         return reply({...data,progress:await jobProgress(user.id,id).catch(()=>null)},cached.status);
       }
       return reply({ ...cached, progress:await jobProgress(user.id,id).catch(()=>null), requestId: body.requestId, deduplicated: true, quota: quotaPayload(await quotaFor(user.id, Date.now())) });
@@ -221,7 +231,7 @@ export async function executeQuestions(user:Principal,body:any,request?:Request)
           user.id,new Date(now-AI_GENERATION_LIMITS.dailySeconds*1000).toISOString(),AI_GENERATION_LIMITS.maxPerDay)
         .run();
       if (!result.meta.changes) {
-        const concurrent = await db.prepare("SELECT * FROM ai_question_jobs WHERE id=? AND owner_id=?").bind(id, user.id).first<any>();
+        const concurrent = await db.prepare("SELECT * FROM ai_question_jobs WHERE id=? AND owner_id=?").bind(id, user.id).first<JobRow>();
         if (concurrent) {
           const cached = replay(concurrent, requestHash);
           if (cached instanceof Response) return cached;
@@ -232,7 +242,7 @@ export async function executeQuestions(user:Principal,body:any,request?:Request)
         return reply({error:"无法创建出题任务，请稍后重试。",retryable:true},503);
       }
     } catch {
-      const concurrent = await db.prepare("SELECT * FROM ai_question_jobs WHERE id=? AND owner_id=?").bind(id, user.id).first<any>();
+      const concurrent = await db.prepare("SELECT * FROM ai_question_jobs WHERE id=? AND owner_id=?").bind(id, user.id).first<JobRow>();
       if (concurrent) return reply({ error: "相同请求正在生成，请稍候再试。", retryable: true, retryAfterSeconds: 5 }, 409);
       return reply({ error: "无法创建出题任务，请稍后重试。", retryable: true }, 503);
     }

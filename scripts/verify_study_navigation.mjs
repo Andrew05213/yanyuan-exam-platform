@@ -248,3 +248,9 @@ console.log(
     links.length +
     ' compatibility links, guest gates, current guest attempt, school and oral IDs, invalid paths and explicit module ownership.',
 )
+
+assert.deepEqual(resolve('', visitor), resolve('#today', visitor))
+assert.equal(resolve('/index.html#task/school/subject/step', member).target, 'task/school/subject/step')
+// Oral exercise prompts are public. Opening a saved attempt remains owner-only.
+assert.equal(resolve('#task/school/subject/step', visitor).gate, false)
+assert.equal(resolve('#attempt/receipt/q/1', visitor).gate, true)

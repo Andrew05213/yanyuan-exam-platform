@@ -1,4 +1,5 @@
 import {env} from 'cloudflare:workers';
+import {isRecord,isSafeInteger} from './value-guards';
 import {adminDb} from './admin-access';
 import {listProviders,providerForExecution} from './admin-providers';
 import {AdminInputError,isOpenAIProtocol} from './admin-contracts';
@@ -17,13 +18,15 @@ export async function audioSettings(){
  return {providerId,model:provider?(env.ORAL_AUDIO_MODEL?.trim()||'gpt-audio-1.5'):null,revision:0,source:providerId?'environment':'none',updatedAt:null};
 }
 
-export async function saveAudioSettings(body:any,actorId:string){
- if(!body||Array.isArray(body)||Object.keys(body).some(k=>!['providerId','model','expectedRevision','expectedProviderRevision'].includes(k))||!Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0||body.expectedRevision>=Number.MAX_SAFE_INTEGER)throw new AdminInputError('原音分析配置不正确。');
+export async function saveAudioSettings(body:unknown,actorId:string){
+ if(!isRecord(body)||Object.keys(body).some(k=>!['providerId','model','expectedRevision','expectedProviderRevision'].includes(k))||!isSafeInteger(body.expectedRevision)||body.expectedRevision<0||body.expectedRevision>=Number.MAX_SAFE_INTEGER)throw new AdminInputError('原音分析配置不正确。');
  const disabled=body.providerId===null;
+ let model:string|null=null;
  if(disabled){
   if(body.model!==null||body.expectedProviderRevision!==null)throw new AdminInputError('停用原音分析时请清空 Provider 和模型。');
  }else{
-  if(typeof body.providerId!=='string'||!/^provider-[a-f0-9-]{36}$/.test(body.providerId)||typeof body.model!=='string'||!body.model.trim()||body.model.length>150||/[\u0000-\u001f\u007f]/.test(body.model)||!Number.isSafeInteger(body.expectedProviderRevision)||body.expectedProviderRevision<1)throw new AdminInputError('请选择已保存的 Provider，并填写音频模型。');
+  if(typeof body.providerId!=='string'||!/^provider-[a-f0-9-]{36}$/.test(body.providerId)||typeof body.model!=='string'||!body.model.trim()||body.model.length>150||/[\u0000-\u001f\u007f]/.test(body.model)||!isSafeInteger(body.expectedProviderRevision)||body.expectedProviderRevision<1)throw new AdminInputError('请选择已保存的 Provider，并填写音频模型。');
+  model=body.model.trim();
   const p=(await listProviders()).find(p=>p.id===body.providerId);
   if(!p)throw new AdminInputError('Provider 不存在。');
   if(p.revision!==body.expectedProviderRevision)throw conflict();
@@ -33,7 +36,7 @@ export async function saveAudioSettings(body:any,actorId:string){
  const now=new Date().toISOString(),db=adminDb();
  // One conditional UPSERT protects both first-save and subsequent concurrent edits.
  const guard=disabled?'1=1':"EXISTS(SELECT 1 FROM ai_providers WHERE id=? AND revision=? AND enabled=1 AND encrypted_key IS NOT NULL AND protocol IN ('openai-compatible','openai-responses'))";
- const args:unknown[]=[body.providerId,disabled?null:body.model.trim(),now,actorId];
+ const args:unknown[]=[body.providerId,model,now,actorId];
  if(!disabled)args.push(body.providerId,body.expectedProviderRevision);
  args.push(body.expectedRevision,body.expectedRevision,body.expectedRevision);
  const result=await db.prepare(`INSERT INTO ai_task_settings(task,provider_id,model,revision,updated_at,updated_by)

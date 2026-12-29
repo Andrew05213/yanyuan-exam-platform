@@ -22,12 +22,13 @@ import {
   type Draft,
   type Listed,
 } from './parallel-client'
+import { enterParallelDesk } from './links'
 import './parallel.css'
 
 type Editor = { draft: Draft; docs: ReadingText[] }
 type Result = { report: Receipt; docs: ReadingText[] }
 async function openReading(id: string) {
-  const report: Receipt = await request('?run=' + encodeURIComponent(id))
+  const report = await request<Receipt>('?run=' + encodeURIComponent(id))
   const r = report.result.reading
   if (report.id !== id || r?.algorithm !== parallelMethod) throw Error('这个链接无法定位到一份版本对读记录。')
   const docs = await restoreDocs({ documents: r.documents, protocol: r.protocol, requestId: id.slice(4) })
@@ -63,7 +64,7 @@ export default function ParallelDesk() {
         const opened = await openReading(run)
         if (live) show(opened)
       } else {
-        const data = await request()
+        const data = await request<Listed[]>()
         if (!live) return
         fill(data)
         try {
@@ -74,8 +75,6 @@ export default function ParallelDesk() {
       }
       if (live) enable(true)
     }
-    wait(true)
-    fail('')
     void init()
       .catch((e) => {
         if (live) fail((e as Error).message)
@@ -170,7 +169,11 @@ export default function ParallelDesk() {
     try {
       const proposal = await computeReading(docs, draft.protocol)
       const digest = await readingDigest(proposal)
-      const data = await request('', { action: 'comparisonSave', ...pin(docs[0]), ...draft })
+      const data = await request<{ run: string; digest: string }>('', {
+        action: 'comparisonSave',
+        ...pin(docs[0]),
+        ...draft,
+      })
       if (data.run !== 'cmp-' + draft.requestId || data.digest !== digest)
         throw Error('回执与当前记录不符，请核对。')
       const verified = await openReading(data.run)
@@ -200,7 +203,14 @@ export default function ParallelDesk() {
       {!ready && busy && <p role="status">正在核验账户与版本…</p>}
       {error && !editor && <p role="alert">{error}</p>}
       {!ready && !busy && (
-        <button type="button" onClick={() => again((n) => n + 1)}>
+        <button
+          type="button"
+          onClick={() => {
+            wait(true)
+            fail('')
+            again((n) => n + 1)
+          }}
+        >
           重新读取
         </button>
       )}
@@ -372,7 +382,7 @@ export default function ParallelDesk() {
                 onClick={() => {
                   if (confirm('确认清除此草稿并重新选材？已保存的报告将保留。')) {
                     clear()
-                    location.href = '/humanities?parallel=1'
+                    enterParallelDesk()
                   }
                 }}
               >

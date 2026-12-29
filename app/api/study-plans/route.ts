@@ -1,3 +1,4 @@
+import { isRecord, isSafeInteger } from '../../../lib/value-guards'
 import { candidateId, requestedError, reviewQueue } from '../../../lib/study-planning/review-queue'
 import { storage } from '../../../db/store'
 import {
@@ -167,12 +168,12 @@ async function sources(db: Db, uid: string, date: string, focus = '') {
     truncated: queue.truncated || projects.results.length > 30 || training.results.length > 30,
   }
 }
-async function reschedule(db: Db, uid: string, date: string, b: any) {
+async function reschedule(db: Db, uid: string, date: string, b: Record<string, unknown>) {
   if (date !== today() || !safeId(b.taskId)) throw bad()
   const due = day(b.due)
   if (due < date || due > shift(date, 365)) throw bad()
   if (b.reviewNote != null && !safeId(b.reviewNote)) throw bad()
-  const pool = await reviewQueue(db, uid, date, requestedError(b.reviewError), undefined, b.reviewNote),
+  const pool = await reviewQueue(db, uid, date, requestedError(b.reviewError), undefined, b.reviewNote ?? undefined),
     source = pool.items.find((t) => t.id === b.taskId && ['note-review', 'error-review'].includes(t.kind))
   if (!source) throw new AccessError('复习来源不可用。', 404)
   const expected = b.rescheduleVersion
@@ -234,7 +235,7 @@ async function prefRow(db: Db, uid: string) {
     .bind(uid)
     .first<{ payload: string; version: string }>()
 }
-async function savePreferences(db: Db, uid: string, b: any) {
+async function savePreferences(db: Db, uid: string, b: Record<string, unknown>) {
   const p = preferences(b.preferences),
     expected = b.preferencesVersion
   if (expected !== null && (typeof expected !== 'string' || !expected || expected.length > 64)) throw bad()
@@ -262,7 +263,7 @@ async function tokenFor(value: unknown) {
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('')
 }
-async function weekAction(db: Db, uid: string, date: string, b: any) {
+async function weekAction(db: Db, uid: string, date: string, b: Record<string, unknown>) {
   const start = weekStart(date),
     dates = Array.from({ length: 7 }, (_, i) => shift(start, i)),
     now = today()
@@ -437,8 +438,9 @@ export async function POST(request: Request) {
   try {
     const { id } = principal(request)
     sameOrigin(request)
-    const b = JSON.parse(await readLimitedText(request, 60000)),
-      date = dateInput(b?.date),
+    const b: unknown = JSON.parse(await readLimitedText(request, 60000))
+    if (!isRecord(b)) throw bad()
+    const date = dateInput(b.date),
       db = storage()
     if (b.action === 'preferences') return await savePreferences(db, id, b)
     if (b.action === 'reschedule') return await reschedule(db, id, date, b)
@@ -460,7 +462,7 @@ export async function POST(request: Request) {
         const pref = setting ? preferences(JSON.parse(setting.payload)) : defaults()
         plan.budgetMinutes = pref.budgets[(new Date(date + 'T00:00:00Z').getUTCDay() + 6) % 7]
       }
-      return await persist(db, id, appendManualTask(plan, b), b.version)
+      return await persist(db, id, appendManualTask(plan, { id: b.id, title: b.title, minutes: b.minutes, expandBudget: b.expandBudget }), b.version)
     }
     let next: DayPlan
     switch (b.action) {
@@ -476,7 +478,8 @@ export async function POST(request: Request) {
         if (b.evidenceId === null) {
           next.tasks = next.tasks.map((t) => {
             if (t.id !== b.taskId) return t
-            const { evidence, ...rest } = t
+            const rest = { ...t }
+            delete rest.evidence
             return rest
           })
         } else if (b.evidenceId !== undefined) {
@@ -493,7 +496,7 @@ export async function POST(request: Request) {
         break
       }
       case 'set-budget':
-        if (!Number.isInteger(b.budgetMinutes) || b.budgetMinutes < 0 || b.budgetMinutes > 180) throw bad()
+        if (!isSafeInteger(b.budgetMinutes) || b.budgetMinutes < 0 || b.budgetMinutes > 180) throw bad()
         next = { ...plan, budgetMinutes: b.budgetMinutes }
         break
       case 'extra':

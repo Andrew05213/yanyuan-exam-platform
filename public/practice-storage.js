@@ -30,7 +30,7 @@ const PracticeStorage = (() => {
     try {
       observed = storage.getItem(key)
       if (observed !== null) value = decode(observed, normalize)
-    } catch (error) {
+    } catch {
       problem = '此设备的旧记录无法完整读取，已停止覆盖。可在旧版练习中导出原件。'
     }
 

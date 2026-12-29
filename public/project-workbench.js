@@ -556,7 +556,7 @@ const ProjectWorkbench = {
           const result = await response.json()
           if (!response.ok) throw Error(result.error || '创建任务失败。')
           if (root.isConnected)
-            location.href = '/?openResearch=' + encodeURIComponent(result.id) + '#deep-research'
+            location.assign(new URL('/?openResearch=' + encodeURIComponent(result.id) + '#deep-research', location.origin))
         })
   },
 }

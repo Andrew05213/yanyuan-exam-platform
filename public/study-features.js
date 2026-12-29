@@ -45,7 +45,7 @@ const StudyFeatures = (() => {
       scripts: [
         ['oral-capture.js?v=8118b56eaff8', () => typeof OralCapture !== 'undefined'],
         ['oral-clock.js?v=4f8856c4fbff', () => typeof OralClock !== 'undefined'],
-        ['oral-attempt.js?v=ca5c8929ffbc', () => typeof OralAttempt !== 'undefined'],
+        ['oral-attempt.js?v=8ccf3c2d22f0', () => typeof OralAttempt !== 'undefined'],
         ['oral-workspace.js?v=8cf82b459d23', () => typeof OralWorkspace !== 'undefined'],
       ],
     },
@@ -78,7 +78,7 @@ const StudyFeatures = (() => {
     projects: {
       label: '研究项目',
       scripts: [
-        ['project-workbench.js?v=53f08651f6a9', () => typeof ProjectWorkbench !== 'undefined'],
+        ['project-workbench.js?v=255dc39db912', () => typeof ProjectWorkbench !== 'undefined'],
         ['research-projects.js?v=981f8f1418a5', () => typeof ResearchProjects !== 'undefined'],
       ],
     },

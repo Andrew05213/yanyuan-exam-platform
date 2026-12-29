@@ -280,7 +280,8 @@ const OralAttempt = (() => {
       if (!device.current()) return
       d.meta = receipt
       v.pending = null
-      const { completedAt, ...original } = request.payload
+      const original = { ...request.payload }
+      delete original.completedAt
       const changed = JSON.stringify(payload(d)) !== JSON.stringify(original)
       d.dirty = changed
       if (changed) persist(d)

@@ -1,4 +1,5 @@
 'use client'
+import { WorkspaceLink } from "../../components/workspace-links";
 import { useEffect, useState } from 'react'
 import { ArrowRight, Bookmark, BookOpen, Network, Search } from 'lucide-react'
 import { researchSession, researchActive, researchRequest } from '@/lib/research-session'
@@ -137,7 +138,7 @@ export function ResearchHome({ onMember }: { onMember: (v: boolean) => void }) {
         {data && (
           <nav aria-label="私人研究">
             <a href="/reading-notes">读书笔记</a>
-            <a href="/#projects">全部项目</a>
+            <WorkspaceLink to="projects">全部项目</WorkspaceLink>
           </nav>
         )}
         {state.kind === 'guest' && (
@@ -171,7 +172,7 @@ export function ResearchHome({ onMember }: { onMember: (v: boolean) => void }) {
                 从首句开始对读 <ArrowRight aria-hidden size={17} />
               </a>
             )}
-            {data && <a href="/#projects">新建项目</a>}
+            {data && <WorkspaceLink to="projects">新建项目</WorkspaceLink>}
           </div>
           {other.length > 0 && (
             <div className="rh-projects">

@@ -153,10 +153,14 @@ function EvidenceBody({edge}:{edge:Edge}){
 }
 
 export function StarMap(){
- const [position,setPosition]=useState<Position>(home);
- const [depth,setDepth]=useState(0);
- const [list,setList]=useState(true);
- const [sector,selectSector]=useState("");
+ const [position,setPosition]=useState<Position>(()=>typeof window==="undefined"?home:readPosition());
+ const [depth,setDepth]=useState<number>(()=>typeof window==="undefined"?0:history.state?.literaryDepth??0);
+ const [list,setList]=useState<boolean>(()=>{
+  if(typeof window==="undefined")return true;
+  const saved=history.state?.literaryList;
+  return typeof saved==="boolean"?saved:matchMedia("(max-width: 700px), (prefers-reduced-motion: reduce)").matches;
+ });
+ const [sector,selectSector]=useState<string>(()=>typeof window==="undefined"?"":history.state?.literarySector??"");
  const [selectedEvidence,selectEvidence]=useState(-1);
  const [start,pin]=useState<Entity|null>(null);
  const [books,showBooks]=useState(false);
@@ -168,7 +172,7 @@ export function StarMap(){
  const scrollAfterLoad=useRef<number|null>(null);
  const {mode,lang,term,kind,type,id,target,page}=position;
  useEffect(()=>{
-  setList(matchMedia("(max-width: 700px), (prefers-reduced-motion: reduce)").matches);
+  scrollAfterLoad.current=history.state?.literaryScroll??null;
   const previousRestoration=history.scrollRestoration;
   history.scrollRestoration="manual";
   function restore(){
@@ -178,7 +182,6 @@ export function StarMap(){
    if(typeof history.state?.literaryList==="boolean")setList(history.state.literaryList);
    selectSector(history.state?.literarySector??"");selectEvidence(-1);showBooks(false);setBookPage(0);
   }
-  restore();
   window.addEventListener("popstate",restore);
   return ()=>{
    history.scrollRestoration=previousRestoration;

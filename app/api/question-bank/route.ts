@@ -4,7 +4,8 @@ import { questionBank } from "../../../db/schema";
 import { principal, sameOrigin, fail, AccessError, privateHeaders, readLimitedText } from "../../../lib/user-access";
 import {adminDb} from "../../../lib/admin-access";
 import {verifySavedGroundEvidence} from "../../../lib/grounded-question-sources";
-import { BankContractError, AI_SUBJECTS, validateBankItem, parseStoredItem } from "../../../lib/question-bank-contracts";
+import { isList, isRecord, isSafeInteger } from "../../../lib/value-guards";
+import { BankContractError, AI_SUBJECTS, MAX_ITEMS, readQuestionJob, validateBankItem, parseStoredItem } from "../../../lib/question-bank-contracts";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,7 @@ export async function GET(request: Request) {
     const user = principal(request);
     const params = new URL(request.url).searchParams;
     const subject = params.get("subject");
-    if (subject && !AI_SUBJECTS.includes(subject as (typeof AI_SUBJECTS)[number])) return reply({ error: "科目不正确。" }, 400);
+    if (subject && !AI_SUBJECTS.some(value => value === subject)) return reply({ error: "科目不正确。" }, 400);
     const conditions = [eq(questionBank.ownerId, user.id)];
     if (subject) conditions.push(eq(questionBank.subject, subject));
     const rows = await getDb()
@@ -64,13 +65,22 @@ export async function POST(request: Request) {
     } catch {
       return reply({ error: "题库请求格式不正确。" }, 400);
     }
-    const list = (body as { items?: unknown })?.items;
-    if (!Array.isArray(list) || !list.length || list.length > 20) return reply({ error: "每次保存 1 至 20 组题目。" }, 400);
+    const list = isRecord(body) ? body.items : undefined;
+    if (!isList(list) || !list.length || list.length > MAX_ITEMS) return reply({ error: "每次保存 1 至 20 组题目。" }, 400);
     const items = list.map((entry) => validateBankItem(entry));
-    const jobs=new Map<string,any[]>(),groundEvidence:Parameters<typeof verifySavedGroundEvidence>[2]=[];
+    const jobs=new Map<string,Record<string,unknown>[]>(),groundEvidence:Parameters<typeof verifySavedGroundEvidence>[2]=[];
     for(const item of items){if(!item.sourceJobId)continue;
       let generated=jobs.get(item.sourceJobId);
-      if(!generated){const row=await adminDb().prepare("SELECT result FROM ai_question_jobs WHERE id=? AND owner_id=? AND status='succeeded'").bind(item.sourceJobId,user.id).first<{result:string}>();if(!row)throw new AccessError("材料出题记录不存在。",404);const stored=JSON.parse(row.result),items=Array.isArray(stored)?stored:stored?.items;if(!Array.isArray(items))throw new AccessError("材料出题记录无法核验，请重新生成。",503);generated=items as any[];jobs.set(item.sourceJobId,generated);}
+      if(!generated){
+        const row=await adminDb().prepare("SELECT result FROM ai_question_jobs WHERE id=? AND owner_id=? AND status='succeeded'").bind(item.sourceJobId,user.id).first<{result:string}>();
+        if(!row)throw new AccessError("材料出题记录不存在。",404);
+        try {
+          generated=readQuestionJob(row.result).items;
+        } catch {
+          throw new AccessError("材料出题记录无法核验，请重新生成。",503);
+        }
+        jobs.set(item.sourceJobId,generated);
+      }
       const original=generated.find(x=>x.id===item.id);
       if(!original||JSON.stringify(validateBankItem(original))!==JSON.stringify(item))throw new AccessError("材料出题结果与原始生成记录不一致。",409);
       groundEvidence.push(...item.questions.flatMap(q=>q.evidence||[]));
@@ -107,7 +117,8 @@ export async function POST(request: Request) {
           setWhere: eq(questionBank.ownerId, user.id),
         }),
     );
-    await db.batch(batch as unknown as Parameters<typeof db.batch>[0]);
+    const [first,...rest] = batch;
+    await db.batch([first,...rest]);
     const saved = await db
       .select({ id: questionBank.id, revision: questionBank.revision, updatedAt: questionBank.updatedAt })
       .from(questionBank)
@@ -125,22 +136,24 @@ export async function PUT(request: Request) {
   try {
     const user = principal(request);
     sameOrigin(request);
-    const body = JSON.parse(await readLimitedText(request, 4000)) as Record<string, unknown>;
+    const body: unknown = JSON.parse(await readLimitedText(request, 4000));
+    if (!isRecord(body)) return reply({ error: "题库请求格式不正确。" }, 400);
     const id = typeof body.id === "string" ? body.id : "";
     if (!/^ai-[a-f0-9-]{36}$/.test(id)) return reply({ error: "题库编号不正确。" }, 400);
-    if (!Number.isSafeInteger(body.expectedRevision)) return reply({ error: "请刷新后重试。" }, 400);
+    if (!isSafeInteger(body.expectedRevision)) return reply({ error: "请刷新后重试。" }, 400);
     if (body.reviewStatus !== "approved" && body.reviewStatus !== "pending") return reply({ error: "审核状态不正确。" }, 400);
     const now = new Date().toISOString();
     const updated = await getDb()
       .update(questionBank)
-      .set({ reviewStatus: body.reviewStatus, updatedAt: now, revision: (body.expectedRevision as number) + 1 })
-      .where(and(eq(questionBank.id, id), eq(questionBank.ownerId, user.id), eq(questionBank.revision, body.expectedRevision as number)))
+      .set({ reviewStatus: body.reviewStatus, updatedAt: now, revision: (body.expectedRevision) + 1 })
+      .where(and(eq(questionBank.id, id), eq(questionBank.ownerId, user.id), eq(questionBank.revision, body.expectedRevision)))
       .returning({ id: questionBank.id, reviewStatus: questionBank.reviewStatus, revision: questionBank.revision })
       .get();
     if (!updated) return reply({ error: "题库条目已在另一处更新，请刷新后重试。" }, 409);
     return reply({ ok: true, ...updated });
   } catch (error) {
     if (error instanceof AccessError) return fail(error);
+    if (error instanceof SyntaxError) return reply({ error: "题库请求格式不正确。" }, 400);
     return reply({ error: "更新题库失败，请重试。" }, 503);
   }
 }
