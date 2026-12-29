@@ -101,6 +101,8 @@ const link = '#task/' + school.id + '/' + first.id + '/' + school.defaultLanguag
 assert.ok(screen.output.includes('href="' + link + '"'))
 screen.props.onMore()
 assert.equal(screen.props.cards.length, Math.min(36, screen.props.count))
+assert.equal(screen.props.schoolId, school.id)
+$('#hub-oral-school').value = screen.props.schoolId
 $('#hub-oral-level').value = 'all'
 $('#hub-oral-type').value = 'all'
 $('#oral-time').value = '0'
