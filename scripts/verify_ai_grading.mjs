@@ -41,6 +41,43 @@ try{
  const essayText='My answer needs detail.';const review={summary:'Evidence',dimensions:[['审题与内容完成度',20],['论证与逻辑',25],['结构与衔接',15],['语法与句法',20],['词汇与表达',15],['拼写、标点与格式',5]].map(([name,max])=>({name,max,score:max,reason:'Evidence'})),total:100,priorities:['One','Two','Three'],sentences:[{original:essayText,languageIssue:'Evidence',logicIssue:'Evidence',minimalEdit:essayText,matureExpression:essayText}],paragraphs:[],vocabulary:[],optimizedText:essayText};
  eq((await call('/api/archive','B',{id:'qa-essay',kind:'essay',schoolId:'pku',title:'Essay',payload:{originalText:essayText,images:[],textConfirmed:true,prompt:'Write an argument'},expectedRevision:0})).status,201);
  mock(review);eq((await call('/api/ai-grading','B',{recordId:'qa-essay',requestId:'qa-request-essay-0001',expectedRevision:1})).body.status,'succeeded');eq((await call('/api/archive?id=qa-essay','B')).body.payload.firstReview.total,100);
+
+ // Keep the same prose and prompt, but replace the original photograph
+ // during a deliberately delayed mock review. No real provider is contacted.
+ const essay={id:'qa-photo-snapshot',kind:'essay',schoolId:'pku',title:'Test',
+   payload:{originalText:essayText,images:[],textConfirmed:true,prompt:'Write an argument'},expectedRevision:0}
+ const photo=await mf.dispatchFetch('https://study.test/api/attachments',{method:'POST',headers:{'oai-authenticated-user-id':'B','Content-Type':'image/png'},body:new Uint8Array([137,80,78,71,13,10,26,10])})
+ eq(photo.status,201)
+ const attachment=await photo.json()
+ eq((await call('/api/archive','B',essay)).status,201)
+ const request={recordId:essay.id,requestId:'qa-photo-snapshot-request',expectedRevision:1}
+ const priorRequests=requests
+ mock(review,undefined,600)
+ const pendingReview=call('/api/ai-grading','B',request)
+ const until=Date.now()+10000
+ while(requests===priorRequests&&Date.now()<until)await new Promise(r=>setTimeout(r,5))
+ eq(requests,priorRequests+1)
+ const amended={...essay,expectedRevision:1,payload:{...essay.payload,images:[{id:attachment.id}]}}
+ eq((await call('/api/archive','B',amended)).status,200)
+ const stalePhoto=await pendingReview
+ eq(stalePhoto.body.status,'succeeded')
+ eq(stalePhoto.body.result.applied,false)
+ eq((await call('/api/ai-grading','B',request)).body.result.applied,false)
+ eq((await call('/api/ai-grading','B',{...request,recordId:'qa-essay'})).status,409)
+ eq(requests,priorRequests+1)
+ const photoRevision=(await call('/api/archive?id='+essay.id,'B')).body
+ eq(photoRevision.revision,2)
+ eq(photoRevision.payload.firstReview,undefined)
+ eq(photoRevision.payload.images[0].id,attachment.id)
+ eq((await call('/api/archive','B',{...amended,expectedRevision:2,payload:{...amended.payload,originalText:'[辨认不清]'}})).status,400)
+ mock({...review,delivery:{requestId:'forged'}})
+ const newReview=await call('/api/ai-grading','B',{...request,expectedRevision:2,requestId:'qa-photo-rechecked'})
+ eq(newReview.body.result.applied,true)
+ const rechecked=(await call('/api/archive?id='+essay.id,'B')).body
+ eq(rechecked.payload.firstReview.total,100)
+ eq(rechecked.payload.firstReview.delivery,undefined)
+ eq(rechecked.revision,3)
+ console.log('PASS: photo replacement while grading, unrecognized text, retained job, stable retry and exact revision.')
  const needsReview={id:'qa-oral-replaced',kind:'oral-attempt',schoolId:'pku',title:'Replaced recording',
   payload:{answer:'Prior answer',answerNeedsReview:true,item:{prompt:'Explain your choice'}},expectedRevision:0};
  eq((await call('/api/archive','A',needsReview)).status,201);

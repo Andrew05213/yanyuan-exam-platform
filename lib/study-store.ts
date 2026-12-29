@@ -147,7 +147,7 @@ export async function saveEssayReview(
   }
   const previous = receipt(record)
   if (previous) return previous
-  if (!p.textConfirmed && review.total !== null)
+  if ((p.textConfirmed !== true || p.originalText.includes('[辨认不清]')) && review.total !== null)
     throw Error('原稿尚未核对，只能保存部分评语，不得给出完整总分。')
   validateReview(review, p.originalText)
   const savedAt = new Date().toISOString()

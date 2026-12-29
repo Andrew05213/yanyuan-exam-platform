@@ -4,7 +4,7 @@ import {AdminInputError} from './admin-contracts';
 export function gradingSource(record:any,questionId=''){
  const p=record.payload;let kind:string,answer:string,prompt:any,questionIdentity='';
  if(record.kind==='essay'){
-  if(!p.textConfirmed)throw new AdminInputError('请先核对原稿并勾选确认，再发起批改。');
+  if(p.textConfirmed!==true||typeof p.originalText!=='string'||p.originalText.includes('[辨认不清]'))throw new AdminInputError('请先核对原稿并勾选确认，再发起批改。');
   kind=p.kind==='translation'?'translation':'writing';answer=p.originalText;prompt={task:p.prompt||'',wordLimit:p.wordLimit||''};
  }else if(record.kind==='written-attempt'){
   const block=p.packet?.blocks?.find((b:any)=>b.questions?.some((q:any)=>String(q.id)===questionId)),q=block?.questions.find((q:any)=>String(q.id)===questionId);

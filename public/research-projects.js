@@ -24,22 +24,43 @@ const ResearchProjects = {
     if (slot) this.pending.delete(slot)
     return data
   },
+  // Back from the directory to a specific archive changes both query and
+  // fragment. Browsers can emit popstate alone for that transition. Defer to
+  // the regular router first. In-project changes only restore the report panel.
+  restoreProjectRoute() {
+    const target = location.hash
+    const from = WorkTabs.current
+    if (from === target) return
+    if (
+      !new URL(location.href).searchParams.has('openReport') &&
+      !document.querySelector('[data-report][aria-expanded=true]')
+    )
+      return
+    setTimeout(() => {
+      if (target === location.hash && WorkTabs.current === from && StudySession.current()) route()
+    }, 0)
+  },
   render(selected = '') {
     if (!PublicApp.session.authenticated) {
       PublicApp.gate('登录后打开研究项目')
       return
     }
+    // Only mount browser events after the authenticated view actually opens.
+    window.addEventListener('popstate', this.restoreProjectRoute)
     const screen = document.querySelector('#screen')
     screen.innerHTML =
       '<section class="page-heading"><h1>研究项目</h1></section><section class="project-workspace"></section>'
-    const url = new URL(location.href),
-      old = url.searchParams.get('openProject') || ''
-    const id =
-      selected || (/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(old) ? old : '')
-    if (old) {
-      url.searchParams.delete('openProject')
-      url.hash = id ? '#projects/' + id : '#projects'
-      history.replaceState(null, '', url)
+    const page = new URL(location.href)
+    const old = page.searchParams.get('openProject') || ''
+    const id = selected || (/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(old) ? old : '')
+    if (!id || (old && old !== id)) page.searchParams.delete('openReport')
+    if (page.searchParams.has('openProject')) {
+      page.searchParams.delete('openProject')
+      page.hash = id ? '#projects/' + id : '#projects'
+    }
+    if (page.href !== location.href) {
+      history.replaceState(history.state, '', page)
+      if (typeof WorkTabs !== 'undefined') WorkTabs.before(page.hash)
     }
     this.open(screen.querySelector('.project-workspace'), id)
   },
@@ -244,7 +265,13 @@ const ResearchProjects = {
     const active = p.status === 'active'
     const editor =
       owner && active
-        ? '<section class="hub-panel project-brief"><small>进行中 · 修订 '+e(p.revision)+'</small><h2>'+e(p.title)+'</h2><p>'+e(p.question||'请先写下待检验的研究问题。')+'</p><details><summary>编辑项目信息</summary><p>已加入的协作者可以查看项目名称、问题与简介。个人证据与研究报告仅本人可见。</p><form data-action="update"><label>项目名称<input name="title" maxlength="120" required value="' +
+        ? '<section class="hub-panel project-brief"><small>进行中 · 修订 ' +
+          e(p.revision) +
+          '</small><h2>' +
+          e(p.title) +
+          '</h2><p>' +
+          e(p.question || '请先写下待检验的研究问题。') +
+          '</p><details><summary>编辑项目信息</summary><p>已加入的协作者可以查看项目名称、问题与简介。个人证据与研究报告仅本人可见。</p><form data-action="update"><label>项目名称<input name="title" maxlength="120" required value="' +
           e(p.title) +
           '"></label><label>研究问题<textarea name="question" maxlength="1000" rows="2">' +
           e(p.question) +

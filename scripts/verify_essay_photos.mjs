@@ -109,3 +109,49 @@ assert.equal(api.blocked(), false)
 console.log(
   'PASS: partial OCR failure, cancellation and late result, preserved edits, undo and account switch.',
 )
+
+// A lost response for page 2 must never re-send page 1. An upload that
+// returns after a switch or editor close cannot attach to the new draft.
+state.active=true
+ui.draft={images:[],originalText:'Keep',textConfirmed:true}
+let fileCounter=0
+hub.id=()=> 'asset-'+(++fileCounter)
+const revoked=[]
+ctx.URL={createObjectURL:f=>'blob:'+f.name,revokeObjectURL:u=>revoked.push(u)}
+const files=['one','two'].map(name=>({name,type:'image/png',size:12}))
+const attempts=[]
+session.request=async(path,options)=>{
+ assert.equal(path,'/api/attachments')
+ const id=options.headers['X-Hezhi-Upload-Id']
+ attempts.push([id,options.body.name])
+ if(attempts.length===2)throw Error('Lost response')
+ return {ok:true,json:async()=>({id,size:12})}
+}
+api.prepare(files)
+assert.equal(attempts.length,0)
+await api.action('essay-send')
+assert.equal(api.blocked(),true)
+assert.equal(ui.draft.images.length,1)
+await api.action('essay-send')
+assert.equal(api.blocked(),false)
+assert.deepEqual(attempts,[['asset-1','one'],['asset-2','two'],['asset-2','two']])
+assert.equal(ui.draft.images.length,2)
+assert.equal(ui.draft.textConfirmed,false)
+assert.deepEqual(revoked,['blob:one','blob:two'])
+api.prepare(files.slice(0,1))
+let release
+session.request=()=>new Promise(resolve=>{release=resolve})
+const upload=api.action('essay-send')
+const prior=ui.draft
+state.active=false
+api.leave()
+ui.draft={images:[],originalText:'Another account'}
+release({ok:true,json:async()=>({id:'asset-3',size:12})})
+await upload
+assert.equal(ui.draft.images.length,0)
+assert.equal(prior.images.length,2)
+assert.equal(api.blocked(),false)
+assert.equal(revoked.length,3)
+console.log('PASS: photo selection is local, only an unacknowledged page retries, late response cannot cross users.')
+
+await import('./check-essay-snapshot.mjs')

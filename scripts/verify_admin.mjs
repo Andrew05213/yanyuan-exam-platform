@@ -44,6 +44,18 @@ const editable=p=>({id:p.id,expectedRevision:p.revision,name:p.name,protocol:p.p
 try{
  const db=await mf.getD1Database('DB','app'),internal=await mf.getWorker('internal-test');
  for(const f of readdirSync(path.join(root,'drizzle')).filter(f=>f.endsWith('.sql')).sort())for(const sql of readFileSync(path.join(root,'drizzle',f),'utf8').split('--> statement-breakpoint').map(s=>s.trim()).filter(Boolean))await db.prepare(sql).run();
+ // A stale administrator's tab must not read or mutate under another
+ // administrator. An optional expectation is never an authorization grant.
+ const changed={...admin,'oai-authenticated-user-id':'admin-b','X-Hezhi-Session':'user:admin-a'}
+ for(const [route,body] of [['/api/admin/session?check=1'],['/api/admin/providers',publicConfig],['/api/feedback?admin=1']]){
+   const response=await call(route,body,changed)
+   eq(response.status,409)
+   eq(response.headers.get('X-Hezhi-Session'),'changed')
+ }
+ eq((await db.prepare('SELECT count(*) AS n FROM ai_providers').first()).n,0)
+ eq((await call('/api/admin/session?check=1',undefined,{'oai-authenticated-user-id':'admin-b','X-Hezhi-Session':'user:admin-b'})).status,403)
+ eq((await call('/api/admin/session?check=1',undefined,{...admin,'X-Hezhi-Session':'user:admin-a'})).status,200)
+ eq((await db.prepare('SELECT count(*) AS n FROM site_users').first()).n,0)
  const noMaster=await mf.getWorker('no-master'),noAllowlist=await mf.getWorker('no-allowlist');
  eq((await noAllowlist.fetch('https://study.test/api/admin/session',{headers:admin})).status,403);
  for(const email of ['andreswang0702@163.com','andrew052131@gmail.com'])for(const lan of [false,true])eq((await noAllowlist.fetch('https://study.test/api/admin/session',{headers:{'oai-authenticated-user-id':'no-default-admin','oai-authenticated-user-email':email,...(lan?{'x-yanyuan-lan':'1'}:{})}})).status,403);

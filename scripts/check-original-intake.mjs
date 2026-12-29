@@ -47,6 +47,18 @@ export async function verifyOriginalIntake({ mf, db, call }) {
   assert.deepEqual(outcomes.map((x) => x.status).sort(), [200, 409, 409])
   assert.equal(await size(), start + 3)
   assert.equal((await upload('old.txt', 'old')).status, 200)
+  for (const bad of ['bad', 'longer']) {
+    await bucket.put(key, bad, { customMetadata: { hezhiContent: sha('old') } })
+    const invalid = await call(user, '?original=' + oldId)
+    assert.equal(invalid.status, 409)
+    assert.ok(!(await invalid.text()).includes(bad))
+    assert.equal((await upload('old.txt', 'old')).status, 409)
+    assert.equal(await (await bucket.get(key)).text(), bad)
+    assert.equal((await call('unrelated', '?original=' + oldId)).status, 404)
+  }
+  await bucket.delete(key)
+  assert.equal((await call(user, '?original=' + oldId)).status, 404)
+  assert.equal((await upload('old.txt', 'old')).status, 503)
   const doc = {
     id: 'once',
     revision: 0,

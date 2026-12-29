@@ -118,18 +118,11 @@ export function ref(v: unknown): Pointer {
 export function sourceResolver(db: Db, owner: string) {
   const reads = new Map<string, Promise<Source>>()
   let refs: ReturnType<typeof readLibrary> | undefined
-  let analyses: ReturnType<typeof humanitiesGraph> | undefined
   return (ptr: Pointer) => {
     const key = JSON.stringify(ptr)
     let promise = reads.get(key)
     if (!promise) {
-      promise = resolveSource(
-        db,
-        owner,
-        ptr,
-        () => (refs ??= readLibrary(db, owner)),
-        () => (analyses ??= humanitiesGraph(db, owner)),
-      )
+      promise = resolveSource(db, owner, ptr, () => (refs ??= readLibrary(db, owner)))
       reads.set(key, promise)
     }
     return promise
@@ -140,7 +133,6 @@ async function resolveSource(
   owner: string,
   ptr: Pointer,
   references: () => ReturnType<typeof readLibrary>,
-  archive: () => ReturnType<typeof humanitiesGraph>,
 ): Promise<Source> {
   const wrap = async (
     title: string,
@@ -231,54 +223,93 @@ async function resolveSource(
     }
   }
   if (ptr.kind === 'analysis') {
-    if (ptr.id.startsWith('cmp-')) {
-      const result = await db
-        .prepare("SELECT result, created_at FROM dh_analyses WHERE user_id=? AND id=? AND kind='comparison'")
-        .bind(owner, ptr.id)
-        .first<{ result: string; created_at: string }>()
-      if (!result) throw missing()
-      const saved = JSON.parse(result.result)
-      if (saved.algorithm === 'parallel-literal/1') {
-        const docs = saved.reading.documents
-        const valid = await db
-          .prepare(
-            "SELECT count(*) AS n FROM json_each(?) j JOIN dh_text_versions v ON v.user_id=? AND v.text_id=json_extract(j.value,'$.id') AND v.revision=json_extract(j.value,'$.revision') AND v.digest=json_extract(j.value,'$.digest') JOIN dh_content c ON c.user_id=v.user_id AND c.digest=v.digest",
-          )
-          .bind(
-            JSON.stringify(
-              docs.map(({ id, revision, digest }: Pointer & { digest: string }) => ({
-                id,
-                revision,
-                digest,
-              })),
-            ),
-            owner,
-          )
-          .first<{ n: number }>()
-        if (
-          ![2, 3].includes(docs.length) ||
-          valid?.n !== docs.length ||
-          saved.digest !== (await textDigest(JSON.stringify(saved.reading)))
+    // A pinned source may predate both the graph's 100 runs and its 300 versions.
+    const result = await db
+      .prepare(
+        "SELECT id,text_id,revision,kind,created_at,result FROM dh_analyses WHERE user_id=? AND id=? AND kind IN ('statistics','literary-review','comparison')",
+      )
+      .bind(owner, ptr.id)
+      .first<{
+        id: string
+        text_id: string
+        revision: number
+        kind: string
+        created_at: string
+        result: string
+      }>()
+    if (!result) throw missing()
+    const comparison = result.kind === 'comparison'
+    const saved = comparison ? JSON.parse(result.result) : null
+    const parallel = saved?.algorithm === 'parallel-literal/1'
+    const primary = { id: result.text_id, revision: result.revision }
+    const pins = comparison ? (parallel ? saved.reading?.documents : saved?.documents) : [primary]
+    if (
+      !Array.isArray(pins) ||
+      (comparison && ![2, 3].includes(pins.length)) ||
+      pins[0]?.id !== primary.id ||
+      pins[0]?.revision !== primary.revision
+    )
+      throw missing()
+    const documents: { id: string; revision: number }[] = []
+    let primaryTitle = ''
+    for (const pin of pins) {
+      if (
+        !pin ||
+        typeof pin.id !== 'string' ||
+        !/^[\w-]{1,100}$/.test(pin.id) ||
+        !Number.isSafeInteger(pin.revision)
+      )
+        throw missing()
+      const row = await db
+        .prepare(
+          "SELECT json_extract(v.metadata,'$.title') AS title,v.digest,c.body FROM dh_text_versions v JOIN dh_content c USING(user_id,digest) WHERE v.user_id=? AND v.text_id=? AND v.revision=?",
         )
-          throw missing()
-        return wrap(
-          saved.reading.protocol.workTitle,
-          result.created_at +
-            ' · ' +
-            saved.algorithm +
-            ' · ' +
-            saved.reading.protocol.groups.length +
-            ' 组 · ' +
-            saved.digest,
-          '/humanities?run=' + encodeURIComponent(ptr.id),
-          '',
-          [saved.digest, result.created_at],
-          false,
-        )
-      }
+        .bind(owner, pin.id, pin.revision)
+        .first<{ title: string; digest: string; body: string }>()
+      if (
+        !row ||
+        typeof row.title !== 'string' ||
+        !row.title.trim() ||
+        (comparison && row.digest !== pin.digest) ||
+        (await textDigest(row.body)) !== row.digest
+      )
+        throw missing()
+      if (!documents.length) primaryTitle = row.title.trim().slice(0, 200)
+      documents.push({ id: pin.id, revision: pin.revision })
     }
-    const run = (await archive()).input.analyses.find((r) => r.id === ptr.id)
-    if (!run) throw missing()
+    if (parallel) {
+      if (saved.digest !== (await textDigest(JSON.stringify(saved.reading)))) throw missing()
+      return wrap(
+        saved.reading.protocol.workTitle,
+        result.created_at +
+          ' · ' +
+          saved.algorithm +
+          ' · ' +
+          saved.reading.protocol.groups.length +
+          ' 组 · ' +
+          saved.digest,
+        '/humanities?run=' + encodeURIComponent(ptr.id),
+        '',
+        [saved.digest, result.created_at],
+        false,
+      )
+    }
+    // Keep the exact archived graph shape and key order for existing source versions.
+    const names: Record<string, string> = {
+      statistics: '词频与关键词',
+      'literary-review': '个人文学解读',
+      comparison: '跨语言比较',
+    }
+    const title = typeof saved?.workTitle === 'string' ? saved.workTitle.trim().slice(0, 200) : ''
+    const run = {
+      id: result.id,
+      textId: primary.id,
+      revision: primary.revision,
+      kind: result.kind,
+      title: title || primaryTitle + ' · ' + names[result.kind],
+      createdAt: result.created_at,
+      documents,
+    }
     return wrap(
       run.title,
       run.createdAt + ' · 数字人文成果',
@@ -320,7 +351,7 @@ async function resolveSource(
 async function archivedReport(db: Db, owner: string, id: string) {
   const row = await db
     .prepare(
-      "SELECT p.id AS projectId,r.value AS record FROM research_projects p,json_each(p.payload,'$.workbench.reports') r WHERE p.owner_id=? AND json_extract(r.value,'$.id')=? LIMIT 1",
+      "SELECT p.id AS projectId,r.value AS record FROM research_projects p,json_each(p.payload,'$.workbench.reports') r WHERE p.owner_id=? AND p.status!='deleted' AND json_extract(r.value,'$.id')=? LIMIT 1",
     )
     .bind(owner, id)
     .first<{ projectId: string; record: string }>()
@@ -346,7 +377,7 @@ export async function options(db: Db, owner: string, kind: Kind, query: string, 
       return (
         await db
           .prepare(
-            "SELECT json_extract(r.value,'$.id') AS id,json_extract(r.value,'$.report.title') AS title FROM research_projects p,json_each(p.payload,'$.workbench.reports') r WHERE p.owner_id=? AND instr(lower(json_extract(r.value,'$.report.title')),?)>0 ORDER BY json_extract(r.value,'$.at') DESC,id LIMIT 30",
+            "SELECT json_extract(r.value,'$.id') AS id,json_extract(r.value,'$.report.title') AS title FROM research_projects p,json_each(p.payload,'$.workbench.reports') r WHERE p.owner_id=? AND p.status!='deleted' AND instr(lower(json_extract(r.value,'$.report.title')),?)>0 ORDER BY json_extract(r.value,'$.at') DESC,id LIMIT 30",
           )
           .bind(owner, term)
           .all()

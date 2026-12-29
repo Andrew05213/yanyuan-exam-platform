@@ -3,6 +3,14 @@ import { storage } from '../../db/store'
 import { AccessError, privateHeaders } from '../user-access'
 
 const max = 8 * 1024 * 1024
+const sha = async (v: BufferSource) =>
+  Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', v)), (b) =>
+    b.toString(16).padStart(2, '0'),
+  ).join('')
+
+const fileId = async (owner: string, digest: string, filename: string) =>
+  'research-file-' + (await sha(new TextEncoder().encode(JSON.stringify([owner, digest, filename]))))
+
 export async function originalRecord(owner: string, id: string) {
   if (!/^research-file-[0-9a-f]{64}$/.test(id)) throw new AccessError('原文件不可用。', 404)
   const record = await storage()
@@ -25,7 +33,18 @@ export async function readOriginal(owner: string, id: string) {
   const row = await originalRecord(owner, id)
   const object = await env.BUCKET?.get(row.objectKey)
   if (!object) throw new AccessError('原文件不可用。', 404)
-  return new Response(object.body, {
+  // The original identifier covers the bytes as well as owner and name.
+  // Old objects have no custom metadata. A storage mismatch must not
+  // disclose bytes or silently substitute a different historical source.
+  const corrupt = () => new AccessError('原件与保存记录不一致，请核对原文件。', 409)
+  if (object.size !== row.size || row.size < 1 || row.size > max) {
+    await object.body.cancel()
+    throw corrupt()
+  }
+  const bytes = await object.arrayBuffer()
+  if (bytes.byteLength !== row.size || (await fileId(owner, await sha(bytes), row.filename)) !== id)
+    throw corrupt()
+  return new Response(bytes, {
     headers: {
       ...privateHeaders,
       'Content-Type': row.mime,
@@ -82,13 +101,8 @@ export async function uploadOriginal(owner: string, request: Request) {
       if (!value.includes('\0')) mime = 'text/plain; charset=utf-8'
     } catch {}
   if (!mime) throw new AccessError('请上传 PDF、DOCX 或 UTF-8 TXT 原文件。', 415)
-  const sha = async (v: BufferSource) =>
-    Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', v)), (b) =>
-      b.toString(16).padStart(2, '0'),
-    ).join('')
   const digest = await sha(bytes)
-  const id =
-    'research-file-' + (await sha(new TextEncoder().encode(JSON.stringify([owner, digest, filename]))))
+  const id = await fileId(owner, digest, filename)
   const db = storage(),
     bucket = env.BUCKET
   const read = () =>
@@ -101,16 +115,14 @@ export async function uploadOriginal(owner: string, request: Request) {
   async function existing(row: NonNullable<Awaited<ReturnType<typeof read>>>) {
     if (row.filename !== filename || row.mime !== mime || row.size !== size)
       throw new AccessError('已有文件信息不一致，请核对原件。', 409)
-    // Pre-upgrade objects may have no digest metadata. Verify the original
-    // bytes in that case. Never overwrite or delete a referenced object.
-    const meta = await bucket!.head(row.objectKey)
-    if (!meta || meta.size !== size) throw new AccessError('已有原件暂时不可读取，请保留文件。', 503)
-    let hash = meta.customMetadata?.hezhiContent
-    if (!hash) {
-      const object = await bucket!.get(row.objectKey)
-      if (!object) throw new AccessError('原件暂不可用。', 503)
-      hash = await sha(await object.arrayBuffer())
+    // Check the bytes even when a matching digest was stored in metadata.
+    const object = await bucket!.get(row.objectKey)
+    if (!object) throw new AccessError('原件暂不可用。', 503)
+    if (object.size !== size) {
+      await object.body.cancel()
+      throw new AccessError('已有文件长度不一致，请核对原件。', 409)
     }
+    const hash = await sha(await object.arrayBuffer())
     if (hash !== digest) throw new AccessError('已有文件与原件不同，请核对。', 409)
     return { id, filename, replayed: true }
   }

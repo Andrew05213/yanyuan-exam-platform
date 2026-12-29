@@ -4,16 +4,109 @@
  function node(tag,text='',className=''){const n=document.createElement(tag);if(text!==null)n.textContent=String(text);if(className)n.className=className;return n;}
  function button(label,fn,className='button'){const n=node('button',label,className);n.type='button';n.addEventListener('click',fn);return n;}
  function message(selector,text,error=false){const n=$(selector);n.textContent=text;n.classList.toggle('error',error);}
+ const sessionUrl='/api/admin/session'
+ const requests=new Set()
+ let owner='',account='',closed=false,initialized=false,verifySerial=0,checking=false
+ const current=()=>{if(closed)throw Error('登录状态或管理权限已变化，请重新打开管理后台。')}
+ function conceal(){
+   $('#admin-account').textContent=''
+   $('#admin-app').hidden=true
+   $('#admin-app').inert=true
+ }
+ function reveal(){
+   if(closed||!initialized||checking||document.hidden)return
+   $('#admin-account').textContent=account
+   $('#admin-access').hidden=true
+   $('#admin-app').inert=false
+   $('#admin-app').hidden=false
+ }
  function lockAccess(status,text){
-  $('#admin-app').hidden=true;$('#admin-access').hidden=false;
-  $('#access-title').textContent=status===401?'请先登录':status===403?'没有管理权限':'后台暂时无法打开';
-  $('#access-message').textContent=text||'请重新验证管理权限。';
-  $('#admin-login').hidden=status!==401;$('#admin-retry').hidden=false;
+   if(closed)return
+   closed=true
+   conceal()
+   for(const task of requests)task.abort()
+   state.ready=false
+   state.editing=state.audioSettings=null
+   state.models=[];state.providers=[];state.userId=''
+   state.usageEpoch++;state.audioModelsEpoch++;feedbackEpoch++
+   feedbackRows=[];feedbackNext=null
+   owner=account=''
+   // Drop the previous identity's drafts, response tables and cached options.
+   for(const field of $('#admin-app').querySelectorAll('input,select,textarea')){
+     field.value=''
+     if(field.tagName==='SELECT')field.replaceChildren()
+   }
+   for(const id of ['usage-summary','usage-page','usage-table','feedback-list','providers-list','audio-config-state','model-details','key-state'])
+     $('#'+id).replaceChildren()
+   $('#admin-access').hidden=false
+   $('#access-title').textContent=status===401?'请先登录':status===403?'没有管理权限':status===409?'登录账户已变化':'后台暂时无法打开'
+   $('#access-message').textContent=text||'请重新验证管理权限。'
+   $('#admin-login').hidden=status!==401
+   $('#admin-retry').hidden=false
  }
  async function api(url,body){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
-  try{const r=await fetch(url,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined,credentials:'same-origin',cache:'no-store',signal:controller.signal});const data=await r.json();if(!r.ok){if(r.status===401||r.status===403)lockAccess(r.status,data.error);const e=new Error(data.error||'操作未完成，请重试。');e.status=r.status;throw e;}return data;}catch(e){if(e.name==='AbortError')throw Error('请求超时，请刷新后重试。');throw e;}finally{clearTimeout(timer);}
+   current()
+   if(!owner&&url!==sessionUrl)throw Error('请先核实管理权限。')
+   if(body&&(!initialized||checking||document.hidden))throw Error('重新确认管理权限后才能提交。')
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000)
+   requests.add(controller)
+   try{
+     const headers=new Headers()
+     if(body)headers.set('Content-Type','application/json')
+     if(owner)headers.set('X-Hezhi-Session','user:'+encodeURIComponent(owner))
+     const r=await fetch(url,{
+       method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,
+       credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal
+     })
+     current()
+     if(r.headers.get('X-Hezhi-Session')==='changed')lockAccess(409,'请重新载入页面，核对当前账户。')
+     if(r.status===401||r.status===403)lockAccess(r.status,'当前账号无法继续访问管理后台。')
+     current()
+     const data=await r.json()
+     current()
+     if(!r.ok)throw Object.assign(Error(data.error||'操作未完成，请重试。'),{status:r.status})
+     return data
+   }catch(e){
+     if(e.name==='AbortError')throw Error('请求超时，请刷新后重试。')
+     throw e
+   }finally{requests.delete(controller);clearTimeout(timer)}
  }
+ function bind(session){
+   if(session?.admin!==true||typeof session.userId!=='string'||!session.userId||owner&&owner!==session.userId)
+     lockAccess(409,'账户或管理权限已变化，请重新载入。')
+   current()
+   owner=session.userId
+   account=session.email||owner
+   state.ready=session.encryptionReady
+ }
+ async function recheck(){
+   if(closed||!owner||document.hidden)return
+   const serial=++verifySerial
+   checking=true
+   conceal()
+   try{
+     const session=await api(sessionUrl+'?check=1')
+     if(serial!==verifySerial)return
+     bind(session)
+     checking=false
+     reveal()
+   }catch(e){
+     if(serial===verifySerial)lockAccess(e.status,'无法确认当前身份和权限，请重新载入。')
+   }
+ }
+ function suspend(){
+   verifySerial++
+   checking=false
+   conceal()
+ }
+ window.addEventListener('storage',event=>{
+   if(event.key===null||event.key==='hezhi-sync-owner-v1'&&(!owner||event.newValue!==owner))
+     lockAccess(409,'其他标签页已更换账户或退出，请重新载入。')
+ })
+ window.addEventListener('pagehide',suspend)
+ window.addEventListener('pageshow',event=>{if(event.persisted)void recheck()})
+ window.addEventListener('online',recheck)
+ document.addEventListener('visibilitychange',()=>document.hidden?suspend():void recheck())
  const number=n=>n===null||n===undefined?'未报告':Number(n).toLocaleString('zh-CN');
  function money(value,currency){if(value===null||value===undefined)return '未知';const n=BigInt(value),whole=n/BigInt(1000000),fraction=(n%BigInt(1000000)).toString().padStart(6,'0');return whole.toString()+'.'+fraction+' '+currency;}
  function cost(row){if(!row.requests&&row.requests!==undefined)return '暂无调用';if(row.estimatedCostMicros===null)return '未知'+(row.knownCostMicros&&row.knownCostMicros!=='0'?'（已知 '+money(row.knownCostMicros,row.currency)+'）':'');return money(row.estimatedCostMicros,row.currency);}
@@ -149,10 +242,10 @@
   try{const data=await api('/api/admin/usage?'+params);if(epoch!==state.usageEpoch)return;renderUsage(data);message('#usage-message','');}catch(e){if(epoch===state.usageEpoch)message('#usage-message',e.message,true);}finally{if(epoch===state.usageEpoch)$('#usage-submit').disabled=false;}
  }
  async function start(){
-  try{const session=await api('/api/admin/session');state.ready=session.encryptionReady;$('#admin-account').textContent=session.email||session.userId;
+  try{bind(await api(sessionUrl));
    const today=new Date(Date.now()+8*3600000).toISOString().slice(0,10);$('#usage-from').value=today.slice(0,8)+'01';$('#usage-to').value=today;
-   await loadProviders();await loadAudioSettings();resetProvider();$('#admin-access').hidden=true;$('#admin-app').hidden=false;
-  }catch(e){$('#admin-access').hidden=false;$('#admin-app').hidden=true;$('#access-title').textContent=e.status===401?'请先登录':e.status===403?'没有管理权限':'后台暂时无法打开';$('#access-message').textContent=e.message;$('#admin-login').hidden=e.status!==401;$('#admin-retry').hidden=false;}
+   await loadProviders();await loadAudioSettings();current();resetProvider();initialized=true;reveal();
+  }catch(e){lockAccess(e.status,e.message)}
  }
  $('#admin-retry').addEventListener('click',()=>location.reload());$('#tab-providers').addEventListener('click',()=>toggleTab('providers'));$('#tab-usage').addEventListener('click',()=>toggleTab('usage'));
  for(const name of tabs){const tab=$('#tab-'+name);if(name==='feedback')tab.addEventListener('click',()=>toggleTab(name));tab.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const i=tabs.indexOf(name),next=tabs[event.key==='Home'?0:event.key==='End'?tabs.length-1:(i+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length];toggleTab(next);$('#tab-'+next).focus();});}
