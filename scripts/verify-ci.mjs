@@ -74,6 +74,7 @@ const suites=[
  'verify_ui_flows.mjs',
  'verify_oral_save_races.mjs',
  'verify_oral_attempts.mjs',
+ 'verify_oral_capture.mjs',
  'verify_lan_auth_policy.mjs',
  'verify_registration_policy.mjs',
  'verify_public_assets.mjs',
