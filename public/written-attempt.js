@@ -293,7 +293,7 @@ const WrittenAttempt = (() => {
         requestId: Hub.id('request-' + (Hub.writtenMeta?.revision || 0)),
       }
       state.pending = {
-        payload: structuredClone({ ...payload, submission }),
+        payload: structuredClone({ ...payload, scoringVersion: StudyScoring.scoringVersion, submission }),
         meta: { id: state.id, revision: Hub.writtenMeta?.revision || 0 },
       }
     }

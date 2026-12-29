@@ -35,7 +35,7 @@ function cleanBackup(raw){
   for(const r of raw.attempts){
     const p=allPapers().find(p=>p.id===r.paperId);if(!p||typeof r.date!=='string'||isNaN(Date.parse(r.date))||!r.answers)continue;
     const qs=allQuestions(p),answers={};for(const q of qs)if(['A','B','C','D'].includes(r.answers[q.id]))answers[q.id]=r.answers[q.id];
-    const score=qs.reduce((a,q)=>a+(answers[q.id]===q.answer?q.points:0),0),correct=qs.filter(q=>answers[q.id]===q.answer).length;
+    const {score,correct}=StudyScoring.gradeFixed(qs,answers);
     out.attempts.push({paperId:p.id,date:r.date,answers,score,correct,answered:Object.keys(answers).length,elapsed:Number.isFinite(r.elapsed)?Math.max(0,Math.min(r.elapsed,360000)):0});
   }
   return out;
@@ -208,7 +208,7 @@ function answer(id,letter){
 function submit(){
   const p=currentPaper,s=getState(p.id),qs=allQuestions(p);if(!Object.keys(s.answers).length){toast('请先完成至少一道题，再提交计分。');return}
   pause(s);
-  const answered=Object.keys(s.answers).length,correct=qs.filter(q=>s.answers[q.id]===q.answer).length,score=qs.reduce((sum,q)=>sum+(s.answers[q.id]===q.answer?q.points:0),0);
+  const {answered,correct,score}=StudyScoring.gradeFixed(qs,s.answers);
   const record={paperId:p.id,date:new Date().toISOString(),answers:{...s.answers},score,correct,answered,elapsed:s.elapsed};
   // Repeated submission without changing any answer does not create a duplicate.
   const last=practice.attempts[practice.attempts.length-1];

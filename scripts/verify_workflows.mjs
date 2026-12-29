@@ -5,6 +5,7 @@ const root=new URL('../',import.meta.url);
 const read=p=>fs.readFileSync(new URL(p,root),'utf8');
 const bank=JSON.parse(read('public/bank.json')),hub=JSON.parse(read('public/schools.json')),data=JSON.parse(read('public/workflows.json'));
 const ctx=vm.createContext({Math,Date,JSON,Number,Set,Map,Error,String,Array,Object});
+vm.runInContext(read('public/study-scoring.js'),ctx);
 vm.runInContext(read('public/hub-engine.js'),ctx);vm.runInContext(read('public/workflows-engine.js'),ctx);const E=ctx.WorkflowEngine;
 let seed=137;const rng=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/2**32;};
 for(const profile of Object.values(data.profiles).filter(p=>!hub.schools.find(s=>s.id===p.schoolId).outlineOnly))for(let trial=0;trial<15;trial++){

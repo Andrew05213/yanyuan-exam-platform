@@ -4,6 +4,8 @@ import {fileURLToPath} from 'node:url';
 // All suites use public fixtures or isolated identities/DBs. No real Provider,
 // deployed account, microphone, LAN gateway, or deployment secret is required.
 const suites=[
+ 'prepare-study-scoring.mjs',
+ 'verify_study_scoring.mjs',
  'verify_app.mjs',
  'verify_hub.mjs',
  'verify_workflows.mjs',

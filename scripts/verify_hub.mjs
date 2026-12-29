@@ -6,6 +6,7 @@ const root=new URL('../',import.meta.url);
 const bank=JSON.parse(fs.readFileSync(new URL('public/bank.json',root),'utf8'));
 const hub=JSON.parse(fs.readFileSync(new URL('public/schools.json',root),'utf8'));
 const context=vm.createContext({Math,Date,JSON,Number,Set,Map,Error,String,Array,Object});
+vm.runInContext(fs.readFileSync(new URL('public/study-scoring.js',root),'utf8'),context);
 vm.runInContext(fs.readFileSync(new URL('public/hub-engine.js',root),'utf8'),context);
 const E=context.HubEngine;
 assert.equal(hub.schools.length,10);
