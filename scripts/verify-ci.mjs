@@ -88,6 +88,7 @@ const suites=[
  'check-study-assets.mjs',
  'verify_study_session.mjs',
  'verify_study_upgrade.mjs',
+ 'verify_worker_rollback.mjs',
  'verify_oral_audio_ui.mjs',
  'verify_admin.mjs',
  'verify_multiuser.mjs',
