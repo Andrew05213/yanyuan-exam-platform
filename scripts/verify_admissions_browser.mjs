@@ -554,6 +554,51 @@ try{
      assert.equal(await js("window.__legacyFile.endsWith('.json')&&PracticeStorage.decode(window.__legacyJSON,cleanBackup).papers['math-a'].answers['1']==='A'"),true)
      console.log('PASS: lost cloud backup receipt, page reload, exact replay and original version download.')
    }
+   await js("location.hash='#writing'")
+   await until("!!document.querySelector('#essay-original') && !!document.querySelector('#essay-save-button')")
+   const essayFixture='Browser draft '+width+'.'
+   await js(`(()=>{
+     const answer=document.getElementById('essay-original'),send=window.fetch
+     answer.value=${JSON.stringify(essayFixture)}
+     answer.dispatchEvent(new Event('input',{bubbles:true}))
+     document.getElementById('essay-confirm').click()
+     window.fetch=async(url,opts)=>{
+       const response=await send(url,opts)
+       if(String(url)==='/api/archive'&&opts?.method==='POST'&&response.status===201&&JSON.parse(opts.body).kind==='essay'){
+         window.fetch=send
+         window.__essayReceipt=(await response.json()).record
+         return Response.json({error:'模拟写作回执丢失'},{status:504})
+       }
+       return response
+     }
+     document.getElementById('essay-save-button').click()
+   })()`)
+   await until("!!window.__essayReceipt&&!Hub.busy&&!!EssayDraft.state(WritingUI)?.pending")
+   const essayID=await js("window.__essayReceipt.id")
+   await js(`(()=>{
+     const el=document.getElementById('essay-original')
+     el.value+=' Edit.'
+     el.dispatchEvent(new Event('input',{bubbles:true}))
+   })()`)
+   await send('Page.reload')
+   await until("!window.__essayReceipt && document.getElementById('essay-original')?.value.endsWith(' Edit.')")
+   assert.equal(await js("document.getElementById('essay-confirm').checked"),false)
+   assert.equal(await js("EssayDraft.state(WritingUI).pending.id"),essayID)
+   await js("document.getElementById('essay-save-button').click()")
+   await until("!Hub.busy&&WritingUI.record?.revision===1&&WritingUI.dirty&&location.hash.startsWith('#essay/')")
+   assert.equal(await js("WritingUI.record.id"),essayID)
+   assert.equal(await js("WritingUI.record.payload.originalText"),essayFixture)
+   assert.equal(await js("document.getElementById('essay-original').value"),essayFixture+' Edit.')
+   await js("document.getElementById('essay-confirm').click();document.getElementById('essay-save-button').click()")
+   await until("!Hub.busy&&WritingUI.record?.revision===2&&!WritingUI.dirty")
+   await js("window.__beforeEssayReload=true")
+   await send('Page.reload')
+   await until("!window.__beforeEssayReload&&document.getElementById('essay-original')?.value.endsWith(' Edit.')&&!!WritingUI.record?.sourceHash")
+   assert.equal(await js("WritingUI.record.id"),essayID)
+   assert.equal(await js("document.getElementById('essay-confirm').checked"),true)
+   assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true)
+   await screenshot('essay-'+width)
+   console.log('PASS: offline essay snapshot, edit, reload, exact retry, revised text and confirmation at width '+width)
    const oralPath='#task/'+(width===390?'pku':'thu')+'/jp-mono/ja'
    await js("location.hash="+JSON.stringify(oralPath))
    await until("!!document.querySelector('#hub-answer') && !!document.querySelector('#hub-save-attempt')")
