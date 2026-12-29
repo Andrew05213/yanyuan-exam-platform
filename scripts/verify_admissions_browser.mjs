@@ -276,6 +276,11 @@ try{
    assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true);
    await js("window.scrollTo({top:0,behavior:'instant'})");
    await screenshot('today-'+width);
+   assert.equal(await js("document.querySelector('#offline-connection').textContent"),'');
+   assert.equal(await js("document.querySelector('#screen').getBoundingClientRect().top<175"),true,'home begins below compact controls');
+   assert.equal(await js("Array.from(document.querySelectorAll('.topbar .wachi-utility button, .workspace-search')).every(el=>el.getBoundingClientRect().height>=44 && el.getBoundingClientRect().width>=44)"),true,'tap targets');
+
+
    await js("document.querySelector('.learn-head [data-learn-jump]').click()");
    assert.equal(await js("document.activeElement.id"),'learn-day');
    await js("document.querySelector('#learn-day [data-learn-jump]').click()");
@@ -284,6 +289,12 @@ try{
    await until("document.querySelectorAll('[data-school-result]').length===10");
    assert.equal(await js("document.documentElement.scrollWidth<=innerWidth+1"),true,'school list width');
    await screenshot('schools-'+width);
+   if(width<900)assert.equal(await js("document.querySelector('#screen').getBoundingClientRect().top<212"),true,'school content in first screen');
+   await js("document.getElementById('work-tab-pin').click()");
+   assert.equal(await js("document.activeElement.getAttribute('href')"),'#schools');
+   await js("document.activeElement.parentElement.querySelector('button').click()");
+   assert.equal(await js("document.activeElement.matches('.work-tab a, #work-tab-pin')"),true);
+
    await js("(()=>{const el=document.querySelector('#sch-filter [name=query]');el.value='上交';el.dispatchEvent(new Event('input',{bubbles:true}))})()");
    await js("(()=>{const el=document.querySelector('#sch-filter [name=language]');el.value='de';el.dispatchEvent(new Event('change',{bubbles:true}))})()");
    assert.equal(await js("document.querySelectorAll('[data-school-result]').length"),1);
@@ -336,6 +347,13 @@ try{
    await until("location.hash==='#saved' && !!document.querySelector('#flow-archive-results')");
    await js("location.hash='#task/missing/no-such-item'");
    await until("document.getElementById('screen').textContent.includes('没有找到这份学习资料')");
+   if(width===1280){
+   await js("window.dispatchEvent(new Event('offline'))");
+   assert.match(await js("document.querySelector('#offline-connection').innerText"),/网络离线/);
+   await js("window.dispatchEvent(new Event('online'))");
+   assert.match(await js("document.querySelector('#offline-connection').innerText"),/核对待同步记录/);
+
+   }
    console.log('PASS: school → specialist studio → preset → archive → restored configuration → browser Back and missing task at width '+width);
   }
  }
@@ -434,6 +452,7 @@ try{
    await until("document.querySelector('#primary-nav').classList.contains('is-open') && document.querySelector('.workspace').inert");
    await js("document.querySelector('#nav-close').click()");
    assert.equal(await js("document.querySelector('.workspace').inert"),false);
+   assert.equal(await js("document.querySelector('.topbar').getBoundingClientRect().height<80 && Array.from(document.querySelectorAll('.topbar .wachi-utility button')).every(el=>el.getBoundingClientRect().right<=innerWidth)"),true,'mobile action bar fits '+width);
    await js("document.querySelector('[data-dock=practice]').click()");
    await until("!!document.querySelector('#tier-form')");
    assert.equal(await js("document.querySelector('[data-dock=practice]').getAttribute('aria-current')"),'page');
