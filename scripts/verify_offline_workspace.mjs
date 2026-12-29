@@ -18,3 +18,8 @@ store.setItem('yanyuan-packet-pending-v1:writer:packet-001','private-paper');
 queue.reconcile('next');
 assert.equal(store.getItem('yanyuan-packet-pending-v1:writer:packet-001'),null);
 console.log('PASS: navigation-only offline fallback, no private cache interception, opt-in queue owner reconciliation.');
+
+queue.reconcile('admissions-test')
+store.setItem('hezhi-admission-pending:admissions-test','private')
+queue.reconcile('other')
+assert.equal(store.getItem('hezhi-admission-pending:admissions-test'),null)

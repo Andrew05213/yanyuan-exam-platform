@@ -65,7 +65,7 @@ const StudyFeatures = (() => {
     },
     admissions: {
       label: '招生与择校',
-      scripts: [['admissions.js?v=f430af2976d4', () => typeof Admissions !== 'undefined']],
+      scripts: [['admissions.js?v=0bfe50314d80', () => typeof Admissions !== 'undefined']],
     },
     centers: {
       label: '资料与任务',

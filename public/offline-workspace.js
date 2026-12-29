@@ -33,6 +33,7 @@ const OfflineWorkspace = {
                 k.startsWith('yanyuan-packet-pending-v1:' + encodeURIComponent(previous) + ':') ||
                 k.startsWith('yanyuan-oral-draft-v1:' + encodeURIComponent(previous) + ':') ||
                 k === 'hezhi-worktabs-v1:' + encodeURIComponent(previous) ||
+                k === 'hezhi-admission-pending:' + encodeURIComponent(previous) ||
                 k === 'hezhi-ai-recovery-v1:' + encodeURIComponent(previous) ||
                 k.startsWith('hezhi:note:' + encodeURIComponent(previous) + ':'))
             )
