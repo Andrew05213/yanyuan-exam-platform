@@ -71,7 +71,7 @@ mark{background:#ffe0a0;color:#613311;border-radius:2px}
 cite{display:block;font:13px/1.65 system-ui,sans-serif;color:var(--soft)}
 cite a{display:inline-block;margin-top:5px;font-weight:650}
 .collation{margin-top:10px;padding:9px 12px;background:var(--light);border-radius:5px;line-height:1.75}
-.collation p{display:inline}
+.collation p{padding:4px 0}
 .collation summary{margin-bottom:2px}
 .collation a{overflow-wrap:anywhere}
 .reading{margin:11px 0 15px;background:#f5f5ef;padding:10px 12px;border-radius:5px}
@@ -163,7 +163,7 @@ input,textarea{font-size:16px}
   <ol id="revisions" reversed></ol>
   <p class="muted">记录一版会保留当时的检索、对读、标注和判断。所有内容只在当前页，刷新或离开前请保存 JSON。不会上传或同步到账户。</p>
  </section>
- <footer>和知 · 概念史小样本 v1　|　本次复核比对了 11 则电子录文和 1 则写本转录，另核部分印本影像。尚未完成全部初版校勘。校记与提示由 AI 辅助整理。标签、判断和修订均由读者填写。比较不等于影响，例证不能确定首见或普及年代。</footer>
+ <footer>和知 · 概念史小样本 v1　|　本次复核比对了 11 则电子录文和 1 则写本转录，另核 03、04、05、12 相关印本影像。尚未完成全部初版校勘。校记与提示由 AI 辅助整理。标签、判断和修订均由读者填写。比较不等于影响，例证不能确定首见或普及年代。</footer>
 </main>
 <div role="status" id="message"></div>
 <dialog id="preview" aria-labelledby="reportTitle">
@@ -266,9 +266,17 @@ input,textarea{font-size:16px}
     "note": "试搜「经济学」。宝玉说的是「經濟學／問」还是「經濟／學問」？回看湘云多说的一个「的」。",
     "url": "https://zh.wikisource.org/zh-hant/紅樓夢（程甲本）/三十二",
     "revision": 2330862,
-    "level": "程甲本录文",
-    "review": "对话与第三十二回录文相合，保留「攺」「庻」「寳」「聼」等录文字形。湘云说「仕途經濟的學問」，下文宝玉省去「的」。这里的「學」属「學問」，搜索命中不能作为学科名的例证。未核萃文书屋原印书叶。",
+    "level": "录文与影印页",
+    "review": "影印第 860 幅同页可见湘云说「仕途經濟的學問」，宝玉答「知經濟學問的人」。后者「經」在行末，「濟學問」另起一行。上下文支持「經濟／學問」。影印文件说明兼记辛亥、壬子，暂作文本旁证，具体印次待考。引文字形和标点从录文。",
     "refs": [
+      [
+        "第三十二回 · 第 860 幅",
+        "https://upload.wikimedia.org/wikipedia/commons/9/9f/紅樓夢_程甲本_萃文書屋原版.pdf#page=860"
+      ],
+      [
+        "影印件著录说明",
+        "https://commons.wikimedia.org/wiki/File:紅樓夢_程甲本_萃文書屋原版.pdf"
+      ],
       [
         "程甲本书目及原序",
         "https://zh.wikisource.org/zh-hant/紅樓夢（程甲本）"
@@ -289,7 +297,7 @@ input,textarea{font-size:16px}
     "note": "意译为从个人和一家的生计讲到天下的生计。它与历史、修身并列。此例能否证明当时已经通行？",
     "url": "https://www.aozora.gr.jp/cards/000296/files/47061_29420.html",
     "level": "录文与初编影像",
-    "review": "庆应义塾藏 1872 年活字本（馆方推定为初版），第 7 页右起第三至四行作「經濟學」，青空文库新字录文作「経済学」，并加现代句读。严格检索只查本卡引文所用字形。",
+    "review": "庆应义塾藏 1872 年活字本（馆方推定为初版），第 7 页右起第三至四行作「經濟學」，青空文库新字录文作「経済学」，并加现代句读。严格检索只按新字录文计次。",
     "refs": [
       [
         "初编第 7 页 · PDF 第 5 幅",
@@ -397,7 +405,7 @@ input,textarea{font-size:16px}
     "url": "https://zh.wikisource.org/zh-hant/原富/部丁/引論",
     "revision": 2608316,
     "level": "录文与英文编注",
-    "review": "「案」标出译者案语，不能保证其中观点都由译者首创。罗哲斯第二版卷二第 1 页注 1 依次列生产、消费、分配，严译作生、分、用，次序有别。两处随后都质疑术语多义。案语后文还区分「學」与「術」，本节选未收。",
+    "review": "「案」标出译者案语，不能保证其中观点都由译者首创。罗哲斯 1880 年第二版卷二第 1 页注 1 依次列生产、消费、分配，严译作生、分、用，次序有别。两处随后都质疑术语多义。案语后文还区分「學」与「術」，本节选未收。 案中「日本已謂計學為經濟學矣」也在选段之外，故检索「经济学」不命中本卡。",
     "refs": [
       [
         "罗哲斯第二版 · 卷二第 1 页",
@@ -621,7 +629,7 @@ function drawCard(row, slot) {
   if (row.revision) cite.append(' · ',sourceLink('固定版本 '+row.revision,permalink(row)))
   const collation = node('details',undefined,'collation')
   collation.append(node('summary','版本校记 · '+row.level),node('p',row.review))
-  for (const [label,url] of row.refs) collation.append(node('br'),sourceLink(label,url))
+  for (const [label,url] of row.refs) collation.append(sourceLink(label,url),node('br'))
   const reading = node('details',undefined,'reading')
   reading.append(node('summary',row.lang==='中文'?'读法提示':'意译与提示'),node('p',row.note))
   if (row.lang==='英文') reading.firstChild.textContent = '对读提示'
@@ -803,7 +811,7 @@ function showReport() {
     '范围　12 则精选引文。只检索引文，连续字串不重叠计数。不能据此断言词频趋势、首见或影响路径。',
     '默认合并　經経经、濟済济、學学、財财、計计、資资、國国、問问、題题、英文大小写与 œ/oe、œconomy/economy。严格模式不合并。',
     '引文与提示经 AI 辅助整理，判断与批注由读者填写。03 与 08 按篇章对应，09 为译者案语，参见罗哲斯编注。其他并读仅供比较。',
-    '校勘范围　核对 11 则电子录文及 02 写本，另核部分印本影像。未完成全部初版校勘。严格检索以所引文字为准，校记不计入。',
+    '校勘范围　核对 11 则电子录文及 02 写本，另核 03、04、05、12 相关印本影像。未完成全部初版校勘。严格检索以所引文字为准，校记不计入。',
     '当前记录',describe(snapshot()), '修订历史（UTC）',
     ...(revisions.length ? revisions.map((s,i)=>'第 '+(i+1)+' 版　'+s.time+'\n'+describe(s)) : ['尚无修订']),
     '原文与定位',...entries
