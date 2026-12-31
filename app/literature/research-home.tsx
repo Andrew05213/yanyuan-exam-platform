@@ -208,6 +208,11 @@ export function ResearchHome({ onMember }: { onMember: (v: boolean) => void }) {
       </nav>
       <section className="rh-editions">
         <h2>中日原典与译本</h2>
+        <a data-economy-lab href="/economy-lab.html">
+          <strong>经济，何以成学？</strong>
+          <span>从《红楼梦》到《原富》，检索中日用例，核对译名并修订判断</span>
+          <small>概念史工作台 · 本地记录</small>
+        </a>
         {editions.map((pair) => (
           <a key={pair.id} href={firstVariant(pair)}>
             <strong>《{pair.work}》</strong>
