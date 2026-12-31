@@ -1,3 +1,4 @@
+import {verifyEconomy} from './browser-economy.mjs'
 import {checkGuestStudy} from './browser-guest-study.mjs'
 import {checkSchoolStudio} from './browser-school-studio.mjs'
 import {checkWritingWorkspace} from './browser-writing-workspace.mjs'
@@ -179,7 +180,7 @@ try{
  }
  const only=group=>process.argv.includes('--'+group+'-only')
  if(only('reading')) await checkLegacyReading({state,send,mf,base,until,js})
- else if(!['research','maps','compat','release'].some(only)){
+ else if(!['research','maps','compat','release','economy'].some(only)){
  if(process.argv.includes('--admissions-only')){
   for(const width of [1280,390]){
    await send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:width===390})
@@ -226,7 +227,7 @@ try{
  // script-created history entries when returning to a document after reload.
  const researchContext={base,send,js:expression=>js(expression,true),until,screenshot,db}
  // With no filter CI runs all workflows, including the original study suite above.
- const group=['maps','compat','release','reading'].find(only)
+ const group=['maps','compat','release','reading','economy'].find(only)
  if(!group||group==='compat') await verifyProjectDirectory(researchContext)
  if(!group){
   await verifyIntake(researchContext)
@@ -240,6 +241,7 @@ try{
  }
  if(!group||group==='compat') await verifyAdminSession(researchContext)
  if(!group||group==='release') await verifyRelease(researchContext)
+ if(!group||group==='economy') await verifyEconomy(researchContext)
  assert.deepEqual([state.researchCalls,state.questionCalls],[priorResearch,priorQuestions])
 }finally{
  try{socket?.close();await closeBrowser();}finally{
