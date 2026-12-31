@@ -70,6 +70,10 @@ blockquote[lang=en]{line-height:1.55;font-size:17px}
 mark{background:#ffe0a0;color:#613311;border-radius:2px}
 cite{display:block;font:13px/1.65 system-ui,sans-serif;color:var(--soft)}
 cite a{display:inline-block;margin-top:5px;font-weight:650}
+.collation{margin-top:10px;padding:9px 12px;background:var(--light);border-radius:5px;line-height:1.75}
+.collation p{display:inline}
+.collation summary{margin-bottom:2px}
+.collation a{overflow-wrap:anywhere}
 .reading{margin:11px 0 15px;background:#f5f5ef;padding:10px 12px;border-radius:5px}
 .annotate{border-top:1px solid var(--line);padding-top:12px}
 label{display:block;font-weight:550;font-size:14px}
@@ -125,7 +129,7 @@ input,textarea{font-size:16px}
 </header>
 <main>
  <div class="intro">
-  <div><h1>经济，何以成学？</h1><p id="question">从治国、仕途到学科与社会问题，中日文本里的「经济」发生了什么变化？</p><small>12 则精选引文 · 命中数只代表选文 · 离开前请保存记录</small></div>
+  <div><h1>经济，何以成学？</h1><p id="question">从治国、仕途到学科与社会问题，中日文本里的「经济」发生了什么变化？</p><small>12 则精选引文 · 每则附版本校记 · 离开前请保存记录</small></div>
   <details><summary>第一次使用 · 三步复核</summary>
    <p>① 先写下<a href="#journal">暂定判断</a>。搜「经济学」，查看 04 和 05，试着给「經濟學問」断词。</p>
    <p>② 换到「译名竞争」，打开出处。分别标注词义、它对判断的作用和理由。再核对 03 与 08。</p>
@@ -140,10 +144,10 @@ input,textarea{font-size:16px}
    <div class="controls">
     <select id="period" aria-label="时期"></select><select id="lang" aria-label="语言"></select><select id="context" aria-label="语境"></select>
    </div>
-   <label class="check"><input id="exact" type="checkbox">严格按原字形检索</label>
+   <label class="check"><input id="exact" type="checkbox">严格按引文字形检索</label>
    <div id="total" role="status"></div>
    <div id="results" role="region" aria-label="命中引文，选择甲或乙替换对读材料" tabindex="0"></div>
-   <details><summary>字形、计数与范围</summary><p>只查这 12 则引文，不查题名、提示和笔记。按连续字串、不重叠计次，未分词。默认合并經／経／经、濟／済／济、學／学、財／财、計／计、資／资、國／国、問／问、題／题和英文字母大小写、œ／oe、œconomy／economy。严格模式逐字匹配。选文数与命中数不代表历史词频。</p><p>按作年、序年或刊年分期，详见出处。筛选只改变候选列表，点甲或乙替换对应栏。两栏不会自动建立传播关系。</p></details>
+   <details><summary>字形、计数与范围</summary><p>只查这 12 则引文，不查题名、提示和笔记。按连续字串、不重叠计次，未分词。默认合并經／経／经、濟／済／济、學／学、財／财、計／计、資／资、國／国、問／问、題／题和英文字母大小写、œ／oe、œconomy／economy。严格模式逐字匹配本页录文。初印字形、异文和节选外的文字见各卡校记，不计入命中。选文数与命中数不代表历史词频。</p><p>按作年、序年、刊年或全书出齐年分期，详见出处。筛选只改变候选列表，点甲或乙替换对应栏。两栏不会自动建立传播关系。</p></details>
   </aside>
   <article class="card panel" id="A" aria-label="甲栏" tabindex="-1"></article>
   <article class="card panel" id="B" aria-label="乙栏" tabindex="-1"></article>
@@ -159,7 +163,7 @@ input,textarea{font-size:16px}
   <ol id="revisions" reversed></ol>
   <p class="muted">记录一版会保留当时的检索、对读、标注和判断。所有内容只在当前页，刷新或离开前请保存 JSON。不会上传或同步到账户。</p>
  </section>
- <footer>和知 · 概念史小样本 v1　|　引文出自公开原典或注明底本的录文。提示及意译由 AI 辅助整理，需对照原文复核。标签、判断和修订均由读者填写。比较不等于影响，例证不能确定首见或普及年代。</footer>
+ <footer>和知 · 概念史小样本 v1　|　本次复核比对了 11 则电子录文和 1 则写本转录，另核部分印本影像。尚未完成全部初版校勘。校记与提示由 AI 辅助整理。标签、判断和修订均由读者填写。比较不等于影响，例证不能确定首见或普及年代。</footer>
 </main>
 <div role="status" id="message"></div>
 <dialog id="preview" aria-labelledby="reportTitle">
@@ -180,9 +184,21 @@ input,textarea{font-size:16px}
     "edition": "唐代作，约大历元年。维基文库《全唐诗》卷二三〇录文",
     "location": "〈偶题〉「緣情」起两联",
     "quote": "緣情慰漂蕩，抱疾屢遷移。經濟慚長策，飛棲假一枝。",
-    "note": "看「慚」「長策」与下文时局。诗人如何评价自己的能力？系年取约数，不能据此定词的起源。",
+    "note": "将「長策」与后文「兩都開幕府，萬宇插軍麾」连读。诗中的「經濟」与时局、个人抱负有什么关系？",
     "url": "https://zh.wikisource.org/zh-hant/全唐詩/卷230",
-    "revision": 2633762
+    "revision": 2633762,
+    "level": "两种录文",
+    "review": "所引两联与卷二三〇录文相合。四库本录文在「長策」前作「慙」，此处从所引本作「慚」。两字异体，不据此另立词义。作年取约数，未据早期传本校字。",
+    "refs": [
+      [
+        "四库本卷二三〇",
+        "https://zh.wikisource.org/zh-hant/御定全唐詩_(四庫全書本)/卷230"
+      ],
+      [
+        "系年参考",
+        "https://www.gushiwen.cn/mingju/juv_7d7687238041.aspx"
+      ]
+    ]
   },
   {
     "id": "02",
@@ -193,10 +209,22 @@ input,textarea{font-size:16px}
     "title": "経済録",
     "author": "太宰春台",
     "edition": "享保十四年序。日本国立公文书馆 182-0364，明治九年（1876）内务省写本",
-    "location": "卷一〈經濟總論〉开头，PDF 第 12 幅左页；第 5 幅右页见序年",
+    "location": "卷一〈經濟總論〉开头，PDF 第 12 幅左页",
     "quote": "凡天下國家ヲ治ルヲ經濟ト云フ世ヲ經メ民ヲ濟フトイフ義也",
-    "note": "据影像转录，保留片假名，忽略旁记。意译为治理天下国家，经营世事、救济民众。抄本年代与作序年代不同。",
-    "url": "https://upload.wikimedia.org/wikipedia/commons/c/c0/NAJDA-182-0364_経済録1.pdf#page=12"
+    "note": "大意是治理天下国家，治理世事，救济民众。与 05 都提到「天下」，两处的论述对象有何不同？",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/c/c0/NAJDA-182-0364_経済録1.pdf#page=12",
+    "level": "写本影像",
+    "review": "第 5 幅右页序末署享保十四年己酉二月八日。第 12 幅左页正文首行止于「トイ」，次行接「フ義也」。保留「治ル」，不补送假名，不录朱记与旁注。1729 是序年，所见写本抄于 1876 年。",
+    "refs": [
+      [
+        "序末 · 第 5 幅",
+        "https://upload.wikimedia.org/wikipedia/commons/c/c0/NAJDA-182-0364_経済録1.pdf#page=5"
+      ],
+      [
+        "馆藏信息与影印说明",
+        "https://commons.wikimedia.org/wiki/File:NAJDA-182-0364_経済録1.pdf"
+      ]
+    ]
   },
   {
     "id": "03",
@@ -206,11 +234,23 @@ input,textarea{font-size:16px}
     "context": "论著",
     "title": "The Wealth of Nations",
     "author": "Adam Smith",
-    "edition": "1776 年初刊。引 Econlib 所载 Edwin Cannan 1904 年校编本",
+    "edition": "1776 年初刊。引 Econlib 录文，所据为坎南 1904 年校编的斯密第五版（1789）",
     "location": "Book IV, Introduction, ¶1",
     "quote": "Political œconomy, considered as a branch of the science of a statesman or legislator, proposes two distinct objects: first, to provide a plentiful revenue or subsistence for the people, or more properly to enable them to provide such a revenue or subsistence for themselves; and secondly, to supply the state or commonwealth with a revenue sufficient for the public services. It proposes to enrich both the people and the sovereign.",
-    "note": "依次看民众取得生计与国家公共收入。可与 08 按篇章对读。此校本晚于严译，不能指定为其底本。",
-    "url": "https://www.econlib.org/library/Smith/smWN.html?chapter_num=25"
+    "note": "03 与 08 按篇章对读。先找到英文中对第一个目标的自我修正，再看严译如何处理。坎南本晚于严译。",
+    "url": "https://www.econlib.org/library/Smith/smWN.html?chapter_num=25",
+    "level": "录文与编本影像",
+    "review": "引文与 Econlib 一致。另核牛津 Clarendon Press 1880 年罗哲斯第二版第二卷，扫描第 7 幅为扉页，第 13 幅首段用 ECONOMY，保留民众自行谋生的限定，段末标注 1。此页下方的定义属于编注。未逐字校 1776 年初印。",
+    "refs": [
+      [
+        "罗哲斯第二版 · 卷二第 1 页",
+        "https://upload.wikimedia.org/wikipedia/commons/b/b7/An_inquiry_into_the_nature_and_causes_of_the_wealth_of_nations%3B_%28IA_inquiryintonatur02smitiala%29.pdf#page=13"
+      ],
+      [
+        "刘瑾玉《“域”之跨越》页 57",
+        "https://www2.kansai-u.ac.jp/shkky/wakumon/no-22/05LIU.pdf#page=5"
+      ]
+    ]
   },
   {
     "id": "04",
@@ -221,11 +261,19 @@ input,textarea{font-size:16px}
     "title": "红楼梦",
     "author": "曹雪芹著，程伟元、高鹗整理",
     "edition": "乾隆五十六年程甲本刊年。维基文库程甲本录文",
-    "location": "第三十二回，史湘云劝宝玉会客，宝玉答语",
+    "location": "第三十二回，史湘云劝宝玉结交官员及宝玉答语",
     "quote": "「還是這個情性，攺不了。如今大了，你就不願讀書去考舉人進士的，也該常會會這些為官作宰的，談談講講那些仕途經濟的學問，也好將來應酬庻務，日後也有個朋友。沒見你成年家只在我們隊裡攪些什麽？」寳玉聼了，道：「姑娘請別的姐妹屋裡坐坐，我這裡仔細腌臜了你知經濟學問的人！」",
     "note": "试搜「经济学」。宝玉说的是「經濟學／問」还是「經濟／學問」？回看湘云多说的一个「的」。",
     "url": "https://zh.wikisource.org/zh-hant/紅樓夢（程甲本）/三十二",
-    "revision": 2330862
+    "revision": 2330862,
+    "level": "程甲本录文",
+    "review": "对话与第三十二回录文相合，保留「攺」「庻」「寳」「聼」等录文字形。湘云说「仕途經濟的學問」，下文宝玉省去「的」。这里的「學」属「學問」，搜索命中不能作为学科名的例证。未核萃文书屋原印书叶。",
+    "refs": [
+      [
+        "程甲本书目及原序",
+        "https://zh.wikisource.org/zh-hant/紅樓夢（程甲本）"
+      ]
+    ]
   },
   {
     "id": "05",
@@ -235,11 +283,23 @@ input,textarea{font-size:16px}
     "context": "教育",
     "title": "学問のすすめ",
     "author": "福泽谕吉、小幡笃次郎（初编合著）",
-    "edition": "明治五年初编刊。青空文库新字本，底本为中央公论社 1984 年版",
+    "edition": "初编刊于 1872 年。引青空文库新字本，底本为中央公论社《日本の名著》33（1984）",
     "location": "初编，列举实学，「歴史とは」之后",
     "quote": "経済学とは一身一家の世帯より天下の世帯を説きたるものなり。",
     "note": "意译为从个人和一家的生计讲到天下的生计。它与历史、修身并列。此例能否证明当时已经通行？",
-    "url": "https://www.aozora.gr.jp/cards/000296/files/47061_29420.html"
+    "url": "https://www.aozora.gr.jp/cards/000296/files/47061_29420.html",
+    "level": "录文与初编影像",
+    "review": "庆应义塾藏 1872 年活字本（馆方推定为初版），第 7 页右起第三至四行作「經濟學」，青空文库新字录文作「経済学」，并加现代句读。严格检索只查本卡引文所用字形。",
+    "refs": [
+      [
+        "初编第 7 页 · PDF 第 5 幅",
+        "https://iiif.lib.keio.ac.jp/FKZ/F7-A15-01-01/pdf/F7-A15-01-01.pdf#page=5"
+      ],
+      [
+        "庆应义塾藏本说明",
+        "https://dcollections.lib.keio.ac.jp/ja/fukuzawa/a15/42"
+      ]
+    ]
   },
   {
     "id": "06",
@@ -249,57 +309,105 @@ input,textarea{font-size:16px}
     "context": "政论",
     "title": "论学日本文之益",
     "author": "梁启超",
-    "edition": "1899 年，依维基文库题年与录文",
+    "edition": "1899 年《清议报》第 10 册。引维基文库录文",
     "location": "首段，「日本自維新三十年來」之后",
     "quote": "而尤詳於政治學，資生學（即理財學，日本謂之經濟學）、智學（日本謂之哲學）、群學（日本謂之社會學）等，皆開民智強國基之急務也。",
     "note": "主句和括注分别用了什么名称？作者指明日本的说法，未点出具体日文书或作者。",
     "url": "https://zh.wikisource.org/wiki/論學日本文之益",
-    "revision": 2258349
+    "revision": 2258349,
+    "level": "录文与原刊著录",
+    "review": "《清议报》第 10 册，署哀时客。录文主列「資生學」，括注并举「理財學」与日称「經濟學」。能确认梁启超在这里介绍日称，不能据此断定他采用该词作为首选。原刊版面及括注样式待核。",
+    "refs": [
+      [
+        "《浙江社会科学》2014 年第 2 期注 ⑦",
+        "https://zjsh.cbpt.cnki.net/portal/journal/portal/client/paper/2cd805e90f53857a890bbc005164f0cb"
+      ]
+    ]
   },
   {
     "id": "07",
-    "date": "1901–02",
+    "date": "1901",
     "period": "1900—1905",
     "lang": "中文",
     "context": "译述",
     "title": "原富 · 译事例言",
     "author": "严复",
-    "edition": "南洋公学译书院 1901—1902 年陆续刊行。维基文库录文",
+    "edition": "《译事例言》作于 1901 年，南洋公学译书院 1902 年出齐全书。引维基文库录文",
     "location": "〈譯事例言〉首段，接「爲邦國天下生食爲用之經」",
     "quote": "蓋其訓之所苞至衆，故日本譯之以「經濟」，中國譯之以「理財」。顧必求脗合，則「經濟」旣嫌太廓，而「理財」又爲過陿，自我作故，乃以「計學」當之。",
     "note": "「太廓」与「過陿」各指什么？这是译者对用语的判断。与 11 对照，检查他的中日概括。",
     "url": "https://zh.wikisource.org/wiki/原富/譯事例言",
-    "revision": 2268899
+    "revision": 2268899,
+    "level": "录文与版本著录",
+    "review": "例言首段是在解释择名。后文明确说用牛津罗哲斯本，选译其注，又采他说、参己见。刘瑾玉考为 1880 年第二版。东海藏本牌记和全书版权叶分署光绪二十七、二十八年，须区别印行与出齐。",
+    "refs": [
+      [
+        "东海大学藏本考述",
+        "https://dcollection.lib.thu.edu.tw/wp-content/uploads/2024/12/%E7%AC%AC151%E6%9C%9F%E9%A4%A8%E8%A8%8A.pdf#page=70"
+      ],
+      [
+        "刘瑾玉《“域”之跨越》页 57",
+        "https://www2.kansai-u.ac.jp/shkky/wakumon/no-22/05LIU.pdf#page=5"
+      ],
+      [
+        "罗哲斯第二版 · 卷二第 1 页",
+        "https://upload.wikimedia.org/wikipedia/commons/b/b7/An_inquiry_into_the_nature_and_causes_of_the_wealth_of_nations%3B_%28IA_inquiryintonatur02smitiala%29.pdf#page=13"
+      ]
+    ]
   },
   {
     "id": "08",
-    "date": "1901–02",
+    "date": "1902",
     "period": "1900—1905",
     "lang": "中文",
     "context": "译述",
     "title": "原富 · 部丁引论",
     "author": "斯密著，严复译",
-    "edition": "南洋公学译书院 1901—1902 年陆续刊行。维基文库录文",
-    "location": "部丁〈引論〉正文开头，对应 03",
+    "edition": "南洋公学译书院 1902 年全书出齐。引维基文库录文",
+    "location": "部丁〈引論〉正文首段前三句，对应 03",
     "quote": "計學者，制治經國之學之一支。其所講求者二：一曰足民食，次曰富國用。計學之所求，在君民各足而已。",
-    "note": "比较前两句与 03 的两个目标。英文里关于民众自己取得生计的限定，在译文中如何呈现？",
+    "note": "对照「足民食」「富國用」与 03 的两个目标。哪个限定在中文里不再明说？",
     "url": "https://zh.wikisource.org/zh-hant/原富/部丁/引論",
-    "revision": 2608316
+    "revision": 2608316,
+    "level": "录文与英文编本",
+    "review": "录文开头三句节选，止于「而已」，同段下接商、农二宗。罗哲斯本首段明说使民众能自行取得生计，严译在这三句中没有单独译出这一层。此处只判断局部措辞。",
+    "refs": [
+      [
+        "罗哲斯第二版 · 卷二第 1 页",
+        "https://upload.wikimedia.org/wikipedia/commons/b/b7/An_inquiry_into_the_nature_and_causes_of_the_wealth_of_nations%3B_%28IA_inquiryintonatur02smitiala%29.pdf#page=13"
+      ],
+      [
+        "东海大学藏本考述",
+        "https://dcollection.lib.thu.edu.tw/wp-content/uploads/2024/12/%E7%AC%AC151%E6%9C%9F%E9%A4%A8%E8%A8%8A.pdf#page=70"
+      ]
+    ]
   },
   {
     "id": "09",
-    "date": "1901–02",
+    "date": "1902",
     "period": "1900—1905",
     "lang": "中文",
     "context": "译述",
     "title": "原富 · 译者案语",
     "author": "严复",
-    "edition": "南洋公学译书院 1901—1902 年陆续刊行。维基文库录文",
-    "location": "部丁〈引論〉首段后「案」字起",
+    "edition": "南洋公学译书院 1902 年全书出齐。引维基文库录文",
+    "location": "部丁〈引論〉正文首段之后，案语开头两句",
     "quote": "案：斯密氏計學界說如此，而後人病其渾侻，著論說者希復用之。今計學界說曰，計學者，所以窮生財、分財、用財之理也。",
-    "note": "把案语同 08 的译文分开。「今」指译者的讨论语境，不宜把第二种定义归给斯密。",
+    "note": "把斯密的政策目标、罗哲斯注中的学科定义与严复的表述分开。再读案语下文，严复为何把「理財」归于「術」？",
     "url": "https://zh.wikisource.org/zh-hant/原富/部丁/引論",
-    "revision": 2608316
+    "revision": 2608316,
+    "level": "录文与英文编注",
+    "review": "「案」标出译者案语，不能保证其中观点都由译者首创。罗哲斯第二版卷二第 1 页注 1 依次列生产、消费、分配，严译作生、分、用，次序有别。两处随后都质疑术语多义。案语后文还区分「學」与「術」，本节选未收。",
+    "refs": [
+      [
+        "罗哲斯第二版 · 卷二第 1 页",
+        "https://upload.wikimedia.org/wikipedia/commons/b/b7/An_inquiry_into_the_nature_and_causes_of_the_wealth_of_nations%3B_%28IA_inquiryintonatur02smitiala%29.pdf#page=13"
+      ],
+      [
+        "严复自述取材方法",
+        "https://zh.wikisource.org/wiki/原富/譯事例言"
+      ]
+    ]
   },
   {
     "id": "10",
@@ -309,12 +417,15 @@ input,textarea{font-size:16px}
     "context": "政论",
     "title": "新民议",
     "author": "梁启超",
-    "edition": "1902 年，维基文库题署 11 月至 12 月",
-    "location": "第三段「比較而論之」",
+    "edition": "录文题署 1902 年 11 月 30 日、12 月 30 日。引维基文库录文",
+    "location": "第三段「比較而論之」中部，至「生計政策者」",
     "quote": "雖然，其中又有等差焉，即以生計學一部論之，有所謂生計學原理者，有所謂應用生計學者，有所謂生計政策者。",
     "note": "「生計」和原理、应用、政策各如何搭配？与 06 是同一作者的不同文章，不能只靠年份断定改名。",
     "url": "https://zh.wikisource.org/zh-hant/新民議",
-    "revision": 310915
+    "revision": 310915,
+    "level": "电子录文",
+    "review": "第三段讨论理论与实事的相对层次。原文将原理与应用相比，再将两者与政策相比。三项中只有前两项含「學」，「生計政策」不可改写成「生計學政策」。未校原刊。",
+    "refs": []
   },
   {
     "id": "11",
@@ -324,12 +435,15 @@ input,textarea{font-size:16px}
     "context": "教育",
     "title": "奏定大学堂章程",
     "author": "张之洞、张百熙、荣庆",
-    "edition": "1904 年 1 月 13 日。录文校据《北京大学史料》第一卷（1993），第 97—130 页",
-    "location": "各分科大学科目章第二，第二节政法科大学，政治学门科目略解",
+    "edition": "1904 年 1 月 13 日。维基文库注明校据《北京大学史料》第一卷（1993），第 97—130 页",
+    "location": "〈各分科大學科目章第二〉第二节政法科大学，政治学门表后「各科學名目講習法略解」",
     "quote": "全國人民財用學，日本名理財學及經濟學，可暫行採用，仍應自行編纂。",
-    "note": "区分课程正名、所列日本名称和教材处理意见。「可暫行採用」能说明实际授课用词吗？",
+    "note": "用引文里的两个日本名称检验 07 的概括。「可暫行採用」能证明教室里实际使用了哪种称呼吗？",
     "url": "https://zh.wikisource.org/wiki/奏遵旨重定學堂章程妥籌辦法摺",
-    "revision": 13642260
+    "revision": 13642260,
+    "level": "录文与课程表",
+    "review": "同节政治学门主课表列「全國人民財用學」，第一、二年各每周 1 钟点，另列「國家財政學」。两种日名见于讲习法略解。表列科目、参照译名、教材编纂和实际授课应分开取证。未核官印本。",
+    "refs": []
   },
   {
     "id": "12",
@@ -338,13 +452,25 @@ input,textarea{font-size:16px}
     "lang": "中文",
     "context": "政论",
     "title": "民报发刊词",
-    "author": "孙中山",
-    "edition": "1905 年《民报》创刊号。维基文库录文",
-    "location": "第二段「余維歐美之進化」末句",
+    "author": "孙文（孙中山）",
+    "edition": "1905 年 11 月 26 日《民报》第一号。引维基文库录文",
+    "location": "第 1 页，录文第二段中部「世界開化」至「擅塲時代也」",
     "quote": "世界開化，人智益蒸，物質發舒，百年銳於千載，經濟問題繼政治問題之後，則民生主義躍躍然動，二十世紀不得不為民生主義之擅塲時代也。",
     "note": "「經濟」和「政治」分别修饰什么？讨论对象与研究它的学科需要分开。这句话没有交代词的来源。",
     "url": "https://zh.wikisource.org/zh-hant/民報發刊詞",
-    "revision": 2270492
+    "revision": 2270492,
+    "level": "录文与创刊号影像",
+    "review": "《民报》第一号第 1 页原题〈發刊詞〉，用圈点，重文号「躍々」在录文中展开为「躍躍」，影印「場」与录文「塲」有别。引文后还有「是三大主義」等句。中山学术资料库据创刊号系于 11 月 26 日，录文页题 10 月 20 日，不能混作刊日。",
+    "refs": [
+      [
+        "创刊号第 1 页 · PDF 第 10 幅",
+        "https://upload.wikimedia.org/wikipedia/commons/0/0b/民報_01-07.pdf#page=10"
+      ],
+      [
+        "中山学术资料库 · 参见注一",
+        "https://sunology.yatsen.gov.tw/detail/a043e3d6a40e1a4467738c55bf8a761d/?seq=8"
+      ]
+    ]
   }
 ]
 </script>
@@ -354,7 +480,7 @@ const corpus = JSON.parse($('corpus').textContent)
 const byId = new Map(corpus.map(row => [row.id, row]))
 const presets = [
   ['04','05','断词与释义'], ['02','05','江户与明治'], ['03','08','斯密与严译'],
-  ['06','07','译名竞争'], ['08','09','正文与案语'], ['10','11','学说与课程'], ['11','12','学科与社会']
+  ['06','07','译名竞争'], ['08','09','正文与案语'], ['10','11','学说与课程'], ['11','12','学科与社会'], ['07','09','译例与编注']
 ]
 const meanings = ['待核','旧义','过渡','新义']
 const roles = ['未判','支持','反证','背景']
@@ -470,6 +596,17 @@ function drawList() {
     $(id).querySelector('.outside').hidden = rows.some(m => m.row===row)
   }
 }
+function permalink(row) {
+  return 'https://zh.wikisource.org/w/index.php?oldid='+row.revision+
+    (row.url.includes('/zh-hant/')?'&variant=zh-hant':'')
+}
+function sourceLink(label,url) {
+  const a = node('a',label+' ↗')
+  a.href = url
+  a.target = '_blank'
+  a.rel = 'noopener noreferrer'
+  return a
+}
 function drawCard(row, slot) {
   const side = slot ? '乙' : '甲'
   const card = $(slot?'B':'A')
@@ -479,12 +616,12 @@ function drawCard(row, slot) {
   const original = node('blockquote')
   original.lang = {中文:'zh-Hant',日文:'ja',英文:'en'}[row.lang]
   const cite = node('cite')
-  const a = node('a',row.id==='02'?'核对写本第 12 幅 ↗':'核对出处 ↗')
-  a.href = row.url
-  a.target = '_blank'
-  a.rel = 'noopener noreferrer'
-  cite.append(row.location,node('br'),row.edition,node('br'),a)
-  if (row.revision) cite.append(' · 录文版本 '+row.revision)
+  cite.append(row.location,node('br'),row.edition,node('br'),
+    sourceLink(row.id==='02'?'核对写本第 12 幅':'核对出处',row.url))
+  if (row.revision) cite.append(' · ',sourceLink('固定版本 '+row.revision,permalink(row)))
+  const collation = node('details',undefined,'collation')
+  collation.append(node('summary','版本校记 · '+row.level),node('p',row.review))
+  for (const [label,url] of row.refs) collation.append(node('br'),sourceLink(label,url))
   const reading = node('details',undefined,'reading')
   reading.append(node('summary',row.lang==='中文'?'读法提示':'意译与提示'),node('p',row.note))
   if (row.lang==='英文') reading.firstChild.textContent = '对读提示'
@@ -515,7 +652,7 @@ function drawCard(row, slot) {
   label.append(note)
   mark.append(selects,label)
   card.dataset.id = row.id
-  card.replaceChildren(meta,node('h2',row.title),node('p',row.author,'author'),original,cite,reading,mark)
+  card.replaceChildren(meta,node('h2',row.title),node('p',row.author,'author'),original,cite,collation,reading,mark)
 }
 const used = n => n.meaning!=='待核' || n.role!=='未判' || n.note.trim()
 function evidence(data) {
@@ -656,13 +793,17 @@ $('file').onchange = async e => {
 function showReport() {
   const entries = corpus.map(c=>[
     '['+c.id+'] '+c.title+' · '+c.author+' · '+c.date+' · '+c.lang+' / '+c.context,
-    c.quote, c.edition+'。'+c.location+(c.revision?'。录文版本 '+c.revision:''),c.url
+    c.quote, c.edition+'。'+c.location+(c.revision?'。录文版本 '+c.revision:''),c.url,
+    ...(c.revision?[permalink(c)]:[]),
+    '版本校记 · '+c.level+'　'+c.review,
+    ...c.refs.map(([label,url])=>label+'　'+url)
   ].join('\n'))
   $('report').value = [
     '和知研究摘要 · '+format, $('question').textContent,
     '范围　12 则精选引文。只检索引文，连续字串不重叠计数。不能据此断言词频趋势、首见或影响路径。',
     '默认合并　經経经、濟済济、學学、財财、計计、資资、國国、問问、題题、英文大小写与 œ/oe、œconomy/economy。严格模式不合并。',
-    '引文与提示经 AI 辅助整理，判断与批注由读者填写。03 与 08 按篇章对应，09 是译者案语。其他并读仅供比较。',
+    '引文与提示经 AI 辅助整理，判断与批注由读者填写。03 与 08 按篇章对应，09 为译者案语，参见罗哲斯编注。其他并读仅供比较。',
+    '校勘范围　核对 11 则电子录文及 02 写本，另核部分印本影像。未完成全部初版校勘。严格检索以所引文字为准，校记不计入。',
     '当前记录',describe(snapshot()), '修订历史（UTC）',
     ...(revisions.length ? revisions.map((s,i)=>'第 '+(i+1)+' 版　'+s.time+'\n'+describe(s)) : ['尚无修订']),
     '原文与定位',...entries

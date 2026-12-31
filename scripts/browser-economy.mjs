@@ -11,6 +11,8 @@ export async function verifyEconomy({ base, js, until, send, screenshot }) {
   assert.equal(new Set(corpus.map(row => row.id)).size, 12)
   for (const row of corpus) {
     assert.ok(row.quote && row.author && row.edition && row.location && row.date)
+    assert.ok(row.level && row.review && Array.isArray(row.refs))
+    for (const [label,url] of row.refs) assert.ok(label && new URL(url).protocol === 'https:')
     assert.ok(new URL(row.url).protocol === 'https:')
   }
   const click = selector => js('document.querySelector(' + JSON.stringify(selector) + ').click()')
@@ -39,6 +41,11 @@ export async function verifyEconomy({ base, js, until, send, screenshot }) {
     assert.equal(await js('location.pathname'), '/economy-lab.html')
     await fits()
     await screenshot('concept-' + width)
+    await click('#B .collation summary')
+    assert.ok(await js("document.querySelector('#B .collation p').innerText.includes('經濟學')"))
+    assert.equal(await js("document.querySelector('#B .collation a').hash"), '#page=5')
+    assert.equal(await js("new URL(document.querySelector('#A cite a:last-child').href).searchParams.get('oldid')"),String(corpus[3].revision))
+    await fits()
     await input('#q', '经济学')
     assert.deepEqual(await ids(), ['04','05','06','11'])
     await click('#exact')
@@ -72,7 +79,11 @@ export async function verifyEconomy({ base, js, until, send, screenshot }) {
     await click('#commit')
     await click('#export')
     const report = await js("document.querySelector('#report').value")
-    for (const c of corpus) assert.ok(report.includes(c.url) && report.includes(c.quote))
+    for (const c of corpus) {
+      assert.ok(report.includes(c.url) && report.includes(c.quote) && report.includes(c.review))
+      for (const [,url] of c.refs) assert.ok(report.includes(url))
+      if (c.revision) assert.ok(report.includes('oldid='+c.revision))
+    }
     assert.ok(report.includes('支持 06') && report.includes('反证 07'))
     assert.ok(report.includes('第 2 版') && report.includes('演练二'))
     await click('#close')
